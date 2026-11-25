@@ -1,11 +1,9 @@
 export {
-  provideFallbackComponents,
-  provideRouteComponents,
-  provideRouteLoaders,
-  type FallbackComponents,
+  provideRouterSetup,
   type RouteComponents,
   type RouteId,
   type RouteLoaders,
+  type RouterSetup,
 } from './router.ts';
 export { toContentHref } from './href/toContentHref.ts';
 export { toHref } from './href/toHref.ts';
