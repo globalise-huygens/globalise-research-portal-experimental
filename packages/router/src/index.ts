@@ -1,4 +1,12 @@
-export { provideRouteComponents, provideRouteLoaders, type RouteComponents, type RouteId, type RouteLoaders } from './router.ts';
+export {
+  provideFallbackComponents,
+  provideRouteComponents,
+  provideRouteLoaders,
+  type FallbackComponents,
+  type RouteComponents,
+  type RouteId,
+  type RouteLoaders,
+} from './router.ts';
 export { toContentHref } from './href/toContentHref.ts';
 export { toHref } from './href/toHref.ts';
 export { defaultInventory, toCanvasHref, toManifestHref, toViewerHref } from './href/viewerHref.ts';
