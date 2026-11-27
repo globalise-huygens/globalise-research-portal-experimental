@@ -35,7 +35,7 @@ import { PlaceOverview } from './place/PlaceOverview.tsx';
 import { PolityCardBody, getPolityTitle } from './polity/PolityCardBody.tsx';
 import './EntityCard.css';
 
-export function EntityCard({ voyage }: { voyage?: string }) {
+export function EntityCard({ focused }: { focused?: string }) {
   const { uri, entity } = useEntity();
 
   if (!uri || !entity) {
@@ -56,11 +56,11 @@ export function EntityCard({ voyage }: { voyage?: string }) {
   } else if (entityType === 'ship') {
     cardClass += ' ship-card';
     title = getShipTitle(entity);
-    body = <ShipCardBody entity={entity} voyage={voyage} />;
+    body = <ShipCardBody entity={entity} focused={focused} />;
   } else if (entityType === 'polity') {
     cardClass += ' polity-card';
     title = getPolityTitle(entity);
-    body = <PolityCardBody entity={entity} />;
+    body = <PolityCardBody entity={entity} focused={focused} />;
   } else if (entityType === 'place') {
     cardClass += ' place-card';
     body = <PlaceCardBody entity={entity} />;

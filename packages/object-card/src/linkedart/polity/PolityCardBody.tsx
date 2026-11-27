@@ -31,7 +31,13 @@ import { getPlaceEvidence } from '../place/PlaceEvidence.ts';
 import { PlaceRecord } from '../place/PlaceRecord.tsx';
 import { PlaceValues } from '../place/PlaceValues.tsx';
 
-export function PolityCardBody({ entity }: { entity: LinkedArtNode }) {
+export function PolityCardBody({
+  entity,
+  focused,
+}: {
+  entity: LinkedArtNode;
+  focused?: string;
+}) {
   const rulerships = findByPath(entity, ['was_subject_population_of']);
   const records = polityDetailGroups.flatMap(({ key, label: title }) =>
     findByPath(entity, [key]).map((record) => ({ record, title })),
@@ -65,7 +71,13 @@ export function PolityCardBody({ entity }: { entity: LinkedArtNode }) {
           <ObjectCardSection title="Dynasties and reigns" collapsible>
             <RecordHierarchy
               records={rulerships}
-              renderRecord={(record) => <RulershipRecord record={record} />}
+              focused={focused}
+              renderRecord={(record, defaultExpanded) => (
+                <RulershipRecord
+                  record={record}
+                  defaultExpanded={defaultExpanded}
+                />
+              )}
             />
           </ObjectCardSection>
         )}
@@ -123,7 +135,13 @@ export function getPolityTitle(entity: LinkedArtNode): string {
   );
 }
 
-function RulershipRecord({ record }: { record: LinkedArtNode }) {
+function RulershipRecord({
+  record,
+  defaultExpanded,
+}: {
+  record: LinkedArtNode;
+  defaultExpanded: boolean;
+}) {
   const timespan = findTimespan(record);
   const dates = timespan ? null : getRecordedDates(record);
   const rulers = findByPath(record, ['had_sovereign']);
@@ -133,6 +151,7 @@ function RulershipRecord({ record }: { record: LinkedArtNode }) {
   const classifications = getStatusValues(record, ['classified_as']);
   return (
     <ObjectCardDisclosure
+      defaultExpanded={defaultExpanded}
       summary={
         <span className="person-status-summary-content">
           <span className="person-status-summary-value">

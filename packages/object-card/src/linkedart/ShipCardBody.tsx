@@ -101,10 +101,10 @@ export function ShipOverview({ entity }: { entity: LinkedArtNode }) {
 
 export function ShipCardBody({
   entity,
-  voyage,
+  focused,
 }: {
   entity: LinkedArtNode;
-  voyage?: string;
+  focused?: string;
 }) {
   const title = getShipTitle(entity);
   const records = sortPersonNames(getPersonNameRecords(entity)).sort(
@@ -301,7 +301,7 @@ export function ShipCardBody({
             <ShipVoyageList
               voyages={voyages}
               identifiers={identifiers}
-              voyage={voyage}
+              focused={focused}
             />
           </ObjectCardSection>
         )}
@@ -582,16 +582,16 @@ function ShipEvent({
 function ShipVoyageList({
   voyages,
   identifiers,
-  voyage,
+  focused,
 }: {
   voyages: LinkedArtNode[];
   identifiers: string[];
-  voyage?: string;
+  focused?: string;
 }) {
   return (
     <RecordHierarchy
       records={voyages}
-      focused={voyage}
+      focused={focused}
       renderRecord={(record, defaultExpanded) => (
         <ShipVoyage
           voyage={record}
