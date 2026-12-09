@@ -6801,3 +6801,21 @@ in this repo and has decisions up to 346; this task starts at 347.
   write lock for 2 seconds was answered in 1.2 ms (204), and its calls were in the database once
   the lock was released.
 - `pnpm build`: 1,529 unit tests, type-check, lint with the same 16 warnings, the app build.
+
+### 350. No filter on the address of the sender: the server does not see it (adds to decision 348)
+
+Lodewijk chose a list of allowed addresses as a step before the shared secret, and tested it
+on the server, with a router of Traefik on `/ip-test` that lets no address through
+(`ipallowlist`, 192.0.2.1/32) and the log of Traefik at debug level.
+
+- **What runs on globalise.nl** is not `docker-compose.yaml` of this repo: Traefik 3 takes 80
+  and 443 itself and sends `globalise.nl` to the four replicas of the portal (labels on the
+  service `portal`); there is no nginx. Docker runs rootless, with the port driver `builtin`.
+- **A request from Lodewijk's laptop (192.87.139.238) reached Traefik from 195.169.122.129**, an
+  address next to that of the server (195.169.122.131). So the address of the sender is lost
+  before Traefik, by the network in front of the server or by the port driver: every request
+  from outside, that of the MCP included, has the same address. A list of allowed addresses
+  would let everyone through, or no one; it is not made. That holds for any rate limit per
+  address on this server too.
+- So the shared secret of decision 348 is the way to close `/api/mcp-log`; Lodewijk will have
+  it set up later. The test labels were taken out again.
