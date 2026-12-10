@@ -9,28 +9,33 @@ const labelsOf = (row: string, fields?: readonly FieldDefinition[]) => itemsOf(r
 const thing = (label: string, fields?: readonly FieldDefinition[]) => itemsOf('Mentions', fields).find((item) => item.label === label)!;
 
 describe(getMenu.name, () => {
-  it('has a row for the keywords, how terms combine, the mentions, the metadata of documents and the translation', () => {
-    expect(getMenu().map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata', 'Translation']);
+  it('has a row for the keywords, how terms combine, the mentions, the metadata of documents, the reference data and the translation', () => {
+    expect(getMenu().map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata', 'Reference data', 'Translation']);
     expect(labelsOf('Keywords')).toEqual(['"exact phrase"', '"loose phrase"~1', '* any letters', '? one letter', 'similar~1']);
     expect(labelsOf('Combine')).toEqual(['AND', 'OR', 'NOT', '( )', 'within N words', 'not as a …']);
     expect(getMenu().every(({ hint }) => hint.length > 10)).toBe(true);
   });
 
-  it('lists the mentions per thing, and the fields of the documents as they are written', () => {
-    expect(labelsOf('Mentions')).toEqual(['Person', 'Place', 'Ship', 'Organisation', 'Event', 'Concept']);
+  it('lists the mentions per thing, as the tabs of the results are, and the fields of the documents as they are written', () => {
+    expect(labelsOf('Mentions')).toEqual(['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event']);
     expect(labelsOf('Document metadata')).toEqual(['title:', 'year:', 'doctype:', 'archive:', 'inventory:', 'settlement:', 'language:']);
+    // What no text is tagged with, and what is nothing of a document: of the records alone
+    expect(labelsOf('Reference data')).toEqual(['country:', 'scheme:', 'collection:']);
     expect(labelsOf('Translation')).toEqual(['translation:( … )']);
   });
 
-  it('gives a thing its own field and the fields that belong to it, as its second level', () => {
-    expect(thing('Person').fields?.map(({ label }) => label)).toEqual(['person:', 'profession:', 'status:', 'identity:', 'role:']);
-    expect(thing('Place').fields?.map(({ label }) => label)).toEqual(['place:', 'origin:', 'country:', 'polity:']);
-    // What a concept is in belongs to the concept, and is no metadata of a document
-    expect(thing('Concept').fields?.map(({ label }) => label)).toEqual(['concept:', 'scheme:', 'collection:']);
-    expect(thing('Ship').fields?.map(({ label }) => label)).toEqual(['ship:', 'voyage:']);
+  it('gives a thing its own field and the fields that are listed with it, as its second level', () => {
+    expect(thing('Person').fields?.map(({ label }) => label))
+      .toEqual(['person:', 'profession:', 'attribute:', 'identity:', 'status:', 'origin:']);
+    // A field can be with more than one thing: a word after a place is of persons and of places
+    expect(thing('Place').fields?.map(({ label }) => label)).toEqual(['place:', 'origin:', 'organisation:', 'polity:']);
+    expect(thing('Ship').fields?.map(({ label }) => label)).toEqual(['ship:', 'shiptype:']);
+    expect(thing('Organisation / polity').fields?.map(({ label }) => label)).toEqual(['organisation:', 'polity:']);
+    expect(thing('Concept').fields?.map(({ label }) => label)).toEqual(['concept:', 'commodity:', 'document:']);
     expect(thing('Event').fields?.map(({ label }) => label)).toEqual(['event:']);
     // The thing writes its own field
     expect(thing('Person')).toMatchObject({ field: 'person', edit: { do: 'field', name: 'person' }, example: 'person:adriaan' });
+    expect(thing('Organisation / polity')).toMatchObject({ field: 'organisation', edit: { do: 'field', name: 'organisation' } });
   });
 
   it('says in which ways a mention can be searched: a known record, any of the kind, a word in the mentions', () => {
@@ -42,46 +47,48 @@ describe(getMenu.name, () => {
     expect(thing('Place').fields?.[1].ways?.map(({ code }) => code)).toEqual(['origin:', 'origin:*', 'origin:*…*']);
     // An event is picked from the tree; the other way is any event
     expect(thing('Event').ways?.map(({ code }) => code)).toEqual(['event:*']);
-    expect(thing('Person').fields?.[1].ways).toBeUndefined();
-    // Polities are not tagged themselves, and a title is no mention
-    expect(thing('Place').fields?.[2].ways).toBeUndefined();
+    // A kind of concepts is picked from the tree, or is any mention of the kind, or a word in one
+    expect(thing('Person').fields?.[1].ways?.map(({ code }) => code)).toEqual(['profession:*', 'profession:*…*']);
+    // All of the thesaurus has no class of its own in the text, and a title is no mention
+    expect(thing('Concept').ways).toBeUndefined();
     expect(itemsOf('Document metadata')[0].ways).toBeUndefined();
+    // A polity is a known one: it has no class of its own in the text
+    expect(thing('Place').fields?.[3].ways).toBeUndefined();
   });
 
   it('says which fields have their values in a hierarchy', () => {
-    const withTree = getItems(getMenu()).filter(({ hasTree }) => hasTree).map(({ field }) => field);
+    const withTree = [...new Set(getItems(getMenu()).filter(({ hasTree }) => hasTree).map(({ field }) => field))];
 
-    expect(withTree).toEqual(['profession', 'status', 'identity', 'event', 'concept', 'doctype']);
+    expect(withTree).toEqual(['profession', 'attribute', 'identity', 'status', 'shiptype', 'concept', 'commodity', 'document', 'event', 'doctype']);
     // Their values are picked in the menu, so the bar does not list them too
     expect(thing('Event').edit).toEqual({ do: 'field', name: 'event', picksElsewhere: true });
   });
 
   it('has every field of the registry but those of the earlier query language', () => {
-    const inMenu = getItems(getMenu()).flatMap(({ field }) => field ?? []);
+    const inMenu = [...new Set(getItems(getMenu()).flatMap(({ field }) => field ?? []))];
 
     expect(inMenu.sort()).toEqual(fieldRegistry.filter(({ earlier }) => !earlier).map(({ name }) => name).sort());
     expect(inMenu).not.toContain('placeId');
   });
 
-  it('gets a field that is added to the registry: as a thing, or with the thing that it belongs to', () => {
-    const commodity: FieldDefinition = {
-      name: 'commodity', label: 'Commodity', kind: 'category', explanation: 'A commodity in the text.',
-      example: 'commodity:peper', search: { documents: { by: 'annotation', annotationType: 'Commodity' } },
+  it('gets a field that is added to the registry, with the thing that it is listed with', () => {
+    const quantity: FieldDefinition = {
+      name: 'quantity', label: 'Quantity', kind: 'property', explanation: 'A quantity of a commodity in the text.',
+      example: 'quantity:lasten', listedWith: ['concept'], search: { documents: { by: 'mention', classes: ['cmty_quant'] } },
     };
-    const shipType: FieldDefinition = { ...commodity, name: 'shiptype', label: 'Ship type', partOf: 'ship' };
 
-    expect(labelsOf('Mentions', [...fieldRegistry, commodity])).toContain('Commodity');
-    expect(thing('Commodity', [...fieldRegistry, commodity]))
-      .toMatchObject({ explanation: 'A commodity in the text.', example: 'commodity:peper', edit: { do: 'field', name: 'commodity' } });
-    expect(thing('Ship', [...fieldRegistry, shipType]).fields?.map(({ label }) => label)).toEqual(['ship:', 'voyage:', 'shiptype:']);
-    // Without the thing that it belongs to, a field is listed by itself
-    expect(labelsOf('Mentions', [shipType])).toEqual(['Ship type']);
+    expect(thing('Concept', [...fieldRegistry, quantity]).fields?.map(({ label }) => label))
+      .toEqual(['concept:', 'commodity:', 'document:', 'quantity:']);
+    // A thing without a field is not listed
+    expect(labelsOf('Mentions', [quantity])).toEqual(['Concept']);
+    expect(thing('Concept', [quantity]))
+      .toMatchObject({ explanation: 'A quantity of a commodity in the text.', example: 'quantity:lasten', edit: { do: 'field', name: 'quantity' } });
   });
 
   it('leaves out a row without fields', () => {
     const withoutTranslation = fieldRegistry.filter(({ kind }) => kind !== 'translation');
 
-    expect(getMenu(withoutTranslation).map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata']);
+    expect(getMenu(withoutTranslation).map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata', 'Reference data']);
   });
 
   it('gives every item an explanation of one line, and an example that can be searched', () => {

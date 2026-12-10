@@ -23,12 +23,12 @@ describe(readQuery.name, () => {
     ['person:"Hendrick Swaardecroon"', 'Documents with “Hendrick Swaardecroon” (as a person)'],
     ['title:missive', 'Documents with “missive” in the title'],
     ['ship:*', 'Documents with any ship'],
-    ['event:Payment', 'Documents with a payment'],
+    ['event:Arriving', 'Documents with the event “Arriving”'],
     ['event:"Movement & transport"', 'Documents with an event of the category “Movement & transport”'],
-    ['@{person|Person_100901|Hendrick%20Swaardecroon}', 'Documents with the person “Hendrick Swaardecroon”'],
+    ['@{person|person:Person_100901|Hendrick%20Swaardecroon}', 'Documents with the person “Hendrick Swaardecroon”'],
     ['year:1680', 'Documents from 1680'],
     ['year:1680-1690', 'Documents from 1680–1690'],
-    ['(place:Batavia event:Payment)~5', 'Documents with “Batavia” (as a place) within 5 words of a payment'],
+    ['(place:Batavia event:Arriving)~5', 'Documents with “Batavia” (as a place) within 5 words of the event “Arriving”'],
     [
       '(slaa* OR slav* place:*javaans*)~5',
       'Documents with (words starting with “slaa” or words starting with “slav”) within 5 words of a place containing “javaans”',
@@ -47,8 +47,8 @@ describe(readQuery.name, () => {
   });
 
   it('reads the example of the task', () => {
-    expect(read('(place:Batavia event:Payment)~5 year:1680-1690'))
-      .toBe('Documents with “Batavia” (as a place) within 5 words of a payment, from 1680–1690');
+    expect(read('(place:Batavia event:Arriving)~5 year:1680-1690'))
+      .toBe('Documents with “Batavia” (as a place) within 5 words of the event “Arriving”, from 1680–1690');
   });
 
   it('reads the other worked examples of #122', () => {
@@ -145,8 +145,8 @@ describe(readQuery.name, () => {
 
   describe('fields', () => {
     it('reads the words inside an annotation as that kind of thing', () => {
-      expect(read('role:koopman')).toBe('Documents with “koopman” (as a role in the text)');
-      expect(read('origin:javaan')).toBe('Documents with “javaan” (as an origin)');
+      expect(read('ship:hollandia')).toBe('Documents with “hollandia” (as a ship)');
+      expect(read('origin:javaan')).toBe('Documents with “javaan” (as an associated place)');
       expect(read('person:adria*')).toBe('Documents with a person starting with “adria”');
       expect(read('person:adriaen~1')).toBe('Documents with a person like “adriaen” (at most 1 letter different)');
     });
@@ -158,12 +158,13 @@ describe(readQuery.name, () => {
     });
 
     it('reads a picked suggestion of a type that is no field as its label', () => {
-      expect(read('@{commodity|c1|peper}')).toBe('Documents with “peper”');
+      expect(read('@{voyage|v1|retour}')).toBe('Documents with “retour”');
+      expect(read('@{commodity|thesaurus:c1|peper}')).toBe('Documents with the commodity “peper”');
     });
 
     it('gives the field to each part of a value in brackets', () => {
-      expect(read('event:(Payment OR Purchase) peper')).toBe('Documents with (a payment or a purchase) and “peper”');
-      expect(read('event:(Payment Purchase)')).toBe('Documents with a payment and a purchase');
+      expect(read('event:(Buying OR Selling) peper')).toBe('Documents with (the event “Buying” or the event “Selling”) and “peper”');
+      expect(read('event:(Buying Selling)')).toBe('Documents with the event “Buying” and the event “Selling”');
       expect(read('settlement:(Ternate OR Ambon)')).toBe('Documents with the settlement “Ternate” or the settlement “Ambon”');
       expect(read('profession:(koopman NOT soldaat)')).toBe('Documents with the occupation “koopman”, but not the occupation “soldaat”');
     });
@@ -177,15 +178,15 @@ describe(readQuery.name, () => {
       expect(read('polity:(Siam Mataram)')).toBe('Documents with the polity “Siam” or the polity “Mataram”');
       expect(read('type:(person place)')).toBe('Documents with the annotation type “person” or the annotation type “place”');
       // In the text an event is one place, so two events are either of them
-      expect(read('(event:(Payment Purchase) peper)~5')).toBe('Documents with (a payment or a purchase) within 5 words of “peper”');
-      expect(read('batavia NOT IN event:(Payment Purchase)'))
-        .toBe('Documents with “batavia” (not as part of (a payment or a purchase))');
+      expect(read('(event:(Buying Selling) peper)~5')).toBe('Documents with (the event “Buying” or the event “Selling”) within 5 words of “peper”');
+      expect(read('batavia NOT IN event:(Buying Selling)'))
+        .toBe('Documents with “batavia” (not as part of (the event “Buying” or the event “Selling”))');
     });
 
-    it('reads an event type by its label, in English or Dutch, and an event without a category', () => {
-      expect(read('event:betaling')).toBe('Documents with a payment');
-      expect(read('event:Acquisition')).toBe('Documents with an acquisition');
-      expect(read('event:"Other event"')).toBe('Documents with another event');
+    it('reads an event class by its label, however it is written: by its name, or by its label in English or Dutch', () => {
+      expect(read('event:betaling')).toBe('Documents with the event “Financial transaction”');
+      expect(read('event:BeingAtAPlace')).toBe('Documents with the event “Being at a place”');
+      expect(read('event:"Improved state"')).toBe('Documents with the event “Improved state”');
       expect(read('event:*')).toBe('Documents with any event');
     });
 
@@ -204,15 +205,15 @@ describe(readQuery.name, () => {
 
     it('reads “any” of a field', () => {
       expect(read('doctype:*')).toBe('Documents with any document type');
-      expect(read('origin:*')).toBe('Documents with any origin');
+      expect(read('origin:*')).toBe('Documents with any associated place');
       expect(read('translation:* place:Batavia')).toBe('Documents with an English translation and “Batavia” (as a place)');
     });
 
-    it('reads “any” of a property of persons as any person, which is what is searched', () => {
-      expect(read('profession:*')).toBe('Documents with any person');
-      expect(read('identity:*')).toBe('Documents with any person');
-      expect(read('role:*')).toBe('Documents with any person');
-      expect(read('batavia NOT IN profession:*')).toBe('Documents with “batavia” (not as a person)');
+    it('reads “any” of what the texts say of persons as that kind of mention', () => {
+      expect(read('profession:*')).toBe('Documents with any occupation');
+      expect(read('identity:*')).toBe('Documents with any ethno-religious appellation');
+      expect(read('commodity:*')).toBe('Documents with any commodity');
+      expect(read('batavia NOT IN profession:*')).toBe('Documents with “batavia” (not as an occupation)');
     });
 
     it('reads a search in the translation', () => {

@@ -62,7 +62,7 @@ describeLive('suggestions on the live indexes', () => {
     it('finds a name with an accented letter, a concept and an event', async () => {
       expect((await suggest({ text: 'perzië' })).group('place')[0]).toMatchObject({ label: 'Persia', also: 'Perzië' });
       expect((await suggest({ text: 'koopman' })).group('concept').map(({ label }) => label)).toContain('merchant (voc)');
-      expect((await suggest({ text: 'betaling' })).group('event').map(({ label }) => label)).toEqual(['Payment', 'Possession, trade, finances']);
+      expect((await suggest({ text: 'aankomst' })).group('event').map(({ label }) => label)).toEqual(['Arriving', 'Movement & transport']);
     }, timeout);
 
     it('has nothing for a word that is no name, and for one letter', async () => {
@@ -126,21 +126,45 @@ describeLive('suggestions on the live indexes', () => {
       const occupations = (await suggest({ text: '', field: 'profession' })).group('profession');
       const events = (await suggest({ text: '', field: 'event' })).group('event');
 
-      expect(occupations.map(({ label }) => label)).toContain('occupations by activity group');
+      expect(occupations.map(({ label }) => label)).toEqual(expect.arrayContaining(['occupations by activity group', 'rank']));
       expect(occupations.every(({ hasNarrower }) => hasNarrower)).toBe(true);
-      // The categories of the event ontology that an event type of the index is in (six of the
-      // seven; DECISIONS.md, decision 186), and that find something
-      expect(events.length).toBeGreaterThanOrEqual(6);
+      // The seven categories of the event ontology, each with something to find
+      expect(events).toHaveLength(7);
       expect(events.every(({ documents = 0 }) => documents > 0)).toBe(true);
+    }, timeout);
+
+    it('starts all of the thesaurus at the kinds of concepts that the texts are tagged with', async () => {
+      const kinds = (await suggest({ text: '', field: 'concept' })).group('profession');
+      const all = (await suggest({ text: '', field: 'concept' })).groups.flatMap(({ suggestions }) => suggestions);
+
+      expect(kinds).toEqual([]);
+      // The suggestions of `concept:` are one group, each of the field of its kind
+      expect(all.map(({ label }) => label)).toEqual([
+        'Occupations', 'Person attributes', 'Ethnic, religious and caste categories', 'Statuses', 'Ship types', 'Commodities', 'Documents',
+      ]);
+      expect(all.every(({ value, documents = 0, hasNarrower }) => value === '*' && documents > 0 && hasNarrower)).toBe(true);
+    }, timeout);
+
+    it('lists below a kind of concepts what the texts are tagged with, each with something to find or more below it', async () => {
+      const commodities = (await suggest({ text: '', open: { field: 'commodity', id: 'group:commodity', inTree: true } })).hierarchy!;
+      const ships = (await suggest({ text: '', open: { field: 'shiptype', id: 'group:shiptype', inTree: true } })).hierarchy!;
+
+      expect(commodities.of).toMatchObject({ label: 'Commodities', value: '*' });
+      expect(commodities.narrower.map(({ label }) => label)).toContain('commodities');
+      expect(ships.narrower.length).toBeGreaterThan(3);
+      for (const { documents, hasNarrower, field } of [...commodities.narrower, ...ships.narrower]) {
+        expect(documents === undefined ? hasNarrower : documents > 0).toBe(true);
+        expect(['commodity', 'shiptype']).toContain(field);
+      }
     }, timeout);
   });
 
   describe('opened', () => {
-    it('gives the event types of a category, and the category of an event type', async () => {
+    it('gives the event classes of a category, and the category of an event class', async () => {
       const category = (await suggest({ text: '', open: { field: 'event', id: 'category:possession' } })).hierarchy!;
-      const eventType = (await suggest({ text: '', open: { field: 'event', id: 'Payment' } })).hierarchy!;
+      const eventType = (await suggest({ text: '', open: { field: 'event', id: 'Buying' } })).hierarchy!;
 
-      expect(category.narrower.map(({ label }) => label)).toEqual(expect.arrayContaining(['Payment', 'Purchase']));
+      expect(category.narrower.map(({ label }) => label)).toEqual(expect.arrayContaining(['Buying', 'Selling', 'Having in possession']));
       expect(eventType.broader.map(({ label }) => label)).toEqual(['Possession, trade, finances']);
     }, timeout);
 

@@ -1,9 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from '@elastic/elasticsearch';
 import { getQuery } from '@knaw-huc/searchfield';
+import { toThesaurus } from '../elasticsearch/thesaurus.server';
 import { fieldRegistry } from '../fields/fieldRegistry';
-import { documentsIndex } from '../fields/tabs';
 import resolveQuery from './resolveQuery.server';
+
+// The thesaurus is read once and kept: here it is officer > captain > sea-captain, with a
+// lieutenant next to the captain that no text is tagged with
+vi.mock('../elasticsearch/thesaurus.server', async (original) => ({
+  ...await original<typeof import('../elasticsearch/thesaurus.server')>(),
+  getThesaurus: () => Promise.resolve(toThesaurus([
+    { id: 'officer', label: 'officer', ways: [] },
+    { id: 'captain', label: 'captain', ways: [['officer']] },
+    { id: 'sea-captain', label: 'sea captain', ways: [['officer', 'captain']] },
+    { id: 'lieutenant', label: 'lieutenant', ways: [['officer']] },
+  ], new Map([['captain', 3], ['sea-captain', 1]]))),
+}));
 
 type Request = { index: string; query?: object; aggs?: object };
 
@@ -36,33 +48,33 @@ describe(resolveQuery.name, () => {
     expect((await resolve(elastic, 'doctype:smid')).concepts['doctype|text|smid'].ids).toEqual(['a', 'b']);
   });
 
-  it('reads the narrower concepts from the paths of concept ids, for the concept ids in the text', async () => {
-    const { elastic, search } = elasticWith(({ index }) => (index === 'thesaurus-objects'
-      ? { hits: [concept('officer', 'officier')] }
-      : { paths: ['military|officer', 'military|officer|captain', 'military|officer|captain|sea-captain', 'military|soldier'] }));
+  it('takes the concepts below a concept that the texts are tagged with, for the concepts in the text', async () => {
+    const { elastic, search } = elasticWith(() => ({ hits: [concept('officer', 'officier')] }));
 
     const { concepts } = await resolve(elastic, 'profession:officier');
 
     expect(concepts['profession|text|officier']).toEqual({ ids: ['officer'], withNarrower: ['officer', 'captain', 'sea-captain'] });
-    // From the documents, and from the persons: the index of 9 December has no ways to the occupations of a document
-    expect(search.mock.calls[1][0]).toMatchObject({
-      index: documentsIndex,
-      aggs: { paths: { terms: { field: 'professionIdPaths.tree', include: '.*(officer).*' } } },
-    });
-    expect(search.mock.calls[2][0]).toMatchObject({
-      index: 'person-objects',
-      aggs: { paths: { terms: { field: 'personOccupation.tree', include: '.*(officer).*' } } },
-    });
+    // The concepts below it are those of the thesaurus, which is kept: no index is asked for them
+    expect(search.mock.calls.map(([request]) => request.index)).toEqual(['thesaurus-objects']);
   });
 
-  it('takes a picked concept by its id, without asking the thesaurus', async () => {
-    const { elastic, search } = elasticWith(() => ({ paths: [] }));
-    const picked = '@{Concept|https://id.globalise.nl/hdl:20.500.14722/thesaurus:picked-1|kapitein}';
+  it('looks up no concept for a wildcard in a field with a class of its own: that is about the words of its mentions', async () => {
+    const { elastic, search } = elasticWith(() => ({ hits: [concept('officer', 'officier')] }));
+
+    expect((await resolve(elastic, 'profession:*offic*')).concepts).toEqual({});
+    expect(search).not.toHaveBeenCalled();
+    // All of the thesaurus has no class: a wildcard is for the labels of its concepts
+    expect((await resolve(elastic, 'concept:offic*')).concepts['concept|text|offic*'].ids).toEqual(['officer']);
+  });
+
+  it('takes a picked concept by its id, without asking the index for its label', async () => {
+    const { elastic, search } = elasticWith(() => ({ hits: [] }));
+    const picked = '@{Concept|https://id.globalise.nl/hdl:20.500.14722/thesaurus:captain|kapitein}';
 
     const { concepts } = await resolve(elastic, picked);
 
-    expect(Object.values(concepts)).toEqual([{ ids: ['picked-1'], withNarrower: ['picked-1'] }]);
-    expect(search.mock.calls.map(([request]) => request.index)).not.toContain('thesaurus-objects');
+    expect(Object.values(concepts)).toEqual([{ ids: ['captain'], withNarrower: ['captain', 'sea-captain'] }]);
+    expect(search).not.toHaveBeenCalled();
   });
 
   it('finds every spelling of a picked record by the id of its document', async () => {
@@ -196,17 +208,6 @@ describe(resolveQuery.name, () => {
     const pills = Array.from({ length: 51 }, (_, index) => `doctype:soort${index}`).join(' ');
 
     await expect(resolve(elastic, pills)).rejects.toThrow('at most 50 pills');
-  });
-
-  it('reads the narrower concepts from the ways of the persons too, which name a concept with `thesaurus:` before its id', async () => {
-    const { elastic, search } = elasticWith(({ index }) => (index === 'thesaurus-objects'
-      ? { hits: [concept('widow', 'weduwe')] }
-      : { paths: ['thesaurus:status|thesaurus:widow', 'thesaurus:status|thesaurus:widow|thesaurus:rich-widow'] }));
-
-    const { concepts } = await resolve(elastic, 'status:weduwe');
-
-    expect(concepts['status|text|weduwe']).toEqual({ ids: ['widow'], withNarrower: ['widow', 'rich-widow'] });
-    expect(search.mock.calls[1][0]).toMatchObject({ index: 'person-objects', aggs: { paths: { terms: { field: 'personStatus.tree' } } } });
   });
 
   it('looks up only the concepts themselves for a tab with records: the ways of a record have every concept above its own', async () => {

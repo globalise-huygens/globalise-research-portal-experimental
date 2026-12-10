@@ -13,7 +13,7 @@ const messages = (source: string) => {
 
 describe(getQueryMessages.name, () => {
   it('has nothing to say about a query that is searched as it reads', () => {
-    expect(messages('(place:Batavia event:Payment)~5 year:1680-1690 profession:koopman ship:*')).toEqual({ errors: [], notices: [] });
+    expect(messages('(place:Batavia event:Arriving)~5 year:1680-1690 profession:koopman ship:*')).toEqual({ errors: [], notices: [] });
     expect(messages('')).toEqual({ errors: [], notices: [] });
   });
 
@@ -23,25 +23,27 @@ describe(getQueryMessages.name, () => {
   });
 
   it('says how a polity is searched, with its name', () => {
-    const notice = 'Polities aren’t tagged in the text; showing place mentions matching the names of Siam.';
+    const notice = 'Few polities are linked in the text; also showing organisation and place mentions matching the names of Siam.';
     expect(messages('polity:Siam peper')).toEqual({ errors: [], notices: [notice] });
     expect(messages('@{Polity|polity:Polity_10|Siam}').notices).toEqual([notice]);
     expect(messages('(polity:Siam olifant)~5 NOT polity:Siam').notices).toEqual([notice]);
   });
 
-  it('says which event is no event type or category', () => {
-    expect(messages('event:(Payment OR feest)').errors).toEqual(['“feest” is not an event type or an event category.']);
+  it('says which event is no event class or category', () => {
+    expect(messages('event:(Buying OR feest)').errors).toEqual(['“feest” is not an event class or an event category.']);
     expect(messages('event:kermis').errors).toHaveLength(1);
-    expect(messages('event:"Bezit, handel, financiën" event:Correspondence event:betaling').errors).toEqual([]);
+    // A type of the index before is no class of the ontology
+    expect(messages('event:Payment').errors).toHaveLength(1);
+    expect(messages('event:"Bezit, handel, financiën" event:Communication event:betaling').errors).toEqual([]);
   });
 
   it('says which "any" can’t be searched', () => {
-    expect(messages('polity:*').errors).toEqual(['“polity:*” can’t be searched. Give “polity:” a value, as in polity:Mataram.']);
+    expect(messages('polity:*').errors).toEqual(['“polity:*” can’t be searched. Give “polity:” a value, as in polity:Johor.']);
     expect(messages('batavia NOT IN concept').errors).toEqual(['“concept:*” can’t be searched. Give “concept:” a value, as in concept:koopman.']);
   });
 
   it('names the polity as it was written, with its wildcard', () => {
-    expect(messages('polity:Mat*').notices).toEqual(['Polities aren’t tagged in the text; showing place mentions matching the names of Mat*.']);
+    expect(messages('polity:Mat*').notices).toEqual(['Few polities are linked in the text; also showing organisation and place mentions matching the names of Mat*.']);
   });
 
   it('says which value a field can’t take', () => {

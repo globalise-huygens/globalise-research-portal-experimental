@@ -1,8 +1,6 @@
 import type { AnyQuery, EntityQuery, FieldQuery, TreeQuery } from '@knaw-huc/searchfield';
 import { eventCategories, findEventCategory, findEventType } from '../../fields/annotationTypes';
-import {
-  type DocumentsSearch, type FieldDefinition, findField, getAnnotationFields, toFieldName,
-} from '../../fields/fieldRegistry';
+import { type DocumentsSearch, type FieldDefinition, findField, toFieldName } from '../../fields/fieldRegistry';
 import { hasWords } from '../queryParts';
 import whyNotSearched from '../whyNotSearched';
 
@@ -331,7 +329,7 @@ function readField({ field, clause }: FieldQuery): string {
   }
   if (clause.type !== 'entity') {
     // Words inside a tagged person; a picked person is the record, in every spelling
-    if (search.by === 'annotation') {
+    if (search.by === 'mention') {
       return `${quote(written)} (as ${withArticle(noun)})`;
     }
     if (readsInside(search)) {
@@ -363,10 +361,11 @@ function readPicked(query: EntityQuery): string {
     : quote(query.label);
 }
 
+// A class of the event ontology by its label, which is a name and no noun ("Arriving", "Being at a place")
 function readEvent(name: string): string {
   const eventType = findEventType(name);
   if (eventType) {
-    return withArticle(eventType.label.toLowerCase());
+    return `the event ${quote(eventType.label)}`;
   }
   const category = findEventCategory(name);
   return category ? `an event of the category ${quote(eventCategories[category].label)}` : `the event ${quote(name)}`;
@@ -380,25 +379,13 @@ function readAny({ field }: AnyQuery): string {
   }
   return definition.search.documents?.by === 'translation'
     ? withArticle(toNoun(definition))
-    : `any ${toNoun(toAnnotated(definition))}`;
+    : `any ${toNoun(definition)}`;
 }
 
 // What a word is part of, or not: "as a place" for `place:*`, "as part of …" for a value
 function readContainer(container: TreeQuery): string {
   const definition = container.type === 'any' ? findField(container.field) : undefined;
-  return definition ? `as ${withArticle(toNoun(toAnnotated(definition)))}` : `as part of ${inBrackets(container)}`;
-}
-
-/**
- * The field that stands for the annotations that "any" of a field finds: `profession:*` is
- * every tagged person, with or without an occupation, so it reads "any person"
- */
-function toAnnotated(definition: FieldDefinition): FieldDefinition {
-  const search = definition.search.documents;
-  const type = search?.by === 'annotation' ? search.annotationType : search?.by === 'concept' ? search.anyAnnotationType : undefined;
-  const ofType = getAnnotationFields().find(({ search: { documents } }) =>
-    documents?.by === 'annotation' && documents.annotationType === type);
-  return ofType ?? definition;
+  return definition ? `as ${withArticle(toNoun(definition))}` : `as part of ${inBrackets(container)}`;
 }
 
 const readYears = ({ from, to }: YearQuery) => (from === to ? `${from}` : `${from}–${to}`);

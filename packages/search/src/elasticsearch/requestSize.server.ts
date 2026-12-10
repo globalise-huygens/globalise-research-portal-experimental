@@ -80,3 +80,16 @@ export class RequestTooLargeError extends Error {
     this.name = 'RequestTooLargeError';
   }
 }
+
+/**
+ * The number of hits of one search of an `_msearch`. Elasticsearch answers a search that failed
+ * with an error in its place; that is a failure here, so that it is not shown, and not kept, as
+ * "nothing found". A search that was not sent (`searchTogether`) has no answer, and no hits.
+ */
+export function toTotal(response: unknown): number {
+  const { error, hits } = (response ?? {}) as { error?: { reason?: string }; hits?: { total?: number | { value: number } } };
+  if (error) {
+    throw new Error(`A count failed: ${error.reason ?? 'unknown reason'}`);
+  }
+  return typeof hits?.total === 'number' ? hits.total : hits?.total?.value ?? 0;
+}

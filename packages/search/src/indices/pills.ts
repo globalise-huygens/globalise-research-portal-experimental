@@ -51,8 +51,8 @@ export function toRecordId(id: string): { documentId: string; localId: string } 
 export const isOwnRecord = (id: string) => !id.includes('://') || isInternalUri(id);
 
 /**
- * Whether "any …" (`ship:*`) can be searched for a field. Not for records that are not annotated
- * themselves, and not for a concept field that also has a place in the text: "any concept" has no meaning
+ * Whether "any …" (`ship:*`) can be searched for a field. Not for records that have no class of
+ * their own in the text, and not for a concept field without one: "any concept" has no meaning
  */
 export function canSearchAny(search: DocumentsSearch | undefined): boolean {
   switch (search?.by) {
@@ -63,7 +63,7 @@ export function canSearchAny(search: DocumentsSearch | undefined): boolean {
     case 'token':
       return false;
     case 'concept':
-      return Boolean(search.anyAnnotationType) || !search.token;
+      return search.classes !== undefined || !search.inText;
     default:
       return true;
   }

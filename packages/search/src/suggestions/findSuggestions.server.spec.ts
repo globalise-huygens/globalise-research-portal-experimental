@@ -76,11 +76,11 @@ describe(findSuggestions.name, () => {
     });
 
     it('finds an event by its Dutch name, with the number of its documents', async () => {
-      const { groups } = await findSuggestions(elastic, { text: 'betaling' });
+      const { groups } = await findSuggestions(elastic, { text: 'aankomst' });
 
       expect(groups).toEqual([{ field: 'event', suggestions: [
-        expect.objectContaining({ label: 'Payment', documents: 5 }),
-        expect.objectContaining({ label: 'Possession, trade, finances', documents: 5 }),
+        expect.objectContaining({ label: 'Arriving', documents: 5 }),
+        expect.objectContaining({ label: 'Movement & transport', documents: 5 }),
       ] }]);
     });
 
@@ -156,21 +156,33 @@ describe(findSuggestions.name, () => {
   });
 
   describe('opened', () => {
-    it('gives the event types of a category, each with its documents', async () => {
-      const { hierarchy, groups } = await findSuggestions(elastic, { text: '', open: { field: 'event', id: 'category:possession' } });
+    it('gives the event classes of a category, each with its documents', async () => {
+      const { hierarchy, groups } = await findSuggestions(elastic, { text: '', open: { field: 'event', id: 'category:movement' } });
 
       expect(groups).toEqual([]);
-      expect(hierarchy?.of).toMatchObject({ label: 'Possession, trade, finances', documents: 5 });
+      expect(hierarchy?.of).toMatchObject({ label: 'Movement & transport', documents: 5 });
       expect(hierarchy?.narrower.map(({ label }) => label))
-        .toEqual(['Acquisition', 'Declared acquisition', 'Payment', 'Purchase', 'Production', 'Possession', 'Obligation']);
+        .toEqual(['Translocation', 'Leaving', 'Arriving', 'Voyage', 'Transportation', 'Being at a place']);
     });
 
-    it('asks the hierarchy of a concept by the paths of its field, and has none for a field without one', async () => {
-      await findSuggestions(elastic, { text: '', open: { field: 'status', id: 'thesaurus:free' } });
+    it('asks the hierarchy of a concept for its field as the registry has it, and has none for a field without one', async () => {
+      await findSuggestions(elastic, { text: '', open: { field: 'status', id: 'thesaurus:free', inTree: true } });
 
-      expect(concepts.getConceptHierarchy.mock.calls[0][1]).toMatchObject({ name: 'status', paths: [{ index: 'person-objects', field: 'personStatus.tree' }] });
+      const [, field, id, options] = concepts.getConceptHierarchy.mock.calls[0] as [Client, object, string, object];
+      expect(field).toEqual({
+        name: 'status', heading: 'Statuses', roots: ['b62d8b24-6d20-4067-adb6-f7ca79e0caf3'], persons: ['personStatus.tree'], inText: true,
+      });
+      expect([id, options]).toEqual(['thesaurus:free', { inTree: true }]);
       expect((await findSuggestions(elastic, { text: '', open: { field: 'person', id: 'thesaurus:free' } })).hierarchy).toBeUndefined();
       expect((await findSuggestions(elastic, { text: '', open: { field: 'nofield', id: 'thesaurus:free' } })).hierarchy).toBeUndefined();
+    });
+
+    it('gives all of the thesaurus the kinds of concepts that the texts are tagged with, and not the types of the documents', async () => {
+      await findSuggestions(elastic, { text: '', field: 'concept' });
+
+      const [, field] = concepts.findConcepts.mock.calls[0] as [Client, { groups: { name: string; groups?: object }[] }];
+      expect(field.groups.map(({ name }) => name)).toEqual(['profession', 'attribute', 'identity', 'status', 'shiptype', 'commodity', 'document']);
+      expect(field.groups.every(({ groups }) => groups === undefined)).toBe(true);
     });
   });
 });
