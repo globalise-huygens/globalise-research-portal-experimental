@@ -7839,3 +7839,33 @@ globalise-huygens/globalise-research-portal:
   before #390, three workers at a load of 20–29: 489 of 489. After #390: pill cards, catalogue,
   opened result, facets, accessibility and result list 195 of 195. By hand, `/content/ontology`,
   `/content/research-guides` and `/content/explore` load.
+
+### 395. Upstream main up to a5f6dfe1
+
+- PR #72 brings upstream main into `main` without conflicts: #396 (documents in the manifest
+  viewer's table of contents handled better, no pointer cursor on a document header that can't
+  be clicked, no footer on any record page), #418 (upstream's documents tab on
+  `annotated-documents.2026.12.09`), #412 (the catalogue footer in place) and #419 (*next*
+  within the pane-sync threshold now goes to the hit: a canvas chosen from outside the panes,
+  `source === 'external'`, is no longer held back by the guard against update loops).
+- **#418 conflicts with task 24, which did the same.** search-vibe names its dated index once,
+  `documentsIndex` in `fields/tabs.ts`, already `annotated-documents.2026.12.09`; search-vibe's
+  `indices/documents/index.ts` is kept. Task 26 (PR #71, open) moves that name to the index of
+  10 December; this merge does not touch it.
+- #419 also helps search-vibe's own way from a snippet to its hit in the viewer (tasks 8 and
+  21), which goes through `selectSearchHit`; nothing was changed for it.
+- Checks: `pnpm build` (1,642 unit tests, type-check, lint with 0 errors and the same 16
+  warnings, the app build); on `main`'s branch 454 unit tests. End-to-end, three workers at a
+  load of 16–26: 487 of 489, two flaky that passed on a retry, both in `snippets` "opens the scan
+  of a snippet with its hit highlighted" (`"prins eugenius"`, `"slaven Batavia"~5`).
+- **`"slaven Batavia"~5` is flaky on plain search-vibe too** (3 of 12, then 0 of 12, against
+  5 of 12 and 2 of 12 on this merge, back to back). The test opens the first snippet that has
+  loaded. When that is inventory 3970, scan 2383, the snippet marks `Batavia „tantie aan hunne
+  slaven` as one passage, but the viewer makes two hits of it (`Batavia`, then `tantie aan
+  hunne slaven`, "1 of 2"). The viewer does this on both branches, after a click or with the
+  link loaded directly, so #419 does not cause it. Left as it is here; it belongs to a
+  task on the snippets.
+- Open upstream PRs that touch the same code: #422 (scrolling to a hit undone by Virtuoso's
+  retry scroll) is the next fix after #419 and comes in with a later merge of main; the old
+  drafts #161 (document start markers, `TocDocument.tsx`) and #168 (entity panel,
+  `metadata.css`) will meet #396 when they are revived. Nothing to build on now.
