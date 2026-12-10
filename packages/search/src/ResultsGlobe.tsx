@@ -15,21 +15,26 @@ import Facet from './Facet';
 import classes from './ResultsGlobe.module.css';
 
 // A place on the globe: the value of the place facet that it is, its label, the address of its
-// record, and its number of results where the dots are sized by it
+// record, and its number of results, which its dot is sized by
 type Place = { value: string; label: string; uri?: string; count?: number };
 
 // What the globe of `@globalise/map` can be asked to do
 type Globe = { rotateTo: (coordinates: [number, number]) => void };
 
-// Small dots when there are many places, which then lie close together; a few places have dots
-// that are easy to find and to click
-const toDotRadius = (places: number) => (places > 500 ? 2 : places > 50 ? 3 : 4);
-
-// The dot of a place with a number of results: its area says how many, from the smallest dot that
-// is easy to click to the largest, which is the place with the most
-const smallestDot = 3;
+// The dot of a place with one result. Small dots when there are many places, which then lie close
+// together; a few places have dots that are easy to find and to click
+const toSmallestDot = (places: number) => (places > 500 ? 2 : places > 50 ? 3 : 4);
 const largestDot = 16;
-const toSizedRadius = (count: number, most: number) => smallestDot + (largestDot - smallestDot) * Math.sqrt(count / most);
+
+/**
+ * The radius of the dot of a place: its area says how many results it has. The place with the most
+ * has the largest dot, which is as many times the area of the smallest as it has results, up to
+ * the largest that fits: two persons are not a dot of 16 pixels, and 50,000 documents are.
+ */
+function toSizedRadius(count: number, most: number, smallest: number): number {
+  const largest = Math.min(largestDot, smallest * Math.sqrt(most));
+  return smallest + (largest - smallest) * Math.sqrt(count / most);
+}
 
 type ResultsGlobeProps = {
   // The key in the url of the place facet of the tab, which a click on a dot sets
@@ -38,8 +43,8 @@ type ResultsGlobeProps = {
 
 /**
  * The places of the results of the open tab on a globe (the design of glob-portal-infomodel#158):
- * every place with coordinates is a dot; on the Documents tab a dot is a settlement, as large as
- * its number of documents. It is a filter: a click on a dot keeps the results of
+ * every place with coordinates is a dot, as large as its number of results; on the Documents tab
+ * a dot is a settlement. It is a filter: a click on a dot keeps the results of
  * that place, and its chip above the results takes the filter away. The pointer on a dot shows
  * the small card of the place, which leads to its full card. Drag to turn the globe, scroll to zoom.
  */
@@ -66,12 +71,12 @@ function PlacesOnGlobe({ stateKey, searchState }: ResultsGlobeProps & { searchSt
   const { onSelect } = useFilterFacetSelection(stateKey);
   const { data: points } = useSuspenseQuery(resultPointsQueryOptions(activeIndex, useDeferredValue(searchState)));
   const places = useMemo(() => toFeatures(points), [points]);
-  // The most results of a place, when the places have a number: then the dots are sized by it
+  // The dots are sized by the results of their places, from the place with the most down
   const most = useMemo(() => Math.max(0, ...points.map(([, , , , , count = 0]) => count)), [points]);
-  const placeRadius = useMemo(
-    () => (most > 0 ? ({ properties }: Feature<Point, Place>) => toSizedRadius(properties.count ?? 0, most) : toDotRadius(points.length)),
-    [most, points.length],
-  );
+  const placeRadius = useMemo(() => {
+    const smallest = toSmallestDot(points.length);
+    return most > 0 ? ({ properties }: Feature<Point, Place>) => toSizedRadius(properties.count ?? 0, most, smallest) : smallest;
+  }, [most, points.length]);
 
   // Turns to where the places are: the middle of them
   useEffect(() => {
