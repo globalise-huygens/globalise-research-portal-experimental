@@ -7869,3 +7869,22 @@ globalise-huygens/globalise-research-portal:
   retry scroll) is the next fix after #419 and comes in with a later merge of main; the old
   drafts #161 (document start markers, `TocDocument.tsx`) and #168 (entity panel,
   `metadata.css`) will meet #396 when they are revived. Nothing to build on now.
+
+### 396. The content at 07881a8
+
+- The content moves from `9887664` to the content repo's `main`, `07881a8` (its PRs #95–#99,
+  Stella Verkijk's pages on events). The event ontology page gets a "Figures" section with
+  three figures (the taxonomy of the dynamic events, the 20 event classes recognised most
+  often, the annotations per category). The technical documentation gets its event
+  detection method, the training data (280 scans annotated by hand, 18 for testing),
+  GloBERTise, ROBE and two tables of scores. "How the data was produced" and "Bias &
+  limitations" change a few lines. No pages were added or removed.
+- The figures are on `id.globalise.nl/…/static/media/`, which redirects to the object store
+  like the other content images; all three load (PNG, 83–306 kB).
+- The anchor `#eventportalcategories` on the event ontology page stays; nothing in the search
+  links into these pages by an anchor.
+- Checks: `content:build` builds all 87 pages with four warnings (the Twente hero, `/search`,
+  `/catalog`, `/thesaurus`). That is one fewer than at `9887664`: the link to
+  `technical_documentation.md` is fixed. On the dev server, the event ontology page shows its
+  three figures, the technical documentation its 18 tables, and the production and bias pages
+  load.
