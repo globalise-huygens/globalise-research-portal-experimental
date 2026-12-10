@@ -127,9 +127,9 @@ export function isTagged(thesaurus: Thesaurus, id: string): boolean {
 }
 
 /**
- * The ways to a concept that start at one of the roots, each from its root on; without roots,
- * all of its ways. A root itself has one way, which is empty; a concept that is not below a root
- * has none.
+ * The ways to a concept that start at one of the roots, each from its root on, in the order of the
+ * roots; without roots, all of its ways. A root itself has one way, which is empty; a concept that
+ * is not below a root has none.
  */
 export function findPathsFrom({ paths }: Thesaurus, id: string, roots?: readonly string[]): string[][] {
   const ways = paths.get(id) ?? [];
@@ -144,5 +144,6 @@ export function findPathsFrom({ paths }: Thesaurus, id: string, roots?: readonly
     return start < 0 ? [] : [way.slice(start)];
   });
   // Two ways can be one from their root on
-  return [...new Map(fromRoot.map((way) => [way.join(), way])).values()];
+  return [...new Map(fromRoot.map((way) => [way.join(), way])).values()]
+    .sort((a, b) => roots.indexOf(a[0]) - roots.indexOf(b[0]));
 }

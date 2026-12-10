@@ -76,9 +76,9 @@ describe('suggestions', () => {
       await expect(suggestionHeadings(page).filter({ hasText: 'Concepts' })).toBeVisible();
 
       await searchField(page).fill('');
-      await typeForSuggestions(page, 'betaling');
-      await expect(suggestions(page, 'Event: Payment')).toContainText(/\d+ documents/);
-      await expect(suggestions(page, 'Event: Possession, trade, finances')).toBeVisible();
+      await typeForSuggestions(page, 'aankomst');
+      await expect(suggestions(page, 'Event: Arriving')).toContainText(/\d+ documents/);
+      await expect(suggestions(page, 'Event: Movement & transport')).toBeVisible();
     });
 
     it('shows the preferred label, with the name that matched next to it', async ({ page }) => {
@@ -99,7 +99,7 @@ describe('suggestions', () => {
     it('offers "Any person" and the ways to search for persons', async ({ page }) => {
       await typeForSuggestions(page, 'person');
 
-      for (const way of ['Person by name', 'Person by occupation', 'Person by status', 'Person by ethno-religious appellation', 'Any person']) {
+      for (const way of ['Person by name', 'Person by occupation', 'Person by ethno-religious appellation', 'Person by status', 'Any person']) {
         await expect(suggestions(page, way)).toBeVisible();
       }
     });
@@ -134,9 +134,9 @@ describe('suggestions', () => {
       await expect(suggestionHeadings(page).filter({ hasText: /Persons|Places|Document titles/ })).toHaveCount(0);
 
       await searchField(page).fill('');
-      await typeForSuggestions(page, 'event:bet');
+      await typeForSuggestions(page, 'event:aank');
       await expect(suggestionHeadings(page).first()).toHaveText('Events');
-      await expect(suggestions(page, 'Payment').first()).toBeVisible();
+      await expect(suggestions(page, 'Arriving').first()).toBeVisible();
     });
 
     // The design colleague, 7 December: a list had ten suggestions, and no way to the others
@@ -272,8 +272,10 @@ describe('suggestions', () => {
       await typeForSuggestions(page, 'profession:matroos');
 
       // A sailor is a maritime occupation and a rank; a junior sailor is below a sailor, and a junior rank
-      await expect(suggestions(page, 'sailor').first()).toContainText(/maritime occupations · rank/);
-      await expect(suggestions(page, 'junior sailor').first()).toContainText(/maritime occupations › sailor · rank › junior- · \+1 more/);
+      // The ways are in the order of the tops of the occupations: by activity group first, then by rank
+      await expect(suggestions(page, 'sailor').first()).toContainText(/occupations by activity group › maritime occupations · rank/);
+      await expect(suggestions(page, 'junior sailor').first())
+        .toContainText(/occupations by activity group › maritime occupations › sailor · rank › junior- · \+1 more/);
     });
 
     it('makes a pill of a broader concept, which finds more than the concept itself', async ({ page }) => {
@@ -344,21 +346,21 @@ describe('suggestions', () => {
       await expect(suggestionHeadings(page).first()).toHaveText('Occupations');
     });
 
-    it('offers an event with its category, and the event types of a category', async ({ page }) => {
-      await typeForSuggestions(page, 'event:betaling');
-      await expect(suggestions(page, 'Payment').first()).toContainText('Possession, trade, finances');
+    it('offers an event with its category, and the event classes of a category', async ({ page }) => {
+      await typeForSuggestions(page, 'event:aankoop');
+      await expect(suggestions(page, 'Buying').first()).toContainText('Possession, trade, finances');
       await expect(treeSuggestions(page, 'Possession, trade, finances')).toContainText(/[\d,]+ documents/);
-      await expect(currentSuggestion(page)).toContainText('Payment');
+      await expect(currentSuggestion(page)).toContainText('Buying');
 
       await searchField(page).fill('');
       await typeForSuggestions(page, 'event:');
       await expect(suggestions(page, 'Possession, trade, finances')).toContainText('Bezit, handel, financiën');
       await suggestions(page, 'Possession, trade, finances').locator('.cm-suggestion-open').click();
 
-      await expect(treeSuggestions(page, 'Payment')).toContainText(/[\d,]+ documents/);
-      await expect(treeSuggestions(page, 'Purchase')).toBeVisible();
+      await expect(treeSuggestions(page, 'Buying')).toContainText(/[\d,]+ documents/);
+      await expect(treeSuggestions(page, 'Selling')).toBeVisible();
       // A static event says that it is one
-      await expect(treeSuggestions(page, 'Possession')).toContainText('static event');
+      await expect(treeSuggestions(page, 'Having in possession')).toContainText('static event');
     });
 
     it('starts at the top of the occupations after profession:', async ({ page }) => {

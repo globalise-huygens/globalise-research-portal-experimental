@@ -59,6 +59,9 @@ describe(findPathsFrom.name, () => {
     expect(findPathsFrom(thesaurus, 'military', ['military'])).toEqual([[]]);
     // Not below the root: no concept of a field with this root
     expect(findPathsFrom(thesaurus, 'soldier', ['rank'])).toEqual([]);
+    // In the order of the roots
+    expect(findPathsFrom(thesaurus, 'captain', ['rank', 'occupations'])).toEqual([['rank'], ['occupations', 'military', 'officer']]);
+    expect(findPathsFrom(thesaurus, 'captain', ['occupations', 'rank'])).toEqual([['occupations', 'military', 'officer'], ['rank']]);
   });
 });
 

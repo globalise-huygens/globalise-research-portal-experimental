@@ -67,11 +67,11 @@ describe('snippets', () => {
     });
 
     it('marks both sides of a proximity search', async ({ page }) => {
-      await searchFor(page, '(place:Batavia event:Payment)~5');
+      await searchFor(page, '(place:Batavia event:Arriving)~5');
       const first = results(page).first();
 
       await expect(first.getByTestId('snippet')).toHaveCount(3);
-      // Batavia, and next to it the word of a payment
+      // Batavia, and next to it the word of an arrival
       await expect(first.locator('mark').filter({ hasText: /^batavia$/i }).first()).toBeVisible();
       await expect(first.locator('mark').filter({ hasNotText: /batavia/i }).first()).toBeVisible();
     });
@@ -99,7 +99,7 @@ describe('snippets', () => {
     });
 
     it('shows the text of a snippet without colours for its annotations', async ({ page }) => {
-      await searchFor(page, '(place:Batavia event:Payment)~5');
+      await searchFor(page, '(place:Batavia event:Arriving)~5');
 
       await expect(snippets(page).first()).toBeVisible();
       await expect(snippets(page).locator('[data-presentation-family]')).toHaveCount(0);
@@ -113,7 +113,7 @@ describe('snippets', () => {
     });
 
     it('says on which scan every snippet is', async ({ page }) => {
-      await searchFor(page, '(place:Batavia event:Payment)~5');
+      await searchFor(page, '(place:Batavia event:Arriving)~5');
       const first = results(page).first();
 
       await expect(first.getByTestId('snippet')).toHaveCount(3);
@@ -139,11 +139,11 @@ describe('snippets', () => {
     'person:"Hendrick Swaardecroon"',
     'title:missive peper',
     'ship:*',
-    'event:Payment',
+    'event:Arriving',
     'event:"Movement & transport"',
     'peper year:1680',
     'peper year:1680-1690',
-    '(place:Batavia event:Payment)~5',
+    '(place:Batavia event:Arriving)~5',
     '(slaa* OR slav* place:*javaans*)~5',
     'batavia NOT IN place:*',
     'batavia NOT IN place',
