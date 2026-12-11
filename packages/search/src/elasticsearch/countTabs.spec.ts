@@ -7,6 +7,9 @@ import { documentsIndex, type Tab } from '../fields/tabs';
 import { maxRequestBytes, toRequestBytes } from './requestSize.server';
 import { searchTimeout } from './searchMessages';
 
+// The limit of 9 December, so that a request of a test is soon too large (requestLimit.ts)
+vi.mock('./requestLimit', () => ({ maxRequestBytes: 10_000 }));
+
 type Search = { index?: string; query?: object; size?: number };
 type Answer = { hits: { total: { value: number } } } | { error: object } | { timed_out: true; hits: { total: { value: number } } };
 

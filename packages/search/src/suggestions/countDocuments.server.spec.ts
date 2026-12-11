@@ -5,6 +5,9 @@ import { maxRequestBytes, RequestTooLargeError, toRequestBytes } from '../elasti
 import type { ResolvedQuery } from '../indices/resolvedQuery';
 import countDocuments from './countDocuments.server';
 
+// The limit of 9 December, so that a request of a test is soon too large (requestLimit.ts)
+vi.mock('../elasticsearch/requestLimit', () => ({ maxRequestBytes: 10_000 }));
+
 // What the pills of a query refer to, in place of the lookups of the search
 const resolved = vi.hoisted((): ResolvedQuery => ({ concepts: {}, names: {}, records: {}, values: {} }));
 vi.mock('../indices/resolveQuery.server', () => ({ default: () => Promise.resolve(resolved) }));

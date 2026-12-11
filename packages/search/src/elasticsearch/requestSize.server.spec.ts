@@ -6,6 +6,9 @@ import {
   type JoinedSearch, maxRequestBytes, RequestTooLargeError, searchTogether, toRequestBatches, toRequestBytes,
 } from './requestSize.server';
 
+// The limit of 9 December, so that a request of a test is soon too large (requestLimit.ts)
+vi.mock('./requestLimit', () => ({ maxRequestBytes: 10_000 }));
+
 // The sizes of requests, each of which the search server has to take
 const expectToFit = async (requests: readonly unknown[]) =>
   expect(Math.max(...await Promise.all(requests.map(toRequestBytes)))).toBeLessThanOrEqual(maxRequestBytes);

@@ -7,7 +7,7 @@ import {
 import { type DocumentsSearch, findField, toFieldName } from '../../fields/fieldRegistry';
 import { hasPart } from '../../elasticsearch/joinedValues';
 import { overlapsYears } from '../../elasticsearch/yearRange';
-import { boosted, distribute, hasWords, lower, lowerPattern, noMatch, oneOf, patternQuery, unmarked } from '../queryParts';
+import { anyTerm, boosted, distribute, hasWords, lower, lowerPattern, noMatch, oneOf, patternQuery, unmarked } from '../queryParts';
 import { canSearchAny, isOwnRecord, toLookupKey, toPillValue, toRecordId, type PillValue } from '../pills';
 import { nothingResolved, type ResolvedConcepts, type ResolvedQuery } from '../resolvedQuery';
 
@@ -292,9 +292,7 @@ class Compiler {
   private conceptQuery(field: string, search: Extract<DocumentsSearch, { by: 'concept' }>, value: PillValue): Query {
     const { ids, withNarrower } = this.resolved.concepts[toLookupKey(field, value)] ?? noConcepts;
     const inPaths = (search.paths ?? []).flatMap((path) => ids.map((id) => ({ match_phrase: { [path]: id } })));
-    const inText = search.inText && withNarrower.length > 0
-      ? [{ terms: { [annotatedText]: withNarrower.map(toConceptToken) } }]
-      : [];
+    const inText = search.inText && withNarrower.length > 0 ? [anyTerm(annotatedText, withNarrower.map(toConceptToken))] : [];
     const asWords = wordsInside(search, value);
     return oneOf([...inPaths, ...inText, ...(asWords ? [{ intervals: { [annotatedText]: asWords } }] : [])]);
   }
