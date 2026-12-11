@@ -7,6 +7,7 @@ const translation = 'http://vocab.getty.edu/aat/300027389';
 const canvas0 = 'https://id.globalise.nl/hdl:20.500.14722/canvas:NL-HaNA_1.04.02_0_0';
 const canvas1 = 'https://id.globalise.nl/hdl:20.500.14722/canvas:NL-HaNA_1.04.02_0_1';
 const canvas2 = 'https://id.globalise.nl/hdl:20.500.14722/canvas:NL-HaNA_1.04.02_0_2';
+const oldHostCanvas0 = 'https://data.globalise.huygens.knaw.nl/hdl:20.500.14722/canvas:NL-HaNA_1.04.02_0_0';
 
 const transcribed = text('foo', 'bar');
 const translated = text(translation, 'baz');
@@ -30,6 +31,10 @@ describe(findTranslation.name, () => {
 
   it('finds nothing when no page shows the canvas', () => {
     expect(findTranslation(document, canvas2)).toBeUndefined();
+  });
+
+  it('does not match an image label in place of a canvas id', () => {
+    expect(findTranslation(document, oldHostCanvas0)).toBeUndefined();
   });
 });
 
