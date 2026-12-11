@@ -541,7 +541,9 @@ describe('facets', () => {
       // The card goes with its row when the list is drawn anew while the page settles
       await expect(async () => {
         await pointAt(soldier);
-        // The click is what is tried again; the page that it opens is waited for below
+        // The click is what is tried again; the page that it opens is waited for below. Playwright
+        // marks the option as deprecated because it becomes the default; until then it is needed
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
         await title.click({ timeout: 3000, noWaitAfter: true });
       }).toPass();
 

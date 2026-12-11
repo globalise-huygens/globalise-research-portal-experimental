@@ -12,7 +12,7 @@ vi.mock('./conceptSuggestions.server', () => concepts);
 vi.mock('./documentSuggestions.server', () => documents);
 vi.mock('./countDocuments.server', () => ({ default: (_elastic: Client, sources: string[]) => Promise.resolve(sources.map(() => 5)) }));
 
-const elastic = {} as Client;
+const elastic = {} as unknown as Client;
 
 // With which field and options the lookups were asked
 type RecordCall = [Client, field: string, index: string, text: string, size: number];
