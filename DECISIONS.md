@@ -7888,3 +7888,62 @@ globalise-huygens/globalise-research-portal:
   `technical_documentation.md` is fixed. On the dev server, the event ontology page shows its
   three figures, the technical documentation its 18 tables, and the production and bias pages
   load.
+
+## Task 28: a button back to the search results in the viewer (11 December 2026)
+
+Lodewijk, on 11 December: "can we implement the back to search button? I'd like it to appear in
+the viewer, in the footer bar, left of the scan picker. I know that this is outside of our remit
+according to the instructions in this portal, but I'd like it anyway. Use a Google material
+button like all the other buttons in this portal. First show me a mockup; build it after I
+approve." And a mockup for the phone. Branch `search-vibe-28-back-to-search`, from search-vibe,
+in the worktree `../grp-experimental-back-to-search`. The decisions of task 26 are 385 to 394
+and those of task 27 are 397 and 398, on their own branches (PRs #71 and #74).
+
+### 399. The button: an arrow with "Search results", before the scan navigation (overwrites "not built" of decision 337)
+
+- **In the viewer, at his word.** Decision 337 left the button to the dev team, with what it
+  needs (`getOpenedSearchHref`), because the viewer is theirs. He asked for it here, knowing
+  that. The change in the viewer is kept small and general: a place at the start of the bottom
+  bar (`bottomStart`), and a button for a way back (`ManifestBackButton`) that knows nothing of
+  the search.
+- **Upstream.** No issue or PR builds a way back. Open PRs in the same folder, none in the
+  bottom bar: #161 (document start markers; `ManifestViewer.tsx`, the layouts), #168 (the entity
+  panel; `ManifestLayout.css`), #394 (the highlight menu). #161 changes the lines around the
+  parts of `ManifestViewer` and will need a merge by hand there.
+- **The mockups**: three for the desktop (an arrow with a label; a "manage search" icon alone;
+  an arrow alone) and three for a phone (the arrow at the start of the scan row; the same with
+  a divider; a row of its own with the label), drawn into the viewer as it runs. He chose the
+  arrow with the label for the desktop and the arrow with a divider for the phone.
+- **The label** is "Search results", and the tooltip and the name of the button "Back to search
+  results". The other buttons of the bar are arrows between scans and hits: an arrow alone
+  would read as one more of those.
+- **The icon** is the back arrow of the Material icons that the portal has (`IconArrowLeftAlt`
+  of `@globalise/design`), in the button of the bar (`ToolButton`, with its tooltip), as the
+  other buttons are.
+- **On a phone** it is in the row of the scan navigation, at its start, as large as a finger
+  needs, with a divider; a row of its own would take a third row of the screen.
+- **When it is there**: when a result was opened from a search in this tab of the browser
+  (decision 339), wherever the reader went from there. Not in a viewer that was opened by its
+  address.
+- **Where it leads**: to the address of that search, where the page comes back to the result
+  that was opened (decision 335). With the router, so the page is not loaded anew: 0.2 to 0.7
+  seconds in a script.
+- **Inside the group of the scan navigation**, not next to it: on a phone the group is the row,
+  and one place serves both layouts.
+- **Not on the object cards**: not asked.
+
+### 400. Checks of task 28, and a test that fails without this change
+
+- `pnpm build`: the unit tests, type-check, lint (0 errors) and the build of the app.
+- End-to-end on the dev server of the branch (port 5201), three workers: the way back, from
+  the search to the viewer, the phone, accessibility and the snippets, 80 of 81. New: the
+  button is in the bar before the scan navigation with its label and tooltip, leads back to
+  the snippet after other scans without loading the page anew, is not there in a viewer opened
+  by its address, and on a phone is the arrow alone and leads back.
+- **The one that fails** is of task 21 and not of this change: "comes back to it from a link
+  to the address of the search" finds the snippet at 0.228 of the height of the page, where it
+  expects more than 0.25. The same on the branch of task 27, which has nothing of this task, 3
+  times of 3. It is the page that is loaded anew by its address; the button does not load the
+  page anew, and its own test finds the snippet in the middle. To look at: whether the room that
+  the snippets above keep changed with a merge of upstream main.
+

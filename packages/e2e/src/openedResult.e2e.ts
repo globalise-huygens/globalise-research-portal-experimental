@@ -183,3 +183,80 @@ describe('the result that was opened', () => {
     await expect(opened(page)).toHaveCount(0);
   });
 });
+
+// The button in the bottom bar of the viewer that leads back to the search results (task 28)
+describe('the button back to the search results', () => {
+  const backButton = (page: Page): Locator => page.getByRole('button', { name: 'Back to search results' });
+  const scanPicker = (page: Page): Locator => page.getByRole('button', { name: 'First scan' });
+
+  it('is in the bottom bar of the viewer, before the scan navigation, with its label', async ({ page }) => {
+    await openSearch(page);
+    await openInViewer(page, await snippetFarDown(page));
+
+    await expect(backButton(page)).toBeVisible();
+    await expect(backButton(page)).toHaveText('Search results');
+    // Left of the scan navigation, in the same bar
+    const [back, first] = [(await backButton(page).boundingBox())!, (await scanPicker(page).boundingBox())!];
+    expect(back.x + back.width).toBeLessThanOrEqual(first.x);
+    expect(Math.abs((back.y + back.height / 2) - (first.y + first.height / 2))).toBeLessThan(2);
+    await expect(page.locator('.bottom-bar .back-button-divider')).toBeVisible();
+    // What it does, for a pointer
+    await backButton(page).hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Back to search results');
+  });
+
+  it('leads back to the snippet that was opened, also after other scans', async ({ page }) => {
+    await openSearch(page);
+    const snippet = await snippetFarDown(page);
+    const text = await textOf(snippet);
+    await openInViewer(page, snippet);
+    await page.getByRole('button', { name: 'Next scan' }).click();
+    await page.getByRole('button', { name: 'Next scan' }).click();
+
+    await backButton(page).click();
+
+    await expect(page).toHaveURL(/\/search\?q=rijst&page=2$/);
+    await expect(opened(page)).toHaveText(text);
+    await expectInMiddle(opened(page));
+    // Without loading the page anew: the search is still in the browser
+    expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(1);
+  });
+
+  it('is not there in a viewer that was not opened from a search', async ({ page }) => {
+    await page.goto('/hdl:20.500.14722/inventory:1053/0005');
+    await expectViewer(page);
+
+    await expect(scanPicker(page)).toBeVisible();
+    await expect(backButton(page)).toHaveCount(0);
+    await expect(page.locator('.back-button-divider')).toHaveCount(0);
+  });
+
+  describe('on a phone', () => {
+    it.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    it('is the arrow alone, at the start of the row of the scan navigation, and leads back', async ({ page }) => {
+      await openSearch(page);
+      const snippet = snippets(page).first();
+      const text = await textOf(snippet);
+      // A phone opens the viewer on the text, without the scan
+      await snippet.click();
+      await expect(page).toHaveURL(/inventory:/);
+
+      await expect(backButton(page)).toBeVisible();
+      // Its label has no room on the row: the name of the button says what it does
+      await expect(backButton(page).getByText('Search results')).toBeHidden();
+      const [back, first] = [(await backButton(page).boundingBox())!, (await scanPicker(page).boundingBox())!];
+      expect(back.x + back.width).toBeLessThanOrEqual(first.x);
+      expect(Math.abs(back.y - first.y)).toBeLessThan(2);
+      // As large as a finger needs
+      expect(Math.min(back.width, back.height)).toBeGreaterThanOrEqual(44);
+      await expect(page.locator('.bottom-bar .back-button-divider')).toBeVisible();
+
+      await backButton(page).click();
+
+      await expect(page).toHaveURL(/\/search\?q=rijst&page=2$/);
+      await expect(opened(page)).toHaveText(text);
+    });
+  });
+});
+
