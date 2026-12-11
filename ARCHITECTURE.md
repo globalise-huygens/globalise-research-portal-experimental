@@ -1271,8 +1271,19 @@ packages/search/src/openedResult/
   search that a result was opened from last in this tab of the browser, for a "back to the
   results" link. A link to that address, the back button and a reload all come back the same
   way. Exploring from the result (other scans, an object card, another inventory number)
-  writes nothing, so the link keeps leading to the result that was opened in the list. Neither
-  the viewer nor the cards have that link yet: it is the dev team's (decisions 337 and 339).
+  writes nothing, so the link keeps leading to the result that was opened in the list. The
+  object cards don't have that link yet (decisions 337 and 339).
+- **The button in the viewer** (task 28; decision 399). The viewer has a place at the start of
+  its bottom bar for what leads back (`bottomStart` of `ManifestViewer`, next to `topLeft` and
+  `share`), and a button for it: `ManifestBackButton` (`packages/manifest/src/layout`), an arrow
+  with a label and a divider, in the button and the styles of the bar; on a phone the arrow
+  alone. The viewer knows nothing of the search: `@globalise/search` depends on the viewer, not
+  the other way round. `BackToSearchResults` (`openedResult/`) fills the place: it reads the
+  address with `useOpenedSearchHref` (the session storage, so nothing on the server and the
+  address once the page is in the browser), shows nothing without one, and goes there with the
+  router (`navigate({ href })`), without loading the page anew. `ManifestPage` of the app hands
+  it to the viewer, as one element for every render: the viewer keeps its parts while its page
+  changes.
 - A browser that refuses the session storage remembers nothing, and the page opens at its top.
 
 ## What is used from other packages

@@ -5,12 +5,15 @@ import {
 } from '@globalise/common/document';
 import { IconLeftFirst, IconRightLast } from '@globalise/design';
 import { useManifest } from '@knaw-huc/osd-iiif-viewer';
+import { useContext } from 'react';
 import { BOTTOM_BAR_BUTTON } from './buttonClasses.ts';
+import { ManifestViewerComponentsContext } from './ManifestViewerComponentsContext.ts';
 import { PrevNextInputBrowser } from './PrevNextInputBrowser.tsx';
 import { TooltipIconButton } from './TooltipIconButton.tsx';
 
 export function ManifestCanvasNavigation() {
   const { vault, id: manifestId, isReady } = useManifest();
+  const { bottomStart } = useContext(ManifestViewerComponentsContext);
   const { id: selectedCanvasId } = useSelectedCanvas();
 
   if (!isReady || !manifestId) {
@@ -35,6 +38,8 @@ export function ManifestCanvasNavigation() {
 
   return (
     <div className="bar-group">
+      {/* In the group of the scan navigation: on a phone that is one row, which it starts */}
+      {bottomStart}
       <TooltipIconButton
         aria-label="First scan"
         tooltip="Go to first scan"

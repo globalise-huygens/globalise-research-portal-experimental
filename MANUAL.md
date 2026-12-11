@@ -881,6 +881,12 @@ A snippet is a piece of the text of a document that shows why the document match
   middle of the page, white with an orange bar before it, and a document that listed all its
   snippets lists them again. A document that you opened by its title has the bar before its
   title, as a result of any tab has (see "The result list").
+- **← Search results**, at the start of the bar under the viewer, before the scan navigation,
+  does the same from wherever you are in the viewer: after other scans, other hits or another
+  inventory number, where the back button of the browser would take as many steps. It is there
+  when you came to the viewer from a result of a search in this tab of the browser, and not in
+  a viewer that you opened by its address. On a phone it is the arrow alone, at the start of
+  the row with the scan number.
 
 Try `(place:Batavia event:Payment)~5`, `slav*` or `person:"Hendrick Swaardecroon"`, and click the
 first snippet.
@@ -1186,7 +1192,8 @@ sideways.
   The line under the tabs names what the open tab shows ("1–10 of 92 ships").
 - **A result** shows of its place in the archive only the volume; tap that line for all of it.
 - **The globe** of the filters turns with one finger and zooms with two (pinch).
-- **Tap a pill** for its card, and a snippet to open the document in the viewer.
+- **Tap a pill** for its card, and a snippet to open the document in the viewer. The arrow at
+  the start of the row with the scan number leads back to the results.
 - The cards of the values of a filter need a pointer; on a phone, open the object card from a
   result.
 

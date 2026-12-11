@@ -307,6 +307,17 @@
   transition-timing-function: ease-out;
 }
 
+.manifest-viewer .back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+  padding-inline: var(--s8);
+  /* As the labels of the scan navigation next to it */
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
 .manifest-viewer .bottom-button[data-hovered] {
   background: rgb(255 255 255 / 0.08);
 }
