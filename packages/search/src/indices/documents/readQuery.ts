@@ -1,6 +1,7 @@
 import type { AnyQuery, EntityQuery, FieldQuery, TreeQuery } from '@knaw-huc/searchfield';
 import { eventCategories, findEventCategory, findEventType } from '../../fields/annotationTypes';
 import { type DocumentsSearch, type FieldDefinition, findField, toFieldName } from '../../fields/fieldRegistry';
+import { mapExpandableTerms } from '../../queryExpansion/getExpandableTerms';
 import { hasWords } from '../queryParts';
 import whyNotSearched from '../whyNotSearched';
 
@@ -8,20 +9,34 @@ type Conjunction = 'and' | 'or';
 type YearQuery = Extract<TreeQuery, { type: 'year' }>;
 type NotQuery = Extract<TreeQuery, { type: 'not' }>;
 type PatternQuery = Extract<TreeQuery, { type: 'prefix-wildcard' | 'wildcard' | 'fuzzy' | 'regex' }>;
+// A plain word with the number of its spelling variants that are searched with it
+type TermQuery = Extract<TreeQuery, { type: 'term' }> & { variants?: number };
+
+export type ReadOptions = {
+  // How many spelling variants of a plain word are searched with the word: the selected ones of
+  // the query expansion. Without it the words are read as they are written
+  countVariants?: (word: string) => number;
+};
 
 /**
  * A query in a sentence, as the documents are searched (glob-portal-infomodel#122, section 2.3):
  * `(place:Batavia event:Payment)~5 year:1680-1690` is “Documents with “Batavia” (as a place)
  * within 5 words of a payment, from 1680–1690”. What the user wrote is in quotes; the rest says
- * how it is searched. What a field finds comes from the field registry, so a new field is read
- * without a change here. Empty for a query without words, for one that is not read, and for one
- * that the documents don't search: it has a field that is about records alone (`country:`).
+ * how it is searched, and what is searched with it: the spelling variants of a plain word, the
+ * narrower concepts of a concept. What a field finds comes from the field registry, so a new
+ * field is read without a change here. Empty for a query without words, for one that is not
+ * read, and for one that the documents don't search: it has a field that is about records alone
+ * (`country:`).
  */
-export default function readQuery(query: TreeQuery | undefined): string {
+export default function readQuery(query: TreeQuery | undefined, { countVariants }: ReadOptions = {}): string {
   if (!query || some(query, isNotRead) || whyNotSearched(query, 'documents')) {
     return '';
   }
-  const clauses = clausesOf(spreadFields(query));
+  // Only the words that the search expands: not a word in a field or next to NOT IN
+  const counted = countVariants
+    ? mapExpandableTerms(query, (term): TermQuery => ({ ...term, variants: countVariants(term.value) }))
+    : query;
+  const clauses = clausesOf(spreadFields(counted));
   // The years of the documents end the sentence
   const years = clauses.filter(isYear);
   const content = readClauses(clauses.filter((clause) => !isYear(clause)), { wanted: 'with ', unwanted: 'without ' });
@@ -215,7 +230,7 @@ function read(query: TreeQuery): string {
     case 'not':
       return `not ${inBrackets(query.clause)}`;
     case 'term':
-      return quote(query.value);
+      return readWord(query);
     case 'phrase':
       return readPhrase(query.value, query.proximity);
     case 'prefix-wildcard':
@@ -275,6 +290,12 @@ function readsAsMore(query: TreeQuery): boolean {
     return Boolean(search && readsInside(search));
   }
   return query.type === 'proximity' || query.type === 'near';
+}
+
+// A plain word, with how many of its spelling variants are searched with it: the line next to
+// this one names them ("Also searching variants of …")
+function readWord({ value, variants = 0 }: TermQuery): string {
+  return variants > 0 ? `${quote(value)} (+${variants} spelling ${variants === 1 ? 'variant' : 'variants'})` : quote(value);
 }
 
 // A phrase in quotes is searched as it is written, without spelling variants

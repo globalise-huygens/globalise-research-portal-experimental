@@ -70,11 +70,11 @@ describe(toSuggestions.name, () => {
       expect(options.map(({ label, section }) => [section, label])).toEqual([
         [undefined, 'Search for the word “swaard”'],
         ['Persons', 'Hendrick Swaardecroon'],
-        ['Persons', 'Any person whose name contains “swaard”'],
+        ['Persons', 'Any person whose name has a word starting with “swaard”'],
       ]);
     });
 
-    it('searches with the first one, writes a pill for a record, and a field with the word for "any … whose name contains"', () => {
+    it('searches with the first one, writes a pill for a record, and for a search by name the field with the word and a wildcard', () => {
       const [asTyped, record, nameContains] = toSuggestions(words('swaard'), found).options;
 
       expect(asTyped.pick).toEqual({ do: 'search' });
@@ -82,7 +82,8 @@ describe(toSuggestions.name, () => {
         detail: '266 documents', type: 'person',
         pick: { do: 'pill', type: 'person', id: 'person:Person_26454', label: 'Hendrick Swaardecroon' },
       });
-      expect(nameContains.pick).toEqual({ do: 'write', text: 'person:swaard ' });
+      // What the label says: `person:swaard` would be the whole word "swaard" alone
+      expect(nameContains).toMatchObject({ detail: 'person:swaard*', pick: { do: 'write', text: 'person:swaard* ' } });
     });
 
     it('has no list when there is nothing to pick', () => {
@@ -97,7 +98,9 @@ describe(toSuggestions.name, () => {
       expect(all.options[0].label).toBe('Search for the words “hendrick swaa”');
       expect(all.from).toBe(6);
       expect(last.from).toBe(6 + 'peper '.length);
-      expect(last.options[2].label).toBe('Any person whose name contains “swaard”');
+      expect(last.options[2].label).toBe('Any person whose name has a word starting with “swaard”');
+      // More words are searched as they are written: whole words in this order
+      expect(all.options[2]).toMatchObject({ label: 'Any person with “hendrick swaa” in the name', detail: 'person:"hendrick swaa"' });
     });
 
     it('offers the ways to search for persons, and "any person", for a word that names the field', () => {
@@ -187,7 +190,11 @@ describe(toSuggestions.name, () => {
     it('says what "as typed" finds for a name, and keeps two words as they are typed', () => {
       const persons = (text: string) => toSuggestions(value('person', text), { text, groups: [{ field: 'person', suggestions: [swaardecroon] }] });
 
-      expect(persons('swaa').options[0].label).toBe('Any person whose name contains “swaa”');
+      // Enter searches the word as it is typed, which is a whole word; the start of a word is a line of its own
+      expect(persons('swaa').options[0]).toMatchObject({ label: 'Any person with the word “swaa” in the name', detail: 'person:swaa' });
+      expect(persons('swaa').options.at(-1)).toMatchObject({
+        label: 'Any person whose name has a word starting with “swaa”', pick: { do: 'write', text: 'person:swaa* ' },
+      });
       expect(persons('hendrick swaa').options[0].label).toBe('Search as typed');
     });
 

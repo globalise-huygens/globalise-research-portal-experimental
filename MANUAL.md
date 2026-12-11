@@ -483,6 +483,10 @@ as you meant it. It follows the bar: it changes a moment after you stop typing, 
 item that you click in the + menu, before you search.
 
 - **What you wrote is in quotes**; the other words say how it is searched.
+- **A word that is searched with spelling variants says how many**: "“peper” (+12 spelling
+  variants)", for the search that was run. The line next to it names the words and opens the
+  list of the variants ("Query expansion"). A word in quotes, in a field, with a wildcard or
+  next to `NOT IN` has no variants, and the line shows none.
 - **A word that you typed after a field** is that word inside a tagged mention: `place:batavia`
   reads "“batavia” (as a place)": a search by name. **A suggestion that you picked** is a search
   by identity, the mentions that are linked to the record: the pill of Jakarta reads "the place
@@ -674,8 +678,11 @@ suggestion is the number of documents that the pill finds.
   Events, Document titles. A group without a match is not shown.
 - Each suggestion says how many documents a search for it finds. The ones found in the most
   documents come first, so *Hendrick Swaardecroon* (266 documents) is above namesakes with a few.
-- Under the persons, places and other names: "Any person whose name contains “swaard”", for every
-  person with that word in a name, as `person:swaard`.
+- Under the persons, places and other names: "Any person whose name has a word starting with
+  “swaard”", a search by name for every tagged name with such a word, as `person:swaard*`. It
+  finds *Swaardecroon* in the spellings that start so, linked to a record or not. (`person:swaard`
+  without the star is the whole word *swaard* alone; after `person:` the first line of the list
+  says so: "Any person with the word “swaard” in the name".)
 - A suggestion shows its preferred name, with the name that matched next to it when that is
   another one: `batav` gives *Jakarta*, with *Batavia* next to it. Records with the same name, such
   as ships, have their id next to them.

@@ -55,3 +55,25 @@ export default function getExpandableTerms(query: TreeQuery | null | undefined, 
 
 // With a letter: a number or punctuation has no spelling variants
 const isWord = (value: string) => /\p{L}/u.test(value);
+
+type TermQuery = Extract<TreeQuery, { type: 'term' }>;
+
+/**
+ * The query with each of its plain words replaced: the same words as `getExpandableTerms` gives,
+ * at their place in the query. For what is said about a word where it is searched with variants.
+ */
+export function mapExpandableTerms(query: TreeQuery, replace: (term: TermQuery) => TreeQuery): TreeQuery {
+  switch (query.type) {
+    case 'term':
+      return isWord(query.value) ? replace(query) : query;
+    case 'and':
+    case 'or':
+    case 'proximity':
+    case 'near':
+      return { ...query, clauses: query.clauses.map((clause) => mapExpandableTerms(clause, replace)) };
+    case 'not':
+      return { ...query, clause: mapExpandableTerms(query.clause, replace) };
+    default:
+      return query;
+  }
+}

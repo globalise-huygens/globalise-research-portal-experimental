@@ -16,14 +16,14 @@ describe('suggestions', () => {
   });
 
   describe('for a word', () => {
-    it('offers the word itself first, then the persons with their documents, and "any person whose name contains"', async ({ page }) => {
+    it('offers the word itself first, then the persons with their documents, and a search by name for the start of a word', async ({ page }) => {
       await typeForSuggestions(page, 'swaard');
 
       await expect(suggestions(page).first()).toContainText('Search for the word “swaard”');
       await expect(suggestionHeadings(page).first()).toHaveText('Persons');
       await expect(suggestions(page).nth(1)).toContainText('Hendrick Swaardecroon');
       await expect(suggestions(page).nth(1)).toContainText(/\d+ documents/);
-      await expect(suggestions(page, 'Any person whose name contains “swaard”')).toContainText('person:swaard');
+      await expect(suggestions(page, 'Any person whose name has a word starting with “swaard”')).toContainText('person:swaard*');
     });
 
     it('leaves out the groups without a match', async ({ page }) => {

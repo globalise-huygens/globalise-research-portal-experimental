@@ -1,6 +1,6 @@
 import type { Suggestion, Suggestions, Typing } from '@knaw-huc/searchfield';
 import { type FieldDefinition, fieldRegistry, findField, getAnnotationFields } from '../fields/fieldRegistry';
-import { toNameContainsLabel } from '../fields/pillChoices';
+import { toNameSearch } from '../fields/pillChoices';
 import { recordsTabs } from '../fields/tabs';
 import { canSearchAny } from '../indices/pills';
 import { toFieldText } from './pillText';
@@ -73,7 +73,7 @@ function forWords(typing: Extract<Typing, { kind: 'words' }>, response?: Suggest
       const section = definition?.suggest?.heading ?? field;
       return [
         ...suggestions.map((suggestion) => ({ ...toOption(suggestion, { namesField: true }), section })),
-        ...(definition?.suggest?.from === 'records' ? [toNameContainsOption(definition, matched, section)] : []),
+        ...(definition?.suggest?.from === 'records' ? [toNameSearchOption(definition, matched, section)] : []),
       ];
     }),
     ...(response?.hasMore ? [moreOption] : []),
@@ -93,9 +93,11 @@ function forValue(typing: Extract<Typing, { kind: 'value' }>, response?: Suggest
 
   // The first line is selected when the list opens, and Enter picks it: it is always the query as
   // it is typed, also when the value is still to come, so that Enter never writes something else
+  const ofRecords = field.suggest?.from === 'records';
   const asTyped: Suggestion = text
     ? {
-      label: !text.includes(' ') && field.suggest?.from === 'records' ? toNameContainsLabel(field, text) : 'Search as typed',
+      // What Enter searches: for a name, the word as it is typed, which is a whole word
+      label: !text.includes(' ') && ofRecords ? `Any ${field.label.toLowerCase()} with the word “${text}” in the name` : 'Search as typed',
       detail: `${field.name}:${text}`,
       pick: { do: 'search' },
     }
@@ -105,6 +107,8 @@ function forValue(typing: Extract<Typing, { kind: 'value' }>, response?: Suggest
     asTyped,
     ...(text ? [] : toFieldOptions(field, { isWritten: true })),
     ...(response?.groups ?? []).flatMap(({ suggestions }) => suggestions.map((suggestion) => ({ ...toOption(suggestion), section }))),
+    // The names that the typed letters start a word of, when the list has names for them
+    ...(text && ofRecords && response?.groups.length ? [toNameSearchOption(field, text, section)] : []),
     // Before the tree, which is about the first of these and not a part of their list
     ...(response?.hasMore ? [moreOption] : []),
     ...(hierarchy ? toTreeOptions(hierarchy) : []),
@@ -206,13 +210,11 @@ function toOption(suggestion: FoundSuggestion, { namesField = false, inTree = fa
   };
 }
 
-function toNameContainsOption(field: FieldDefinition, text: string, section: string): Suggestion {
-  return {
-    label: toNameContainsLabel(field, text),
-    detail: toFieldText(field.name, text),
-    section,
-    pick: { do: 'write', text: `${toFieldText(field.name, text)} ` },
-  };
+// A search by name for what is typed, under the records with such a name: every one of them, and
+// what is tagged as the kind without a record
+function toNameSearchOption(field: FieldDefinition, typed: string, section: string): Suggestion {
+  const { label, text } = toNameSearch(field, typed);
+  return { label, detail: text, section, pick: { do: 'write', text: `${text} ` } };
 }
 
 // The fields whose name, other name or label starts with the word: `pers` is `person`, `occ` is `profession`

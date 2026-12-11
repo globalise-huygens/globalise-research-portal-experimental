@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { idBase, thesaurusBase } from '@globalise/common/uri';
 import { getQuery } from '@knaw-huc/searchfield';
 import { fieldRegistry } from './fieldRegistry';
-import { isValueOfField, toPillChoices, toSeparateTerm } from './pillChoices';
+import { isValueOfField, toNameSearch, toPillChoices, toSeparateTerm } from './pillChoices';
 
 const swaardecroon = { type: 'person', id: 'person:Person_26454', label: 'Hendrick Swaardecroon' };
 
@@ -69,6 +69,15 @@ describe(toPillChoices.name, () => {
       .toBe('Every polity with this name. In the documents: the mentions that are linked to one of them.');
     expect(toPillChoices({ type: 'concept', id: 'thesaurus:abc', label: 'weduwe' }).any?.explanation)
       .toBe('Every concept with this label, and every concept below it.');
+  });
+
+  it('writes a search by name for what is typed as its label says: the start of a word, or the words as they are', () => {
+    const person = fieldRegistry.find(({ name }) => name === 'person')!;
+
+    expect(toNameSearch(person, 'swaard')).toEqual({ label: 'Any person whose name has a word starting with “swaard”', text: 'person:swaard*' });
+    expect(toNameSearch(person, 'hendrick swaa')).toEqual({ label: 'Any person with “hendrick swaa” in the name', text: 'person:"hendrick swaa"' });
+    // A sign in the word would be read as part of the query language
+    expect(toNameSearch(person, "d'almeida").text).toBe('person:"d\'almeida"');
   });
 
   it('writes a label of one word without quotes', () => {

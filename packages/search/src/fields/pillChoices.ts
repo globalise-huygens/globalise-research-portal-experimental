@@ -28,9 +28,22 @@ export type PillChoices = {
   any?: PillChoice;
 };
 
-/** How a search for everything of a field with a text in its name is called: in the suggestions, and in the card of a pill */
+/** How a search by name for the whole words of a label is called, in the card of a pill: `person:"Jan Coen"` */
 export function toNameContainsLabel(field: FieldDefinition, text: string): string {
   return `Any ${field.label.toLowerCase()} whose name contains “${text}”`;
+}
+
+/**
+ * A search by name for what is typed so far, in the suggestions: its label, and the query that
+ * does what the label says. A word that is still being typed is the start of a word of a name
+ * (`person:swaard*` finds Swaardecroon; `person:swaard` is the whole word alone). More words
+ * are searched as they are written: whole words, in this order.
+ */
+export function toNameSearch(field: FieldDefinition, typed: string): { label: string; text: string } {
+  const noun = field.label.toLowerCase();
+  return /^[\p{L}\p{N}]+$/u.test(typed)
+    ? { label: `Any ${noun} whose name has a word starting with “${typed}”`, text: `${field.name}:${typed}*` }
+    : { label: `Any ${noun} with “${typed}” in the name`, text: toFieldText(field.name, typed) };
 }
 
 export function toPillChoices({ type, id, label }: EntityToken, { isValue = false } = {}): PillChoices {

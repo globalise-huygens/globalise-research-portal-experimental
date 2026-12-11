@@ -46,6 +46,21 @@ describe(readQuery.name, () => {
     expect(read(source)).toBe(sentence);
   });
 
+  it('says how many spelling variants are searched with a plain word, and with no other word', () => {
+    const counts: Record<string, number> = { peper: 30, nagelen: 1, batavia: 11 };
+    const withVariants = (source: string) =>
+      readQuery(getQuery(source, { fields: fieldRegistry }).query ?? undefined, { countVariants: (word) => counts[word.toLowerCase()] ?? 0 });
+
+    expect(withVariants('peper nagelen kaneel'))
+      .toBe('Documents with “peper” (+30 spelling variants), “nagelen” (+1 spelling variant) and “kaneel”');
+    expect(withVariants('(Peper banda)~5 NOT nagelen'))
+      .toBe('Documents with “Peper” (+30 spelling variants) within 5 words of “banda”, but not “nagelen” (+1 spelling variant)');
+    // As the search: no variants in quotes, in a field, with a wildcard or on either side of NOT IN
+    expect(withVariants('"peper" place:batavia title:peper peper* batavia NOT IN place')).toBe(
+      'Documents with the exact word “peper”, “batavia” (as a place), “peper” in the title, words starting with “peper”, and “batavia” (not as a place)',
+    );
+  });
+
   it('reads the example of the task', () => {
     expect(read('(place:Batavia event:Arriving)~5 year:1680-1690'))
       .toBe('Documents with “Batavia” (as a place) within 5 words of the event “Arriving”, from 1680–1690');
