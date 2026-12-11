@@ -118,7 +118,8 @@ describeLive('suggestions on the live indexes', () => {
     it('leaves out a concept that nothing has, except after concept:, where it is marked', async () => {
       expect((await suggest({ text: 'binna', field: 'profession' })).groups).toEqual([]);
 
-      const [binna] = (await suggest({ text: 'binna', field: 'concept' })).group('concept');
+      // After the concepts that a text is tagged with (*binnacle lamp*, in the index of 10 December)
+      const binna = (await suggest({ text: 'binna', field: 'concept' })).group('concept').find(({ label }) => label === 'binna');
       expect(binna).toMatchObject({ label: 'binna', documents: 0, thesaurusOnly: true });
     }, timeout);
 

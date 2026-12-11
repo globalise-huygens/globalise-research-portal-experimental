@@ -192,10 +192,36 @@ describeLive('filters', () => {
 });
 
 describeLive('pills', () => {
-  it('finds a picked place by its id', async () => {
-    const found = await marks(await compile('@{Place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}'));
+  it('finds a picked place by its id: every word that is linked to it, and no other', async () => {
+    const batavia = '@{Place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}';
+    const found = await marks(await compile(batavia), 50);
 
-    expect(found.every((mark) => mark.annotations.includes('place:GLOB2_894') && mark.annotations.includes('nerClass:loc_name'))).toBe(true);
+    expect(found.every((mark) => mark.annotations.includes('place:GLOB2_894'))).toBe(true);
+    expect(found.some((mark) => mark.annotations.includes('nerClass:loc_name'))).toBe(true);
+    // The documents with the link, whatever the class of the word: what the object card lists
+    expect(await count(await compile(batavia))).toBe(await count({ term: { annotatedText: 'place:GLOB2_894' } }));
+  }, timeout);
+
+  it('finds a picked person by the words that are linked to the record, and not by the name where it is not linked', async () => {
+    const swaardecroon = '@{person|person:Person_26454|Hendrick%20Swaardecroon}';
+    const found = await marks(await compile(swaardecroon), 20);
+
+    expect(found.every((mark) => mark.annotations.includes('person:Person_26454'))).toBe(true);
+    expect(await count(await compile(swaardecroon))).toBe(await count({ term: { annotatedText: 'person:Person_26454' } }));
+    // By name is another search: the words inside a tagged name, linked or not
+    const byName = await marks(await compile('person:swaardecroon'), 50);
+    expect(byName.every((mark) => /swaardecroon/i.test(mark.value) && mark.annotations.includes('nerClass:per_name'))).toBe(true);
+    expect(byName.some((mark) => !mark.annotations.includes('person:Person_26454'))).toBe(true);
+  }, timeout);
+
+  it('finds a polity by its links, and the largest group of concepts as one search with its snippets', async () => {
+    const mataram = await marks(await compile('polity:Mataram'));
+    expect(mataram.every((mark) => mark.annotations.some((annotation) => annotation.startsWith('polity:')))).toBe(true);
+
+    const commodities = await compile('@{commodity|thesaurus:c8075ed3-cc8d-4ff6-8a42-4ee9fc80ba22|commodities}');
+    expect(await count(commodities)).toBeGreaterThan(100_000);
+    // The highlighter of the index takes the concepts of the group: in parts (queryParts.ts)
+    expect((await marks(commodities)).every((mark) => mark.annotations.some((annotation) => annotation.startsWith('thesaurus:')))).toBe(true);
   }, timeout);
 
   it('finds any ship, any event and an event category', async () => {

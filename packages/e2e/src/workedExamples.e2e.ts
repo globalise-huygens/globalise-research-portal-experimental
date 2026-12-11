@@ -1,6 +1,7 @@
 import { expect, test as it, type Locator, type Page } from '@playwright/test';
 import {
-  expectTabsCounted, queryProblems, queryReading, resultDates, results, resultTab, resultTitles, search, snippets, tabCount, tabLabels,
+  expectTabsCounted, queryProblems, queryReading, resultDates, results, resultTab, resultTitles, search, searchField, snippets, suggestions,
+  tabCount, tabLabels, typeForSuggestions,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -74,11 +75,31 @@ describe('the worked examples of #122', () => {
   });
 
   it('a specific person and everything about him: opens on the documents, and the Persons tab shows the record', async ({ page }) => {
-    await searchFromBar(page, 'person:"Hendrick Swaardecroon"');
+    // #122 writes the example as `person:"Hendrick Swaardecroon"` and means the record, "picked
+    // from the autocomplete": the pill, which finds every mention that is linked to him
+    await page.goto('/search');
+    await typeForSuggestions(page, 'Hendrick Swaardecroon');
+    await suggestions(page, 'Hendrick Swaardecroon').click();
+    await searchField(page).press('Enter');
+    await expectTabsCounted(page);
 
     await expect(resultTab(page, 'Documents')).toHaveAttribute('aria-selected', 'true');
+    await expect(queryReading(page)).toHaveText('Documents with the person “Hendrick Swaardecroon” (linked mentions)');
     await expect(results(page)).toHaveCount(10);
-    expect(toNumber(await tabCount(page, 'Documents'))).toBeGreaterThan(50);
+    const linked = toNumber(await tabCount(page, 'Documents'));
+    expect(linked).toBeGreaterThan(1000);
+    await expect(marks(page).first()).toBeVisible();
+    expect(await tabCount(page, 'Persons')).toBe('1');
+
+    // As it is written, without picking, it is his name in this spelling: fewer documents
+    await search(page, 'person:"Hendrick Swaardecroon"');
+    await expectTabsCounted(page);
+
+    await expect(queryReading(page)).toHaveText('Documents with “Hendrick Swaardecroon” (as a person)');
+    await expect(results(page)).toHaveCount(10);
+    const named = toNumber(await tabCount(page, 'Documents'));
+    expect(named).toBeGreaterThan(50);
+    expect(named).toBeLessThan(linked);
     await expect(marks(page).first()).toHaveText(/hendrick|swaardecroon/i);
     expect(await tabCount(page, 'Persons')).toBe('1');
 

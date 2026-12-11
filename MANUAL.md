@@ -101,7 +101,8 @@ day, `annotated-documents.2026.12.09`), with the number of documents it found, w
 (`annotated-documents.2026.12.10`), which was still being filled when this was written: the
 numbers of the queries on words and on the document as a whole are those of 9 December, and a
 query on what is tagged, which that index tags in another way, has "–" until the new index is
-complete and it is counted again. How a query is read is
+complete and it is counted again. One command counts them all and writes the numbers here:
+`LIVE_INDEX=true UPDATE_MANUAL=true pnpm exec vitest run packages/search/src/manual.live.spec.ts`. How a query is read is
 tested in `packages/search/src/fields/queryLanguage.spec.ts`; how it is turned into an Elasticsearch
 query is in `packages/search/src/indices/documents/compileQuery.server.ts`, with the query for each
 example in its test and snapshots. That the examples of this section are read as it says is
@@ -678,7 +679,9 @@ suggestion is the number of documents that the pill finds.
 - Then the groups that have a match: Persons, Places, Ships, Organisations, Polities, Concepts,
   Events, Document titles. A group without a match is not shown.
 - Each suggestion says how many documents a search for it finds. The ones found in the most
-  documents come first, so *Hendrick Swaardecroon* (266 documents) is above namesakes with a few.
+  documents come first, so *Hendrick Swaardecroon* is above namesakes with a few. For a person,
+  place or ship the number is that of the documents with a mention that is linked to the
+  record: what the pill finds.
 - Under the persons, places and other names: "Any person whose name has a word starting with
   “swaard”", a search by name for every tagged name with such a word, as `person:swaard*`. It
   finds *Swaardecroon* in the spellings that start so, linked to a record or not. (`person:swaard`
@@ -1339,6 +1342,8 @@ longer than ten seconds without a message.
 | A dash as the count of a tab | That tab can't search this query: a part of it is not about its records | Hold the pointer on the tab, or open it, to read why |
 | A red line under a part of the query, and a message under the bar | An error in the query. It is not searched; the results of the search before stay | Correct it: see "Mistakes in a query" |
 | An orange line, and a message marked "Note" | The query is searched, in the way the note says | Nothing, unless you meant something else |
+| A line above the tabs: "“Stockholm” has no record of its own, so no text is linked to it. For its name as words, write place:Stockholm." | A place that you added from the Place filter of another tab is a place of GeoNames that the gazetteer does not have. The other tabs find the records that name it; no text is linked to it, so the Documents tab finds nothing, and does not search its name instead | Search its name as words, as the line says |
+| A line above the tabs: "“voyage” is not a field; “retour” is searched as text." | The query has a picked suggestion of a type that is no field (from an old link). Its label is searched as words | Nothing, or pick it again from the suggestions |
 | "This query has an error, so it is not searched. Correct it in the search bar and press Enter." | The address of the page has a query with an error | Correct it in the bar |
 | "This wildcard is too broad to search quickly; add more letters." or "This search takes too long. Make it more specific, for example with a year or an extra word." | The search server worked on the search for eight seconds and stopped | Change the search as the message says. "Try again" searches the same again |
 | "This search is too large for the search server. Pick a narrower concept, or search with fewer words or spelling variants." | The search holds more than the search server takes in one request (1 MB). No search is known to be that large since 11 December 2026; from 9 to 11 December the server took 10,000 bytes, and the largest groups of concepts did not fit | Pick a group or a concept below it, or use fewer words. The tabs with records search such a group as one value: they show their results, and the Documents tab has "?" as its count |
