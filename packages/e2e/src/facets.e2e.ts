@@ -1014,7 +1014,7 @@ describe('facets', () => {
       await add.hover();
 
       // What a click adds: the term itself, as a pill in the colour of its type, and what it does
-      await expect(tooltip(page)).toHaveText(/^Adds\s*Makassar\s*to the search bar, as place:\.\s*It then searches every tab\. A tick filters this tab only\.$/);
+      await expect(tooltip(page)).toHaveText(/^Adds\s*Makassar\s*to the search bar, as place:\.\s*It then searches every tab, which can find more than this value counts\. A tick filters this tab only\.$/);
       await expect(tooltip(page).getByTestId('added-term')).toHaveText('Makassar');
       // Without an icon: the sentence says which field it is (Lodewijk, 8 December)
       await expect(tooltip(page).getByTestId('added-term').locator('svg')).toHaveCount(0);

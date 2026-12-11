@@ -44,7 +44,7 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
     const search = findField(field)?.search.documents;
     // The value of a field of words is words: a field, a year or NOT IN between its brackets
     // has no meaning there, and the compiler has no query for it
-    const foreign = isOuter && search && takesWords(search) ? findForeign(clause, search.by === 'text') : undefined;
+    const foreign = isOuter && search && takesWords(search) ? findForeign(clause, search.by === 'text', field) : undefined;
     if (foreign) {
       error(foreign, `“${field}:( … )” takes words, not “${foreign.raw ?? foreign.type}”.`);
       return;
@@ -86,6 +86,13 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
         const whole = node.type === 'not-in' || node.container.type === 'term' ? undefined : findWhole(node.clause) ?? findWhole(node.container);
         if (whole) {
           error(whole, `“${whole.raw ?? whole.type}” is about a document as a whole, so it can’t be inside ${node.type}( … ).`);
+        }
+        // Words of a mention that all have to be found are a mention each, anywhere: that is no
+        // one place in the text for a word to be in or not
+        const each = [node.clause, node.container].find((side) =>
+          side.type === 'field' && findField(side.field)?.search.documents?.by === 'mention' && side.clause.type === 'and');
+        if (each?.type === 'field') {
+          error(each, `“${each.field}:( … )” with more than one word can’t be next to NOT IN. Write ${each.field}:"…" for words that follow each other, or OR between them.`);
         }
         visit(node.clause);
         visit(node.container);
@@ -139,16 +146,17 @@ function partsOf(query: TreeQuery): TreeQuery[] {
   }
 }
 
-// The first part of a value that is no word: a field, a year, NOT IN, and in a text of the
-// document (`noPills`) a picked suggestion, which is about the annotated text
-function findForeign(clause: TreeQuery, noPills: boolean): TreeQuery | undefined {
+// The first part of a value that is no word: a field, a year, NOT IN, a picked suggestion of
+// another field, and in a text of the document (`noPills`) any picked suggestion, which is about
+// the annotated text
+function findForeign(clause: TreeQuery, noPills: boolean, field: string): TreeQuery | undefined {
   const isForeign = ['field', 'any', 'year', 'not-in', 'containing', 'notcontaining'].includes(clause.type)
-    || (noPills && clause.type === 'entity');
+    || (clause.type === 'entity' && (noPills || clause.field !== field));
   if (isForeign) {
     return clause;
   }
   for (const part of partsOf(clause)) {
-    const found = findForeign(part, noPills);
+    const found = findForeign(part, noPills, field);
     if (found) {
       return found;
     }

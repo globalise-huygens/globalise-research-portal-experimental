@@ -134,6 +134,18 @@ describe('what is offered is what is searched', () => {
       expect(each * 5).toBeLessThan(await documents(page));
     });
 
+    it('finds words of a name near another word each near it, and reads them so', async ({ page }) => {
+      await open(page, '(person:(jan pietersz) batavia)~10');
+      await expect(queryReading(page))
+        .toHaveText(toReadingPattern('Documents with “jan” (as a person), “pietersz” (as a person) and “batavia” (+N variants) within 10 words of each other'));
+      const near = await documents(page);
+
+      // Was: the two names anywhere in the document, and only their stretch near the word
+      await open(page, 'person:(jan pietersz) batavia');
+      expect(near).toBeGreaterThan(0);
+      expect(near * 5).toBeLessThan(await documents(page));
+    });
+
     it('finds the words of a phrase each tagged: not a place name after an untagged word', async ({ page }) => {
       await open(page, 'place:"van batavia"');
       const tagged = await documents(page);
@@ -199,7 +211,7 @@ describe('what is offered is what is searched', () => {
       await expect(notices(page)).toHaveCount(0);
 
       await open(page, 'polity:Mataram');
-      await expect(queryReading(page)).toHaveText('Documents with a polity named “Mataram” (linked mentions)');
+      await expect(queryReading(page)).toHaveText('Documents with a polity with “Mataram” among its names or rulers (linked mentions)');
       // Every polity with the name: at least the one that was picked
       expect(await documents(page)).toBeGreaterThanOrEqual(picked);
       expect(picked).toBeGreaterThan(0);

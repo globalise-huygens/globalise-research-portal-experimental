@@ -36,14 +36,15 @@ function toNameContainsLabel(field: FieldDefinition, text: string): string {
 /**
  * A search by name for what is typed so far, in the suggestions: its label, and the query that
  * does what the label says. A word that is still being typed is the start of a word of a name
- * (`person:swaard*` finds Swaardecroon; `person:swaard` is the whole word alone). More words
- * are searched as they are written: whole words, in this order.
+ * (`person:swaard*` finds Swaardecroon; `person:swaard` is the whole word alone). None for more
+ * than one word.
  */
-export function toNameSearch(field: FieldDefinition, typed: string): { label: string; text: string } {
-  const noun = field.label.toLowerCase();
+export function toNameSearch(field: FieldDefinition, typed: string): { label: string; text: string } | undefined {
+  // More words, of which the last is still being typed, are no whole words yet: as a phrase
+  // they would find nothing (`person:"hendrick swaa"`)
   return /^[\p{L}\p{N}]+$/u.test(typed)
-    ? { label: `Any ${noun} whose name has a word starting with “${typed}”`, text: `${field.name}:${typed}*` }
-    : { label: `Any ${noun} with “${typed}” in the name`, text: toFieldText(field.name, typed) };
+    ? { label: `Any ${field.label.toLowerCase()} whose name has a word starting with “${typed}”`, text: `${field.name}:${typed}*` }
+    : undefined;
 }
 
 export function toPillChoices({ type, id, label }: EntityToken, { isValue = false } = {}): PillChoices {
@@ -116,8 +117,12 @@ function explainSpecific(field: FieldDefinition): string {
     : '';
   switch (search?.by) {
     case 'mention':
-      return search.linkedInClasses
-        ? 'Only this record. In the documents: the words derived from its name that are linked to it.'
+      if (search.linkedInClasses) {
+        return 'Only this record. In the documents: the words derived from its name that are linked to it.';
+      }
+      // The index links few mentions of an organisation: far fewer than its object card lists
+      return search.link === 'group'
+        ? 'Only this record. In the documents: the few mentions that the index links to it; its object card lists more. For its name, use the other way.'
         : `Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them.${onOtherTabs}`;
     case 'link':
       return 'Only this record. In the documents: the mentions that are linked to it.';

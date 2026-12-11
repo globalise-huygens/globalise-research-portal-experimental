@@ -41,7 +41,7 @@ describe('documents query', () => {
   it('finds a polity where a word is linked to it, and reads it so: not by its name as words', async ({ page }) => {
     await searchFor(page, 'polity:Mataram');
 
-    await expect(queryReading(page)).toHaveText('Documents with a polity named “Mataram” (linked mentions)');
+    await expect(queryReading(page)).toHaveText('Documents with a polity with “Mataram” among its names or rulers (linked mentions)');
     // No line above the results about another way of searching: there is none
     await expect(page.getByRole('status').filter({ hasText: /polit/i })).toHaveCount(0);
     await expect(results(page)).toHaveCount(10);

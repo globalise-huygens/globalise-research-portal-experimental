@@ -73,6 +73,15 @@ describe(getQueryMessages.name, () => {
     // Words in every form, and a pill of a field of its own between the brackets of a mention
     expect(messages('person:(jan OR "pieter both" OR coen* OR adriaen~1) title:(missive OR (generale brieven)~3)').errors).toEqual([]);
     expect(messages('person:(@{person|person:Person_1|Jan%20Coen} OR coen)').errors).toEqual([]);
+    // A pill of another field is no value of this one
+    expect(messages('person:(jan OR @{place|place:GLOB2_894|Jakarta})').errors).toHaveLength(1);
+  });
+
+  it('says that words of a mention that all have to be found can’t be next to NOT IN: they are no one place in the text', () => {
+    expect(messages('pietersz NOT IN person:(jan pietersz)').errors).toEqual([
+      '“person:( … )” with more than one word can’t be next to NOT IN. Write person:"…" for words that follow each other, or OR between them.',
+    ]);
+    expect(messages('pietersz NOT IN person:(jan OR pieter) pietersz NOT IN person:"jan pietersz"').errors).toEqual([]);
   });
 
   it('says that the earlier containing( … ) takes no year or NOT among what is in the text', () => {

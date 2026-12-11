@@ -17,7 +17,7 @@ import type { DocumentSearchResult } from './documentsTypes';
 import { maxMoreSnippets, maxSnippets, shownSnippets } from './snippets';
 
 // Why a document can have more hits than snippets, for the pointer on the number of hits
-const hitsHint = 'A hit is a marked word; a snippet is a passage, and can have more than one hit. The viewer steps through the hits.';
+const hitsHint = 'A hit is a marked word; a snippet is a passage, and can have more than one hit. The viewer steps through the hits of the text: it can count one that runs over a line twice, and has none of the translation.';
 
 /** Below the two lines of a document: where it is in the archive, and the places in its text that match */
 export function DocumentResultContent({ result }: { result: DocumentSearchResult }) {

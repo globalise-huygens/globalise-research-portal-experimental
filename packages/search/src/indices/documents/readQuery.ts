@@ -147,7 +147,15 @@ function spreadFields(query: TreeQuery, inText = false): TreeQuery {
       return { ...query, clauses: query.clauses.map((clause) => spreadFields(clause, inText)) };
     case 'proximity':
     case 'near':
-      return { ...query, clauses: query.clauses.map((clause) => spreadFields(clause, true)) };
+      // Words of a mention that all have to be found are each near the rest, as they are searched
+      return {
+        ...query,
+        clauses: query.clauses.flatMap((clause) => {
+          const spread = spreadFields(clause, true);
+          const isEachMention = clause.type === 'field' && searchOf(clause.field)?.by === 'mention' && clause.clause.type === 'and';
+          return isEachMention && spread.type === 'and' ? spread.clauses : [spread];
+        }),
+      };
     case 'not':
       return { ...query, clause: spreadFields(query.clause, inText) };
     case 'not-in':
@@ -368,8 +376,12 @@ function readField({ field, clause }: FieldQuery): string {
     if (readsInside(search)) {
       return `${quote(written)} in the ${noun}`;
     }
-    // Looked up by its name: every polity or concept that is called so
-    if (search.by === 'link' || (search.by === 'concept' && search.inText && !search.classes)) {
+    // Looked up by its name: every concept that is called so, and every polity that has the
+    // name among its own or those of its dynasties and rulers
+    if (search.by === 'link') {
+      return `${withArticle(noun)} with ${quote(written)} among its names or rulers${how}`;
+    }
+    if (search.by === 'concept' && search.inText && !search.classes) {
       return `${withArticle(noun)} named ${quote(written)}${how}`;
     }
   }

@@ -197,7 +197,8 @@ describe(readQuery.name, () => {
     });
 
     it('reads a polity that is written as every polity with that name', () => {
-      expect(read('polity:Siam')).toBe('Documents with a polity named “Siam” (linked mentions)');
+      // By its names, among which the index has those of its dynasties and rulers
+      expect(read('polity:Siam')).toBe('Documents with a polity with “Siam” among its names or rulers (linked mentions)');
       expect(read('polity:Mat*')).toBe('Documents with a polity starting with “Mat” (linked mentions)');
     });
 
@@ -218,6 +219,9 @@ describe(readQuery.name, () => {
       expect(read('person:(jan pietersz)')).toBe('Documents with “jan” (as a person) and “pietersz” (as a person)');
       // A part without a letter is not searched, and not read
       expect(read('person:(jan -)')).toBe('Documents with “jan” (as a person)');
+      // Near something else each of them is near it
+      expect(read('(person:(jan pietersz) batavia)~10'))
+        .toBe('Documents with “jan” (as a person), “pietersz” (as a person) and “batavia” within 10 words of each other');
       expect(read('place:(batavia OR jacatra)')).toBe('Documents with (“batavia” or “jacatra”) (as a place)');
     });
 
@@ -229,7 +233,7 @@ describe(readQuery.name, () => {
 
     it('reads any of the values where the search takes any of them, whatever is between them', () => {
       expect(read('polity:(Siam Mataram)'))
-        .toBe('Documents with a polity named “Siam” (linked mentions) or a polity named “Mataram” (linked mentions)');
+        .toBe('Documents with a polity with “Siam” among its names or rulers (linked mentions) or a polity with “Mataram” among its names or rulers (linked mentions)');
       expect(read('type:(person place)')).toBe('Documents with the annotation type “person” or the annotation type “place”');
       // In the text an event is one place, so two events are either of them
       expect(read('(event:(Buying Selling) peper)~5')).toBe('Documents with (the event “Buying” or the event “Selling”) within 5 words of “peper”');

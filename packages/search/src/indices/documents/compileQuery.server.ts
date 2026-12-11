@@ -140,7 +140,7 @@ class Compiler {
       }
       case 'proximity':
       case 'near': {
-        const clauses = query.clauses.filter(hasWords).map((clause) => this.interval(clause, scope));
+        const clauses = query.clauses.filter(hasWords).flatMap((clause) => this.eachMention(clause)).map((clause) => this.interval(clause, scope));
         return clauses.length > 1
           ? { all_of: { intervals: clauses, max_gaps: query.distance, ordered: false } }
           : anyOf(clauses);
@@ -171,6 +171,16 @@ class Compiler {
         throw new Error(`Unsupported query type: ${String((unhandled as { type?: unknown }).type)}`);
       }
     }
+  }
+
+  // Words of a field of mentions that all have to be found are a mention each. Near other things
+  // (`(person:(jan pietersz) batavia)~5`) each of them is near: one stretch from the first to
+  // the last of them would have no end
+  private eachMention(clause: TreeQuery): TreeQuery[] {
+    if (clause.type !== 'field' || clause.clause.type !== 'and' || this.searchOf(clause.field)?.by !== 'mention') {
+      return [clause];
+    }
+    return clause.clause.clauses.filter(hasWords).flatMap((part) => this.eachMention({ ...clause, clause: part }));
   }
 
   private fieldQuery(query: FieldQuery, scope: Scope): Query {
@@ -312,7 +322,11 @@ class Compiler {
     switch (clause.type) {
       case 'term':
       case 'phrase': {
-        const words = clause.value.split(/\s+/).filter(Boolean).map((word) => tagged(phrase(word)));
+        // As the index splits them: at a space, and at a hyphen or another sign inside a word
+        const words = clause.value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((word) => tagged(phrase(word)));
+        if (words.length === 0) {
+          return nowhere;
+        }
         const proximity = clause.type === 'phrase' ? clause.proximity : undefined;
         return words.length === 1
           ? words[0]

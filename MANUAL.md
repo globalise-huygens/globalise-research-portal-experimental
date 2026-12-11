@@ -240,8 +240,9 @@ How the fields are searched:
     this spelling only. The line reads "“swaardecroon” (as a person)".
   - **By identity**: a suggestion that you pick is the record. It finds the mentions that the
     data links to that record, in any spelling (*Zwaardecroon*, *Swaerdekroon*), and nothing
-    else: not the name where it is not linked. These are the same mentions as the **References**
-    on the object card of the record. The line reads "the person “Hendrick Swaardecroon” (linked
+    else: not the name where it is not linked. For a person, a place and a ship these are the
+    same mentions as the **References** on the object card of the record (an organisation is
+    another matter, below). The line reads "the person “Hendrick Swaardecroon” (linked
     mentions)". A picked **place** is every mention that is linked to it: its names, and the
     words that are derived from them (*Bataviase*).
   - **More words by name.** The words of a phrase follow each other and are each tagged:
@@ -252,8 +253,11 @@ How the fields are searched:
     next to each other. A value between the brackets is words: a field, a year or `NOT IN`
     there is a mistake, and the bar says so.
   How much is linked differs: nearly every document has a linked place, three in four a linked
-  person, one in four a linked ship; of the organisations only two are linked (the Company and
-  the Heren XVII). A name that is not linked is found by name only. A place of
+  person, one in four a linked ship. **Organisations are hardly linked in the index**: only the
+  Company and the Heren XVII, and those in some 5,000 documents each, where the object card of
+  the Company lists 2.4 million mentions. A picked organisation finds the few that the index
+  links, and its card says so; for an organisation, search by name (`organisation:compagnie`).
+  A name that is not linked is found by name only. A place of
   GeoNames without a record in the gazetteer (from the Place filter of another tab) is linked
   to no text: the page says so, and offers its name as words.
 - **Associated places.** `origin:` finds the words that are derived from the name of a place: a
@@ -506,7 +510,8 @@ item that you click in the + menu, before you search.
 - **What is searched with it is said too.** A concept comes with the concepts below it ("with
   narrower concepts"), and a concept that you typed in a field with a class of its own is also
   its word in a mention of that class ("as a word or a concept"). `polity:Mataram` and
-  `concept:koopman` read "a polity named …" and "a concept named …": every one with that name.
+  `concept:koopman` read "a polity with “Mataram” among its names or rulers" and "a concept
+  named …": every one with that name.
 - **Brackets** are kept where they say what belongs together, and what must not be found comes
   last, after "but not".
 - **An event** is named by the label of its class: `event:aankomst` reads "the event
@@ -532,7 +537,7 @@ item that you click in the + menu, before you search.
 | `event:Arriving` | Documents with the event “Arriving” |
 | `profession:*` | Documents with any occupation |
 | `profession:koopman` | Documents with the occupation “koopman” (as a word or a concept, with narrower concepts) |
-| `polity:Mataram` | Documents with a polity named “Mataram” (linked mentions) |
+| `polity:Mataram` | Documents with a polity with “Mataram” among its names or rulers (linked mentions) |
 | `batavia NOT IN place` | Documents with “batavia” (not as a place) |
 | `(peper nagelen)~5 Banda` | Documents with “peper” within 5 words of “nagelen”, and “Banda” |
 | `title:missive year:1700` | Documents with “missive” in the title, from 1700 |
@@ -912,7 +917,10 @@ it. A new search opens at its top.
 - **A document shows its first three snippets**, in the order of its text, each with the scan it
   is on ("Scan 939"). They come a moment after the list. When a document has more, the line under
   them says how many, and how many hits they have together ("3 of 21 snippets · 24 hits"): a hit
-  is a marked word, a snippet can have more than one, and the viewer steps through the hits.
+  is a marked word, a snippet can have more than one, and the viewer steps through the hits of
+  the text. The two numbers can differ a little: the viewer counts a hit that runs over the end
+  of a line as two, and it does not mark the hits of the translation, which the number here
+  includes.
   "Show all" lists every snippet of the document in place; "Show fewer" goes back to three.
   (A document with more than 500 snippets still to show gets them in parts: "Show 500 more".)
   Click a snippet to open the document in the viewer at that place. See "Snippets" below.
@@ -1147,7 +1155,7 @@ Every value of every filter has a **+** behind its number. Hold the pointer on i
 a click adds, in the colour that the search bar will show it in ("Adds Utrecht to the search bar, as place:", or
 "Adds year:1700-1710 to the search bar"), the + turns white, and the search bar lights up,
 because that is where the term goes. It
-writes the value in the search bar as a pill, empties that filter, and searches again: you get as many results as the number behind the value says (a `concept:` pill and the `polity:` of a dynasty can find more, see below). Use it to combine a value with the rest of the query
+writes the value in the search bar as a pill, empties that filter, and searches again: you get as many results as the number behind the value says (not always: the pill searches a field, which can be about more than the filter is, see below; the tooltip of the + says so). Use it to combine a value with the rest of the query
 language (`OR`, `NOT`, `( … )~5`), or to keep it when you go to another tab: a filter is only for
 its own tab, a pill is searched on every tab.
 
@@ -1178,7 +1186,8 @@ its own tab, a pill is searched on every tab.
   with everything below it, and the + of the level above the row adds that. The globe has none
   either: click a dot to filter on its place.
 - **Place on the Places tab** adds a `place:` pill, which is there the place with the places
-  within it: as many as the row says.
+  within it. That can be a few more or fewer than the row says: a row counts the places
+  that name it in the ways to them, the pill the place with the places within it.
 - **A place outside the gazetteer** (*Stockholm*, the birthplace of 7,244 persons) has a pill
   too. It has no record, so its pill holds its address at GeoNames, which is how the records
   name it: the persons, ships and other records with that place are found. No text is linked to

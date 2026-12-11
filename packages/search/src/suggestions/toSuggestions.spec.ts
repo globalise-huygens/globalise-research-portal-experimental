@@ -99,8 +99,8 @@ describe(toSuggestions.name, () => {
       expect(all.from).toBe(6);
       expect(last.from).toBe(6 + 'peper '.length);
       expect(last.options[2].label).toBe('Any person whose name has a word starting with “swaard”');
-      // More words are searched as they are written: whole words in this order
-      expect(all.options[2]).toMatchObject({ label: 'Any person with “hendrick swaa” in the name', detail: 'person:"hendrick swaa"' });
+      // No search by name for more words: the last one is not whole yet, and a phrase of them finds nothing
+      expect(all.options.map(({ label }) => label)).toEqual(['Search for the words “hendrick swaa”', 'Hendrick Swaardecroon']);
     });
 
     it('offers the ways to search for persons, and "any person", for a word that names the field', () => {

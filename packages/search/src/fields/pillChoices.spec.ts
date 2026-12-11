@@ -80,13 +80,19 @@ describe(toPillChoices.name, () => {
       .toBe('Every concept with this label, and every concept below it.');
   });
 
-  it('writes a search by name for what is typed as its label says: the start of a word, or the words as they are', () => {
+  it('writes a search by name for a word that is typed as its label says: the start of a word', () => {
     const person = fieldRegistry.find(({ name }) => name === 'person')!;
 
     expect(toNameSearch(person, 'swaard')).toEqual({ label: 'Any person whose name has a word starting with “swaard”', text: 'person:swaard*' });
-    expect(toNameSearch(person, 'hendrick swaa')).toEqual({ label: 'Any person with “hendrick swaa” in the name', text: 'person:"hendrick swaa"' });
-    // A sign in the word would be read as part of the query language
-    expect(toNameSearch(person, "d'almeida").text).toBe('person:"d\'almeida"');
+    // None for more words, of which the last is still being typed: as a phrase of whole words
+    // they find nothing (`person:"hendrick swaa"`). And none for a word with a sign in it
+    expect(toNameSearch(person, 'hendrick swaa')).toBeUndefined();
+    expect(toNameSearch(person, "d'almeida")).toBeUndefined();
+  });
+
+  it('does not say of an organisation that the search finds what its object card lists: the index links few of its mentions', () => {
+    expect(toPillChoices({ type: 'organisation', id: 'organization:ORG_1', label: 'VOC' }).specific.explanation)
+      .toBe('Only this record. In the documents: the few mentions that the index links to it; its object card lists more. For its name, use the other way.');
   });
 
   it('writes a label of one word without quotes', () => {

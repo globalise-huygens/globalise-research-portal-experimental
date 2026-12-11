@@ -222,14 +222,16 @@ describe('pills', () => {
 
     expect(compile('place:"van batavia"')).toEqual(inText({ all_of: { intervals: each('van', 'batavia'), max_gaps: 0, ordered: true } }));
     expect(compile('place:"batavia casteel"~2')).toEqual(inText({ all_of: { intervals: each('batavia', 'casteel'), max_gaps: 2, ordered: false } }));
-    // A word that the index splits (at its hyphen) is one word of the value
-    expect(compile('place:nova-zembla')).toEqual(inText(each('nova-zembla')[0]));
+    // A word that the index splits at its hyphen is its parts: each of them tagged
+    expect(compile('place:nova-zembla')).toEqual(inText({ all_of: { intervals: each('nova', 'zembla'), max_gaps: 0, ordered: true } }));
   });
 
   it('finds words of a mention that all have to be found as a mention each: the text has no ends of a mention', () => {
     // Was: the smallest stretch of text with both words, with any name of a person in it
     expect(compile('person:(jan pietersz)')).toEqual({ bool: { must: [compile('person:jan'), compile('person:pietersz')] } });
     expect(compile('person:(jan (pietersz OR pieters))')).toEqual({ bool: { must: [compile('person:jan'), compile('person:(pietersz OR pieters)')] } });
+    // Near something else each of them is near it: not one stretch from the first to the last
+    expect(compile('(person:(jan pietersz) batavia)~10')).toEqual(compile('(person:jan person:pietersz batavia)~10'));
     // Without a word among them there is nothing to find: not every document
     expect(compile('person:(- -)')).toEqual({ match_none: {} });
     expect(compile('person:(jan -)')).toEqual({ bool: { must: [compile('person:jan')] } });
