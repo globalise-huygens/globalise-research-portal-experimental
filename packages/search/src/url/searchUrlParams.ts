@@ -1,7 +1,7 @@
 import type { FacetValues, SearchState } from '@knaw-huc/faceted-search-react';
 import { isTabFacetKey, type SearchUrlParams, validateSearchUrlParams } from '@globalise/router';
 import { toYears } from '../elasticsearch/facetFilters';
-import { facetsByStateKey } from '../fields/facets';
+import { facetsByStateKey, stateKeysOfFormer } from '../fields/facets';
 
 const isFacet = (key: string) => facetsByStateKey.has(key);
 
@@ -13,7 +13,8 @@ const isFacet = (key: string) => facetsByStateKey.has(key);
  */
 export function toSearchUrlParams({ query, facetValues, page }: SearchState, shown: SearchUrlParams = {}): SearchUrlParams {
   const { tab, size, sort } = shown;
-  const unknown = pickFacets(shown, (key) => isTabFacetKey(key) && !isFacet(key));
+  // Not a facet that another one took the place of: the state holds its values as those of that one
+  const unknown = pickFacets(shown, (key) => isTabFacetKey(key) && !isFacet(key) && !stateKeysOfFormer.has(key));
   return validateSearchUrlParams({ ...unknown, ...facetValues, q: query, sort, page, tab, size });
 }
 
@@ -22,8 +23,20 @@ export function toSearchUrlParams({ query, facetValues, page }: SearchState, sho
  * tab (fields/facets.ts). A parameter that is no facet is left out: the router lets every
  * `<tab>.<name>` through, and the library breaks on a facet that it does not know.
  */
-export function toSearchState({ q, sort, page = 1, tab: _tab, size: _size, ...facetValues }: SearchUrlParams): SearchState {
-  return { query: q, sort, facetValues: pickFacets(facetValues, (key, values) => isFacet(key) && isSelection(key, values)), page };
+export function toSearchState({ q, sort, page = 1, tab: _tab, size: _size, ...params }: SearchUrlParams): SearchState {
+  const facetValues = pickFacets(withFormerKeys(params), (key, values) => isFacet(key) && isSelection(key, values));
+  return { query: q, sort, facetValues, page };
+}
+
+// The values of a facet that another one took the place of, as values of that one: an address
+// from before the two filters of the concepts became one still selects what it selected
+function withFormerKeys(params: object): FacetValues {
+  const values: FacetValues = {};
+  for (const [key, selected] of Object.entries(pickFacets(params, () => true))) {
+    const current = stateKeysOfFormer.get(key) ?? key;
+    values[current] = [...new Set([...values[current] ?? [], ...selected])];
+  }
+  return values;
 }
 
 // A period is one value, `from:to`, with the earlier year first. Anything else in an address

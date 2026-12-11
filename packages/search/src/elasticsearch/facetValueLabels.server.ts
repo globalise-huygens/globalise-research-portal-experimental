@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createServerFn } from '@tanstack/react-start';
 import elastic from './client.server';
-import describeValues, { describeConcepts, describeRecords } from './describeValues';
+import describeValues, { describeConcepts, describeRecords, describeSchemes } from './describeValues';
 import { maxFacetValueLength, maxFacetValues } from './elastic.server';
 import { getPathLabel } from './labels.server';
 import { findFacet } from '../fields/facets';
@@ -34,9 +34,15 @@ const facetValueLabels = createServerFn({ method: 'POST' })
       // A value is the way to a level of the tree, or to the row of a level itself, without what
       // is below it: both are shown by the record at the end of the way
       const levels = data.values.map((value) => [value, toTreeLevel(value)] as const);
-      const describe = await describeRecords(elastic, undefined, [], levels.map(([, { path }]) => toLastLevel(path)));
+      // The first level of a tree with groups is a group, which is no record of an index: a
+      // scheme of the thesaurus, by the label of its record there
+      const groups = facet.groups ? levels.filter(([value, { path }]) => toLastLevel(path) === value).map(([value]) => value) : [];
+      const [describe, describeGroup] = await Promise.all([
+        describeRecords(elastic, undefined, [], levels.map(([, { path }]) => toLastLevel(path))),
+        groups.length > 0 ? describeSchemes(undefined, [], groups).catch(() => undefined) : undefined,
+      ]);
       return Object.fromEntries(levels.flatMap(([value, { path, itself }]) => {
-        const label = describe(toLastLevel(path))?.label;
+        const label = describe(toLastLevel(path))?.label ?? describeGroup?.(value)?.label;
         return label ? [[value, itself ? toOwnLabel(label) : label]] : [];
       }));
     }

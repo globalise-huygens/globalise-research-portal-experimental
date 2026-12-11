@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { facets as routerFacets, isTabFacetKey } from '@globalise/router';
-import { byRecordType, facetsByStateKey, findFacet, pillOfRecordType, tabFacets, toStateKey } from './facets';
+import { byRecordType, facetsByStateKey, findFacet, pillOfRecordType, stateKeysOfFormer, tabFacets, toStateKey } from './facets';
 import { findField, findSearch } from './fieldRegistry';
 import { isRecordsTab, tabDefinitions, tabs, type Tab } from './tabs';
 
@@ -37,6 +37,21 @@ describe('the facets of the tabs', () => {
     expect(facetsByStateKey.get('ships.owner')?.label).toBe('Owner');
     expect(facetsByStateKey.get('date')?.type).toBe('range');
     expect(facetsByStateKey.has('ships.colour')).toBe(false);
+  });
+
+  it('have the thesaurus of the Concepts tab as one tree: the schemes, with the concepts below them', () => {
+    expect(tabFacets.concepts.map(({ label }) => label)).toEqual(['Concept scheme', 'Collection']);
+    expect(findFacet('concepts', 'scheme')).toMatchObject({
+      type: 'recordTree', field: 'conceptPath.tree', pill: 'concept', ofResults: true,
+      // A scheme is a group above the tops of the tree, and is added to the search as a scheme
+      groups: { field: 'conceptScheme.tree', pill: 'scheme' },
+    });
+  });
+
+  it('know the key of a facet that another one took the place of, which is no facet itself', () => {
+    expect([...stateKeysOfFormer]).toEqual([['concepts.broader', 'concepts.scheme']]);
+    expect(facetsByStateKey.has('concepts.broader')).toBe(false);
+    expect(findFacet('concepts', 'broader')).toBeUndefined();
   });
 
   // "Add to search" writes a value as a pill; the tab of the facet has to find results for it

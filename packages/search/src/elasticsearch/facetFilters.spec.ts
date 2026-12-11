@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tabFacets } from '../fields/facets';
-import { atOrBelowQuery, itselfQuery, toTreeQuery } from '../hierarchy/pathQueries';
+import { atOrBelowQuery, itselfQuery, toGroupedTreeQuery, toTreeQuery } from '../hierarchy/pathQueries';
 import { toFacetFilters, toYears, withoutFacet } from './facetFilters';
 import { hasPart } from './joinedValues';
 import { overlapsYears } from './yearRange';
@@ -51,6 +51,18 @@ describe(toFacetFilters.name, () => {
   it('filters the records by years too, and counts one date of a record as both', () => {
     expect(toFacetFilters(tabFacets.ships, { date: ['1680:1690'] }))
       .toEqual([overlapsYears('dateBegin', 'dateEnd', 1680, 1690, { orOneDate: true })]);
+  });
+
+  it('filters the concepts by a scheme, or by a level below it: the one tree of the thesaurus', () => {
+    const occupations = 'thesaurus:occupations';
+    const captain = `${occupations}|thesaurus:rank|thesaurus:captain`;
+
+    expect(toFacetFilters(tabFacets.concepts, { scheme: [occupations] }))
+      .toEqual([toGroupedTreeQuery('conceptPath.tree', 'conceptScheme.tree', [occupations])]);
+    expect(toFacetFilters(tabFacets.concepts, { scheme: [captain] }))
+      .toEqual([atOrBelowQuery('conceptPath.tree', [captain, 'thesaurus:rank|thesaurus:captain'])]);
+    // The filter that the tree took the place of is none by its own key: the url reads it as a value of the tree
+    expect(toFacetFilters(tabFacets.concepts, { broader: ['thesaurus:rank'] })).toEqual([]);
   });
 
   it('skips what is no facet of the index, and a period that is none', () => {

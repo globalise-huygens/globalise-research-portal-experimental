@@ -676,6 +676,21 @@ packages/search/src/
   The tree counts it for every level with levels below it, in a second request
   (`countItself`). The tree of the Concepts tab has no such rows: its values are the results,
   and it shows only the levels with levels below them (`ofResults`).
+- **The tree of the Concepts tab starts at the schemes of the thesaurus** (`groups` of the
+  facet; DECISIONS.md, decision 397). A scheme is no concept, and the ways of the index start
+  at a top concept: `conceptScheme` says which schemes a concept is in. So the tree of the ways
+  is built as before, and `groupTree` (`hierarchy/recordTree.ts`) puts each top under the
+  schemes that the top itself is in, which `getTreeGroups` (`elasticsearch/treeGroups.server.ts`)
+  reads once an hour: the tops from the ways of one level, their schemes from their records. A
+  scheme has the number of results that are in it, from a second aggregation of the same
+  request; a scheme with one top in the index as a whole has what is below that top right
+  below itself. The value of a scheme is its id, that of a level below it the scheme before the
+  way (`scheme|top|…`), so that a top in two schemes is two rows, ticked together as a record
+  with two ways to it is. The filter (`toGroupedTreeQuery`, `hierarchy/pathQueries.ts`) needs no
+  list of the schemes: it asks for the value and for the value without its first level as ways,
+  of which one finds nothing, and for a value of one level also as a scheme. So a way without a
+  scheme, a value of the filter "Broader concept" that this tree took the place of, is found
+  too; the url reads the key of that filter as this one (`formerKeys`, `url/searchUrlParams.ts`).
 - **The first level of such a tree is a list**, as a `terms` facet is: the persons name 8,458
   places at the first level. The server searches the whole tree for the text of the search
   field (`listTree`), and gives the items with a selected value in them and then the hundred
@@ -761,7 +776,7 @@ packages/search/src/
 - **Labels.** The values of the records are ids. `describeValues` gives each value of a list its
   label: a name as it is, a record by `findRecords` (one request for all values of a list, or
   as many as the search server takes them in: see "What the search server takes"; kept for ten
-  minutes), a concept scheme by its record in the thesaurus (kept for a day). A level of
+  minutes), a concept scheme by its record in the thesaurus (`describeSchemes`; kept for a day). A level of
   a tree is described the same way (`describeRecords`), by the id at the end of its way, which
   is the id of its record in its index. A value without a label is not listed; a level without
   one is shown by its id when something below it has a label.
