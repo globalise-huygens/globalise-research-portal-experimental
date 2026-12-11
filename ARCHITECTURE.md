@@ -1519,8 +1519,9 @@ packages/app/src/server.ts  sends /api/mcp-log to it, before the router
   they mark. They are skipped in `pnpm test`; run them with
   `LIVE_INDEX=true pnpm vitest run packages/search/src/indices/documents/documentsQuery.live.spec.ts`.
   `suggestions/suggestions.live.spec.ts` does the same for the suggestions. The first also
-  checks that every example of the + menu finds documents. Both expect a complete index: on
-  one that is still being filled the checks that need documents of later years fail.
+  checks that every example of the + menu finds documents, and that a picked place and person
+  find exactly the documents with their link. `manual.live.spec.ts` counts the example queries
+  of MANUAL.md, and writes the numbers there with `UPDATE_MANUAL=true`: for a new index.
 - **End-to-end tests** (Playwright, `packages/e2e/src/*.e2e.ts`): run with
   `pnpm --filter @globalise/e2e exec playwright test` against the live index. The config starts the
   app at `http://localhost:5173` (`E2E_URL`) unless it already runs.
@@ -1575,6 +1576,11 @@ packages/app/src/server.ts  sends /api/mcp-log to it, before the router
     buttons.
   - `workedExamples`: the worked examples of glob-portal-infomodel#122 (section 4), one test
     each, from the query in the bar to what it opens on.
+  - `searchLogic`: task 12, second run: what is offered is what is searched. A picked record
+    finds as many documents as its suggestion says and no more than its object card lists
+    references, by name is another search, a polity by its links, a concept with what is
+    below it, the largest group as one search, the spelling variants in the line under the
+    bar, and the lines for a place without a record and a pill of no field.
   - `requests`: task 12: a request without an answer is stopped after ten seconds with a message
     and "Try again" (the results, the filters, the tabs, the snippets, the viewer), a request
     that fails once is sent again by the page, and one that keeps failing says so in seconds.
@@ -1605,10 +1611,16 @@ the MCP log `MCP_LOG_DB=<path>`.
 
 ## Status
 
-Tasks 1 to 12 of [TASKS.md](TASKS.md) are done; each has its section above. What is known and
-left is in [DECISIONS.md](DECISIONS.md), under "Known, and left" of each task, and for users in
-[MANUAL.md](MANUAL.md), "What the search does not do yet". What waits for the search index: the
-dates of the ships, and the ways to the occupations of a document. The object indexes have their
-hierarchies since 6 December 2026 (DECISIONS.md, "The new object indexes"). The documents index is
-the one of 9 December 2026, with the translations and the document types (DECISIONS.md, "Task 24");
-a next version is announced, and `documentsIndex` in `fields/tabs.ts` is the name to change for it.
+Tasks 1 to 28 of [TASKS.md](TASKS.md) and the pull requests after them are done; task 12, the
+hardening, was run a second time on 11 December 2026 on all of it together (DECISIONS.md, "Task
+12, second run"). What is known and left is in [DECISIONS.md](DECISIONS.md), under "Known, and
+left" of each task and in decision 412 for what the index does not have, and for users in
+[MANUAL.md](MANUAL.md), "What the search does not do yet".
+
+The documents index is the one of 10 December 2026 (`documentsIndex` in `fields/tabs.ts`), which
+its makers call final: class tokens and links per word, the event ontology, translations,
+languages. It was still being filled on 11 December; what waits for the complete index is in
+DECISIONS.md (the numbers of MANUAL.md, `settlements:build`, four end-to-end tests on documents
+that were not there yet). The alias `documents` is still on an earlier index: when it moves,
+`documentsIndex` is the one name to change. The object indexes have their hierarchies since 6
+December 2026, and the dates of the ships since then too.
