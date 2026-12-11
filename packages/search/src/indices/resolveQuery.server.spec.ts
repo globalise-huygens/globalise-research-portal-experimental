@@ -77,25 +77,37 @@ describe(resolveQuery.name, () => {
     expect(search).not.toHaveBeenCalled();
   });
 
-  it('finds every spelling of a picked record by the id of its document', async () => {
+  it('looks nothing up for a picked record in the documents: the text is linked to it by its id', async () => {
     const { elastic, search } = elasticWith(() => ({ hits: [{ _id: 'ship:DAS_1', _source: { title: ['Mijdrecht', 'Meijdregt'] } }] }));
 
-    const { names } = await resolve(elastic, '@{Ship|https://id.globalise.nl/hdl:20.500.14722/ship:DAS_1|Mijdrecht}');
+    const { names, records } = await resolve(elastic, [
+      '@{Ship|https://id.globalise.nl/hdl:20.500.14722/ship:DAS_1|Mijdrecht}',
+      '@{person|person:Person_1|Jan%20Coen}',
+      '@{polity|polity:Polity_96|Tidore}',
+    ].join(' '));
 
-    expect(Object.values(names)).toEqual([['Mijdrecht', 'Meijdregt']]);
-    expect(search.mock.calls[0][0]).toMatchObject({ index: 'ship-objects', query: { ids: { values: ['ship:DAS_1'] } } });
+    expect([names, records]).toEqual([{}, {}]);
+    expect(search).not.toHaveBeenCalled();
   });
 
-  it('finds the names of the polities with a name, also by a wildcard', async () => {
-    const { elastic, search } = elasticWith(() => ({ hits: [{ _id: 'polity:1', _source: { title: ['Mataram', 'Mataram Sultanate'] } }] }));
+  it('finds the polities with a name that is written, also by a wildcard: the documents are linked to them by their id', async () => {
+    const { elastic, search } = elasticWith(() => ({ hits: [{ _id: 'polity:Polity_1', _source: { identifier: ['Polity_1'] } }] }));
 
-    const { names } = await resolve(elastic, 'polity:Matar* polity:"Mataram Sultanate"');
+    const { names, records } = await resolve(elastic, 'polity:Matar* polity:"Mataram Sultanate"');
 
-    expect(names['polity|text|matar*']).toEqual(['Mataram', 'Mataram Sultanate']);
+    expect(records['polity|text|matar*']).toEqual([{ id: 'polity:Polity_1', localId: 'Polity_1', identifiers: [] }]);
+    expect(names).toEqual({});
     expect(search.mock.calls.map(([request]) => request.query)).toEqual([
       { wildcard: { title: { value: 'matar*' } } },
       { match_phrase: { title: 'Mataram Sultanate' } },
     ]);
+  });
+
+  it('finds the names of the polities with a name for the tabs that search by those names', async () => {
+    const { elastic } = elasticWith(() => ({ hits: [{ _id: 'polity:Polity_1', _source: { title: ['Mataram', 'Mataram Sultanate'] } }] }));
+    const query = getQuery('polity:Mataram', { fields: fieldRegistry }).query!;
+
+    expect((await resolveQuery(elastic, query, 'persons')).names['polity|text|mataram']).toEqual(['Mataram', 'Mataram Sultanate']);
   });
 
   it('looks up how other records name a place, for the tabs whose records name places', async () => {
@@ -169,10 +181,10 @@ describe(resolveQuery.name, () => {
     expect((await resolveQuery(elastic, query('place:nergensland'), 'ships')).records['place|text|nergensland']).toEqual([]);
   });
 
-  it('searches a record that is not in the index by the name it was written with', async () => {
+  it('finds no polity for a name that none has: the documents are not searched for the name as words', async () => {
     const { elastic } = elasticWith(() => ({ hits: [] }));
 
-    expect((await resolve(elastic, 'polity:Nergensland')).names['polity|text|nergensland']).toEqual(['Nergensland']);
+    expect((await resolve(elastic, 'polity:Nergensland')).records['polity|text|nergensland']).toEqual([]);
   });
 
   it('looks nothing up for words, typed persons and places, and metadata', async () => {

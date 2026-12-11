@@ -52,13 +52,14 @@ export const isOwnRecord = (id: string) => !id.includes('://') || isInternalUri(
 
 /**
  * Whether "any …" (`ship:*`) can be searched for a field. Not for records that have no class of
- * their own in the text, and not for a concept field without one: "any concept" has no meaning
+ * their own in the text (the polities), and not for a concept field without one: "any concept"
+ * has no meaning
  */
 export function canSearchAny(search: DocumentsSearch | undefined): boolean {
   switch (search?.by) {
     // A field that the documents don't search
     case undefined:
-    case 'names':
+    case 'link':
     case 'annotationType':
     case 'token':
       return false;

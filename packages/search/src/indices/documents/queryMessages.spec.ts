@@ -22,11 +22,19 @@ describe(getQueryMessages.name, () => {
     expect(messages('translation:* place:Batavia')).toEqual({ errors: [], notices: [] });
   });
 
-  it('says how a polity is searched, with its name', () => {
-    const notice = 'Few polities are linked in the text; also showing organisation and place mentions matching the names of Siam.';
-    expect(messages('polity:Siam peper')).toEqual({ errors: [], notices: [notice] });
-    expect(messages('@{Polity|polity:Polity_10|Siam}').notices).toEqual([notice]);
-    expect(messages('(polity:Siam olifant)~5 NOT polity:Siam').notices).toEqual([notice]);
+  it('has nothing to say about a polity: it is searched as the line under the bar reads it', () => {
+    expect(messages('polity:Siam peper @{Polity|polity:Polity_10|Siam} (polity:Siam olifant)~5')).toEqual({ errors: [], notices: [] });
+  });
+
+  it('says that a picked place without a record of its own is linked nowhere, and how its name is searched', () => {
+    // A place of GeoNames that the gazetteer does not have, from the Place filter of another tab
+    expect(messages('@{place|http://sws.geonames.org/2673730/|Stockholm}').notices)
+      .toEqual(['“Stockholm” has no record of its own, so no text is linked to it. For its name as words, write place:Stockholm.']);
+    expect(messages('@{place|place:GLOB2_894|Batavia}').notices).toEqual([]);
+  });
+
+  it('says that a pill of a type that is no field is searched as text', () => {
+    expect(messages('@{voyage|v1|retour}')).toEqual({ errors: [], notices: ['“voyage” is not a field; “retour” is searched as text.'] });
   });
 
   it('says which event is no event class or category', () => {
@@ -38,12 +46,8 @@ describe(getQueryMessages.name, () => {
   });
 
   it('says which "any" can’t be searched', () => {
-    expect(messages('polity:*').errors).toEqual(['“polity:*” can’t be searched. Give “polity:” a value, as in polity:Johor.']);
+    expect(messages('polity:*').errors).toEqual(['“polity:*” can’t be searched. Give “polity:” a value, as in polity:Tidore.']);
     expect(messages('batavia NOT IN concept').errors).toEqual(['“concept:*” can’t be searched. Give “concept:” a value, as in concept:koopman.']);
-  });
-
-  it('names the polity as it was written, with its wildcard', () => {
-    expect(messages('polity:Mat*').notices).toEqual(['Few polities are linked in the text; also showing organisation and place mentions matching the names of Mat*.']);
   });
 
   it('says which value a field can’t take', () => {

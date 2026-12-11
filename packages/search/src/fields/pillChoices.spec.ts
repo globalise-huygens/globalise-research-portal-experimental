@@ -55,9 +55,20 @@ describe(toPillChoices.name, () => {
   });
 
   it('says what each way finds', () => {
-    expect(toPillChoices(swaardecroon).specific.explanation).toBe('Only this record, however it is written in a text.');
-    expect(toPillChoices({ type: 'status', id: 'thesaurus:abc', label: 'weduwe' }).specific.explanation).toBe('This concept, and every concept below it.');
-    expect(toPillChoices(swaardecroon).any?.explanation).toBe('Every person with these words in the name, not only this one.');
+    // The pill is a search by identity, the field with its label a search by name
+    expect(toPillChoices(swaardecroon).specific.explanation)
+      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them.');
+    expect(toPillChoices(swaardecroon).any?.explanation)
+      .toBe('By name. In the documents: these words inside a tagged person, linked to a record or not.');
+
+    const status = toPillChoices({ type: 'status', id: 'thesaurus:abc', label: 'weduwe' });
+    expect(status.specific.explanation).toBe('This concept and every concept below it. In the documents: the mentions that are linked to them.');
+    expect(status.any?.explanation).toBe('By name. In the documents: these words inside a tagged status, and every status with this label.');
+
+    expect(toPillChoices({ type: 'polity', id: 'polity:Polity_96', label: 'Tidore' }).any?.explanation)
+      .toBe('Every polity with this name. In the documents: the mentions that are linked to one of them.');
+    expect(toPillChoices({ type: 'concept', id: 'thesaurus:abc', label: 'weduwe' }).any?.explanation)
+      .toBe('Every concept with this label, and every concept below it.');
   });
 
   it('writes a label of one word without quotes', () => {

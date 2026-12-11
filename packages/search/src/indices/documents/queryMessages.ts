@@ -1,7 +1,8 @@
 import type { QueryDiagnostic, TreeQuery } from '@knaw-huc/searchfield';
 import { findAnnotationType, findEventToken } from '../../fields/annotationTypes';
 import { type DocumentsSearch, findField } from '../../fields/fieldRegistry';
-import { canSearchAny, toPillValue, type PillValue } from '../pills';
+import { toFieldText } from '../../suggestions/pillText';
+import { canSearchAny, isOwnRecord, toPillValue, type PillValue } from '../pills';
 
 export type QueryMessages = {
   // Why the query can't be searched in the documents, and where in the query. With an error the
@@ -28,8 +29,9 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
   const visitValue = (field: string, value: PillValue, node: TreeQuery) => {
     const search = findField(field)?.search.documents;
     const text = value.kind === 'record' ? value.label : value.text;
-    if (search?.by === 'names') {
-      notices.add(search.notice(value.kind === 'text' && value.pattern ? value.pattern : text));
+    if ((search?.by === 'mention' || search?.by === 'link') && value.kind === 'record' && !isOwnRecord(value.id)) {
+      // A place of GeoNames that the gazetteer does not have, from a filter of another tab
+      notices.add(`“${text}” has no record of its own, so no text is linked to it. For its name as words, write ${toFieldText(field, text)}.`);
     } else if (search?.by === 'event' && !findEventToken(text)) {
       error(node, `“${text}” is not an event class or an event category.`);
     } else if (search?.by === 'annotationType' && !findAnnotationType(text)) {
@@ -44,7 +46,7 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
       clause.clauses.forEach((part) => visitValues(field, part));
     } else if (clause.type === 'not') {
       // These are found as one place in the text, where "not" has no meaning
-      if (search && ['mention', 'names', 'annotationType', 'token'].includes(search.by)) {
+      if (search && ['mention', 'link', 'annotationType', 'token'].includes(search.by)) {
         error(clause, `NOT can’t be used inside “${field}:( … )”. Put it outside the brackets, as in ${field}:a NOT ${field}:b.`);
       }
       visitValues(field, clause.clause);
@@ -81,6 +83,8 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
       case 'entity':
         if (node.field) {
           visitValue(node.field, toPillValue(node)!, node);
+        } else {
+          notices.add(`“${node.entityType}” is not a field; “${node.label}” is searched as text.`);
         }
         break;
       case 'any': {
@@ -103,11 +107,11 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
 
 // The fields whose value is looked up or compared as a whole, so a `~` or a regular expression has no meaning
 function takesValuesOnly(search: DocumentsSearch): boolean {
-  return ['concept', 'event', 'keyword', 'names', 'annotationType', 'token'].includes(search.by);
+  return ['concept', 'event', 'keyword', 'link', 'annotationType', 'token'].includes(search.by);
 }
 
 const examples: Record<string, string> = {
-  polity: 'Johor',
+  polity: 'Tidore',
   concept: 'koopman',
   type: 'place',
   placeId: 'GLOB2_894',

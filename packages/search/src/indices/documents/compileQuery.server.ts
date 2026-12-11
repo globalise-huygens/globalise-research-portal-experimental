@@ -1,8 +1,8 @@
 import { escapePattern, type AnyQuery, type EntityQuery, type FieldQuery, type TreeQuery } from '@knaw-huc/searchfield';
 import type { QueryDslIntervalsContainer, QueryDslQueryContainer } from '@elastic/elasticsearch/api/types';
 import {
-  anyEventTokens, type EntityClass, findAnnotationType, findEventToken, toAnnotationToken, toClassToken, toConceptToken,
-  toRecordToken,
+  anyEventTokens, type EntityClass, findAnnotationType, findEventToken, type RecordLink, toAnnotationToken, toClassToken,
+  toConceptToken, toRecordToken,
 } from '../../fields/annotationTypes';
 import { type DocumentsSearch, findField, toFieldName } from '../../fields/fieldRegistry';
 import { hasPart } from '../../elasticsearch/joinedValues';
@@ -183,7 +183,7 @@ class Compiler {
     const { clause } = query;
     switch (search.by) {
       case 'mention':
-      case 'names':
+      case 'link':
       case 'annotationType':
       case 'token':
         return { intervals: { [annotatedText]: this.fieldInterval(query) } };
@@ -220,10 +220,10 @@ class Compiler {
     switch (search?.by) {
       case 'mention':
         return clause.type === 'entity'
-          ? this.recordInterval(field, search, clause)
+          ? recordInterval(search, clause)
           : inside(this.interval(clause, noVariants), classTokens(search.classes));
-      case 'names':
-        return anyOf(leaves(clause).map((value) => this.namesInterval(field, search, value)));
+      case 'link':
+        return anyOf(leaves(clause).flatMap((value) => this.linkedRecords(field, search, value)));
       case 'concept':
         return anyOf(leaves(clause).map((value) => this.conceptInterval(field, search, value)));
       case 'event':
@@ -231,9 +231,9 @@ class Compiler {
       case 'annotationType':
         return anyOf(leaves(clause).flatMap((value) => findAnnotationType(textOf(value)) ?? []).map(toAnnotationToken).map(token));
       case 'token':
-        return anyOf(leaves(clause).map((value) => (value.kind === 'text' && value.pattern
-          ? { wildcard: { pattern: `${search.key}:${value.pattern}`, analyzer: 'keyword' } }
-          : token(`${search.key}:${textOf(value)}`))));
+        return anyOf(leaves(clause).flatMap((value) => search.keys.map((key): Interval => (value.kind === 'text' && value.pattern
+          ? { wildcard: { pattern: `${key}:${value.pattern}`, analyzer: 'keyword' } }
+          : token(`${key}:${textOf(value)}`)))));
       // The translation is another text: the parser reports it inside ( … )~N and after NOT IN
       case 'translation':
         return nowhere;
@@ -245,8 +245,9 @@ class Compiler {
   // A picked suggestion: a specific record or concept
   private pickedQuery(query: EntityQuery): Query {
     const search = query.field ? this.searchOf(query.field) : undefined;
+    // A pill of a type that is no field is searched as text, as a field that is none is
+    // (`foo:bar`): its label as words. The page says so (queryMessages.ts)
     if (!query.field || !search) {
-      // No field searches this type of record: its label as words, as before
       return { match_phrase: { [annotatedText]: { query: query.label } } };
     }
     if (search.by === 'concept') {
@@ -265,41 +266,24 @@ class Compiler {
     const search = query.field ? this.searchOf(query.field) : undefined;
     switch (search?.by) {
       case 'mention':
-        return this.recordInterval(query.field!, search, query);
-      case 'names':
-        return this.namesInterval(query.field!, search, toPillValue(query)!);
+        return recordInterval(search, query);
+      case 'link':
+        return anyOf(this.linkedRecords(query.field!, search, toPillValue(query)!));
       case 'concept':
         return this.conceptInterval(query.field!, search, toPillValue(query)!);
+      // A pill of a type that is no field: its label as words (`pickedQuery`)
       default:
         return phrase(query.label);
     }
   }
 
-  // A picked record, in the mentions of the classes of its field: where a mention is linked to it,
-  // by its id, and where the field says so by every spelling of its record. What is no record of
-  // ours (a place outside the gazetteer) is linked nowhere: it is found by its name
-  private recordInterval(field: string, search: Extract<DocumentsSearch, { by: 'mention' }>, record: EntityQuery): Interval {
-    const value = toPillValue(record)!;
-    const isLinked = search.link !== undefined && isOwnRecord(record.id);
-    return inside(anyOf([
-      ...(isLinked ? [token(toRecordToken(search.link!, toRecordId(record.id).localId))] : []),
-      ...(search.names || !isLinked ? this.names(field, value) : []),
-    ]), classTokens(search.classes));
-  }
-
-  // Every spelling of the records with a name, or of a picked record, inside a mention of the
-  // classes of the field; and the mentions that are linked to a picked record
-  private namesInterval(field: string, search: Extract<DocumentsSearch, { by: 'names' }>, value: PillValue): Interval {
-    const isLinked = search.link !== undefined && value.kind === 'record' && isOwnRecord(value.id);
-    return inside(anyOf([
-      ...(isLinked ? [token(toRecordToken(search.link!, toRecordId(value.id).localId))] : []),
-      ...this.names(field, value),
-    ]), classTokens(search.classes));
-  }
-
-  // The spellings that were looked up for a value, each as a phrase; else the value as it is written
-  private names(field: string, value: PillValue): Interval[] {
-    return (this.resolved.names[toLookupKey(field, value)] ?? [labelOf(value)]).map((name) => phrase(name));
+  // Where the text is linked to the records of a field without a class of its own: to the picked
+  // record, or to each of the records with the name that is written (resolveQuery.server.ts)
+  private linkedRecords(field: string, { link }: Extract<DocumentsSearch, { by: 'link' }>, value: PillValue): Interval[] {
+    if (value.kind === 'record') {
+      return isOwnRecord(value.id) ? [linkToken(link, value.id)] : [];
+    }
+    return (this.resolved.records[toLookupKey(field, value)] ?? []).map(({ id }) => linkToken(link, id));
   }
 
   // Documents with the concept or a narrower one: by the paths of concept ids of the document, by
@@ -382,6 +366,24 @@ function leaves(clause: TreeQuery): PillValue[] {
 }
 
 const textOf = (value: PillValue) => (value.kind === 'record' ? toRecordId(value.id).localId : value.text);
+
+// Where the text is linked to a record, by the id of the record
+const linkToken = (link: RecordLink, id: string): Interval => token(toRecordToken(link, toRecordId(id).localId));
+
+/**
+ * A picked record: the words that the index links to it, whatever they are tagged as. These are
+ * the mentions that the object card of the record lists, so the search and the card agree. Not
+ * the spellings of its record: a name as words is a search of its own (`person:"…"`). A field
+ * for one class of mentions (`origin:`) keeps to the links on that class. What is no record of
+ * ours (a place outside the gazetteer) is linked nowhere.
+ */
+function recordInterval({ classes, link, linkedInClasses }: Extract<DocumentsSearch, { by: 'mention' }>, record: EntityQuery): Interval {
+  if (!link || !isOwnRecord(record.id)) {
+    return nowhere;
+  }
+  const linked = linkToken(link, record.id);
+  return linkedInClasses ? inside(linked, classTokens(classes)) : linked;
+}
 const labelOf = (value: PillValue) => (value.kind === 'record' ? value.label : value.text);
 
 // The token of the event class or category that a value names; none for another value

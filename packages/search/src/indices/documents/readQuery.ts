@@ -160,7 +160,7 @@ function spreadField(query: FieldQuery, inText: boolean): TreeQuery {
 
   // Any of the values, whatever is between them: names and ids, and in the text a concept or an
   // event, which is one place there
-  const takesAnyValue = ['names', 'annotationType', 'token'].includes(search.by)
+  const takesAnyValue = ['link', 'annotationType', 'token'].includes(search.by)
     || (inText && (search.by === 'concept' || search.by === 'event'));
   const values = takesAnyValue ? toValues(clause) : undefined;
   if (values) {
@@ -318,25 +318,57 @@ function readField({ field, clause }: FieldQuery): string {
     return `${inBrackets(clause)} in the ${noun}`;
   }
 
+  const isPicked = clause.type === 'entity';
+  const how = readHow(search, isPicked, isPattern(clause));
   const written = toWritten(clause);
   if (written === undefined) {
     // A word with a wildcard is the value: "a place starting with …". Words in brackets are
     // inside one mention: "(“jan” and “pietersz”) (as a person)"
-    return isPattern(clause) ? readPattern(clause, withArticle(noun)) : `${inBrackets(clause)} (as ${withArticle(noun)})`;
+    return isPattern(clause) ? `${readPattern(clause, withArticle(noun))}${how}` : `${inBrackets(clause)} (as ${withArticle(noun)})`;
   }
   if (search.by === 'event') {
     return readEvent(written);
   }
-  if (clause.type !== 'entity') {
-    // Words inside a tagged person; a picked person is the record, in every spelling
+  if (!isPicked) {
+    // By name: the words inside a tagged person
     if (search.by === 'mention') {
       return `${quote(written)} (as ${withArticle(noun)})`;
     }
     if (readsInside(search)) {
       return `${quote(written)} in the ${noun}`;
     }
+    // Looked up by its name: every polity or concept that is called so
+    if (search.by === 'link' || (search.by === 'concept' && search.inText && !search.classes)) {
+      return `${withArticle(noun)} named ${quote(written)}${how}`;
+    }
   }
-  return `the ${noun} ${quote(written)}`;
+  return `the ${noun} ${quote(written)}${how}`;
+}
+
+/**
+ * How a record or a concept is found, after its name: by identity or by name, and what is searched
+ * with it that was not written. A picked record is the mentions that the index links to it; a
+ * concept comes with its narrower concepts, and one that is written in a field with a class of
+ * mentions is its word in such a mention too (compileQuery.server.ts). A word with a wildcard in
+ * such a field is about the words alone.
+ */
+function readHow(search: DocumentsSearch, isPicked: boolean, hasWildcard: boolean): string {
+  switch (search.by) {
+    case 'mention':
+      return isPicked ? ' (linked mentions)' : '';
+    case 'link':
+      return ' (linked mentions)';
+    case 'concept':
+      if (!search.inText) {
+        return ' (with narrower ones)';
+      }
+      if (search.classes && !isPicked) {
+        return hasWildcard ? '' : ' (as a word or a concept, with narrower concepts)';
+      }
+      return ' (linked mentions, with narrower concepts)';
+    default:
+      return '';
+  }
 }
 
 // The text of a value that is searched as it is: a word, a phrase, the label of a picked suggestion
@@ -353,7 +385,8 @@ function toWritten(clause: TreeQuery): string | undefined {
   }
 }
 
-// A picked suggestion of a type that is no field, or of a field with a text, is searched as its label
+// A picked suggestion of a type that is no field, or of a field with a text, is searched as its
+// label, as words (the page says so above the results)
 function readPicked(query: EntityQuery): string {
   const search = query.field ? searchOf(query.field) : undefined;
   return query.field && search && !isText(search)

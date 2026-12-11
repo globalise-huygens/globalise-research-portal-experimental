@@ -159,10 +159,10 @@ don't care about capitals. A value in brackets is each of its parts: `settlement
 | `profession:"Military occupations"` | any military occupation | – |
 | `status:slaaf` · `identity:moor` · `attribute:weduwe` | this status, this ethno-religious appellation, this other attribute of a person | – |
 | `commodity:nagelen` · `shiptype:jacht` · `document:instructie` | this commodity, this type of ship, a document of this kind that the text mentions, each with what is below it in the thesaurus | – |
-| `concept:koopman` | the thesaurus concept, wherever the index uses it | – |
+| `concept:koopman` | a word that is linked to a thesaurus concept with this label, or to a narrower one | – |
 | `event:Arriving` | an arrival. The event classes are listed below | – |
 | `event:"Possession, trade, finances"` | any event of this category | – |
-| `polity:Johor` | an organisation or a place with one of the names of the polity, and the words that are linked to it (see below) | – |
+| `polity:Tidore` | a word that is linked to a polity with this name (see below) | – |
 | `origin:javaan` · `origin:*chine*` · `origin:*` | a word that is derived from the name of a place: *Javaan*, *Chineesen*, *boeginees* (see below) | – |
 | `place:*` · `ship:*` · `event:*` | any tagged place name, ship name, event. Also `person:*`, `organisation:*`, `profession:*`, `commodity:*` and the other fields of what is tagged | – |
 | `(place:Batavia event:Arriving)~5 year:1680-1690` | Batavia as a place within 5 words of an arrival, in a document of those years | – |
@@ -184,19 +184,19 @@ Every field of the query language:
 
 | Field | Also written | Finds documents with | Example |
 | --- | --- | --- | --- |
-| `person:` | | the name of a person in the text | `person:adriaan` |
+| `person:` | | a person in the text: a typed name as words of a tagged name, a picked person by the mentions that are linked to the record | `person:adriaan` |
 | `profession:` | `occupation:` | an occupation, rank or title in the text, or a narrower one | `profession:koopman` |
 | `attribute:` | | another attribute of a person in the text: a form of address, a gender, a family relationship | `attribute:weduwe` |
 | `identity:` | `ethnicity:` | an ethno-religious appellation in the text: how the Company labelled an ethnic or religious group. These are the terms of the Company, not how people saw themselves | `identity:moor` |
 | `status:` | | a status of a person in the text, or a narrower one | `status:slaaf` |
-| `place:` | | the name of a place in the text | `place:Batavia` |
+| `place:` | | a place in the text: a typed name as words of a tagged place name, a picked place by every mention that is linked to it | `place:Batavia` |
 | `origin:` | `associated:` | a word that is derived from the name of a place: *Javaan*, *Chinees*, *Engels* | `origin:javaan` |
 | `country:` | | no documents: the places that are in this country of today, on the Places tab | `country:Indonesia` |
-| `ship:` | | the name of a ship in the text | `ship:hollandia` |
+| `ship:` | | a ship in the text: a typed name as words of a tagged ship name, a picked ship by the mentions that are linked to the record | `ship:hollandia` |
 | `shiptype:` | | a type of ship or boat in the text, or a narrower one | `shiptype:jacht` |
-| `organisation:` | `organization:`, `group:` | an organisation in the text | `organisation:compagnie` |
-| `polity:` | | an organisation or a place with a name of this polity, its dynasties or its rulers, and the words that are linked to it | `polity:Johor` |
-| `concept:` | | this concept of the thesaurus, or a narrower one, wherever the data uses it | `concept:koopman` |
+| `organisation:` | `organization:`, `group:` | an organisation in the text: a typed name as words of a tagged organisation, a picked one by the mentions that are linked to the record | `organisation:compagnie` |
+| `polity:` | | a word that is linked to this polity; a typed name is every polity with that name, or with a dynasty or ruler of that name | `polity:Tidore` |
+| `concept:` | | a word that is linked to this concept of the thesaurus, or to a narrower one; a typed label is every concept with that label | `concept:koopman` |
 | `commodity:` | | a commodity in the text, or a narrower one, and the words that say its quality | `commodity:nagelen` |
 | `document:` | | a document that the text mentions, or a narrower kind. The type of a document itself is `doctype:` | `document:instructie` |
 | `scheme:` | | no documents: the concepts that are in this scheme of the thesaurus, on the Concepts tab | `scheme:occupations` |
@@ -231,18 +231,27 @@ How the fields are searched:
   an occupation next to each other (*den coopman Jan Pietersz*) are two mentions. Where the
   data knows what a word refers to, the word is also linked to a record (a place, a person, a
   ship) or to a concept of the thesaurus.
-- **Persons, places, ships, organisations.** A typed value is the words inside a tagged name. A
-  suggestion that you pick is the record: a **place** is found where a place name is linked to
-  it, so in every spelling, and only there. Few names of persons and of ships are linked (about
-  one in fifty in the first documents of the index), and few organisations, so a picked
-  **person, ship or organisation** is found where a name is linked to it and also by every
-  spelling of its record, inside a tagged name of its kind.
+- **By name or by identity: persons, places, ships, organisations.** These are two searches,
+  and the line under the bar says which one a query is.
+  - **By name**: a value that you type is the words inside a tagged name. `person:swaardecroon`
+    finds *Swaardecroon* wherever it is tagged as the name of a person, whoever is meant, and in
+    this spelling only. The line reads "“swaardecroon” (as a person)".
+  - **By identity**: a suggestion that you pick is the record. It finds the mentions that the
+    data links to that record, in any spelling (*Zwaardecroon*, *Swaerdekroon*), and nothing
+    else: not the name where it is not linked. These are the same mentions as the **References**
+    on the object card of the record. The line reads "the person “Hendrick Swaardecroon” (linked
+    mentions)". A picked **place** is every mention that is linked to it: its names, and the
+    words that are derived from them (*Bataviase*).
+  How much is linked differs: nearly every document has a linked place, three in four a linked
+  person, one in four a linked ship. A name that is not linked is found by name only. A place of
+  GeoNames without a record in the gazetteer (from the Place filter of another tab) is linked
+  to no text: the page says so, and offers its name as words.
 - **Associated places.** `origin:` finds the words that are derived from the name of a place: a
   people (*Javaan*, *Chineesen*), but also where goods or a ship are from (*Bengaalse*), and
   possessives (*Java's*). The data tags them as one class and links them to the place; what the
   word is about (a person, cloth, a ship) is not in the data. Pick a place after `origin:` for
   every such word that is linked to that place: *Java* finds *Javaan*, *Javanen*, *Javaans*.
-  `place:` with the same place finds the names of the place itself, not these words.
+  `place:` with the same place finds these words and the names of the place itself.
 - **Occupations, statuses, ethno-religious appellations, person attributes, ship types,
   commodities, mentioned documents.** Each is a class of what is tagged, and most of its words
   are linked to a concept of the thesaurus. A value that you type is looked up in the thesaurus
@@ -251,14 +260,20 @@ How the fields are searched:
   is the merchant, not every "koopman van …". It is also found as the word itself inside a
   mention of the class, linked or not: `commodity:witte` finds *witte* in a tagged commodity. A
   wildcard is about the letters of the words alone: `profession:*coopm*`. A suggestion that you
-  pick is its concept, with the concepts below it. `commodity:` has the words that name a
+  pick is its concept, with the concepts below it, by the words that are linked to them: the
+  line under the bar reads "(linked mentions, with narrower concepts)", and for a typed value
+  "(as a word or a concept, with narrower concepts)". `commodity:` has the words that name a
   commodity and those that say its quality (*witte*, *rouwe*).
-- **Concepts and document types.** `concept:` is a concept wherever it is: linked to a word of
-  any class, or the type of the document. `doctype:` is the type of the document as a whole. A
-  value that the thesaurus doesn't have finds nothing.
-- **Polities** are linked in few places. `polity:Johor` finds the organisations and the places
-  with any name of the polities called Johor, and a line above the results says so; a polity
-  that you pick is also found where a word is linked to it.
+- **Concepts and document types.** `concept:` is a concept wherever a word of the text is linked
+  to it, whatever the class of the word, with the concepts below it. A typed value is every
+  concept with that label. `doctype:` is the type of the document as a whole, with the types
+  below it; `concept:` does not find a document by its type. A value that the thesaurus doesn't
+  have finds nothing.
+- **Polities.** The texts have no class for polities, and few words are linked to one (in some
+  1,700 documents). A polity that you pick is found where a word is linked to it.
+  `polity:Tidore` is every polity with that name, or with a dynasty or a ruler of that name,
+  each where a word is linked to it. It is not the name as words: for that, write
+  `organisation:Tidore` or `place:Tidore`.
 - **Events.** A class of the [event ontology](/content/event-ontology) or one of its seven
   categories, by its name or its label in English or Dutch: `event:Arriving`, `event:aankomst`,
   `event:"Being at a place"`, `event:"Movement & transport"`.
@@ -302,10 +317,10 @@ These still work, so old links keep working.
 | `containing(type:person, adriaan)` | *adriaan* inside anything that is tagged of a person: a name, an occupation, an attribute | – |
 | `notcontaining(type:place, batavia)` | *batavia* outside a place name and a word that is derived from one | – |
 | `type:place` | any word of a place: `place:*` and `origin:*` together. Also `type:person`, `type:arriving`, … | – |
-| `placeId:GLOB2_894` | The place with this id: now a place that you pick from the suggestions | – |
+| `placeId:GLOB2_894` | The words that are linked to the place with this id: what a place that you pick from the suggestions finds | – |
 
-`personId:` with the id of a concept is read in the same way: it finds the words that are linked
-to that concept. The types of `type:` are the seven that the index gives to a thing (Person,
+`personId:` is read in the same way, with the id of a person or of a concept: it finds the words
+that are linked to that person, or to that concept alone, without the concepts below it. The types of `type:` are the seven that the index gives to a thing (Person,
 Place, Group, HumanMadeObject, PersistentItem, Dimension, TimeSpan), each of several classes,
 and the event classes. A suggestion that you picked is
 written in the address of the page as `@{field|id|label}`; see "Copy and paste" under "The search
@@ -340,7 +355,7 @@ The messages marked as a notice are notes: the query is searched.
 | `Batavia, 1680` | This comma is ignored; the words around it are searched. This is a notice: the query is searched as `Batavia 1680` |
 | `1/2` or `/pa+rd` | This / is ignored. For a regular expression, put a second / after it, as in /pa+rd/. To search for a /, write \/. This is a notice: the query is searched as `1 2` or `pa+rd` |
 | `event:feest` | “feest” is not an event class or an event category. The same for a type of the index before, such as `event:Payment` |
-| `polity:*` | “polity:*” can’t be searched. Give “polity:” a value, as in polity:Johor. |
+| `polity:*` | “polity:*” can’t be searched. Give “polity:” a value, as in polity:Tidore. |
 | `type:constructor` | “constructor” is not an annotation type. |
 | `settlement:Ternate~1` | “settlement:” takes a word, a phrase or a word with a wildcard, not “Ternate~1”. The same for occupations, concepts, events and polities |
 | `polity:(siam NOT mataram)` | NOT can’t be used inside “polity:( … )”. Put it outside the brackets, as in polity:a NOT polity:b. The same for persons, places, ships and organisations |
@@ -432,10 +447,12 @@ after the pill (or right before it) and press Alt+↓.
   the arrow next to it open the full object card. The name can differ from the pill: the pill
   has the name you picked, the card the preferred name of the record.
 - **Two ways to search it**, as two buttons; the white one is how the bar searches now.
-  - *This person* (or place, occupation, …): only this record, however it is written in a text.
-    For a concept: the concept and every concept below it. This is the pill.
-  - *Any person whose name contains “Hendrick Swaardecroon”*: every person with these words in
-    the name, not only this one. The pill becomes text, `person:"Hendrick Swaardecroon"`.
+  - *This person* (or place, occupation, …): a search by identity. Only this record: in the
+    documents, the mentions that are linked to it, in any spelling, as its object card lists
+    them. For a concept: the concept and every concept below it. This is the pill.
+  - *Any person whose name contains “Hendrick Swaardecroon”*: a search by name. These words
+    inside a tagged person, linked to a record or not. The pill becomes text,
+    `person:"Hendrick Swaardecroon"`.
   The card stays open, so you can switch back and forth and read under the buttons what each
   finds. Nothing is searched until you press Enter in the bar.
 - **To remove a pill**, use its ✕ or Backspace; the card has no button for it.
@@ -467,8 +484,13 @@ item that you click in the + menu, before you search.
 
 - **What you wrote is in quotes**; the other words say how it is searched.
 - **A word that you typed after a field** is that word inside a tagged mention: `place:batavia`
-  reads "“batavia” (as a place)". **A suggestion that you picked** is the record, in every
-  spelling: the pill of Jakarta reads "the place “Jakarta”".
+  reads "“batavia” (as a place)": a search by name. **A suggestion that you picked** is a search
+  by identity, the mentions that are linked to the record: the pill of Jakarta reads "the place
+  “Jakarta” (linked mentions)".
+- **What is searched with it is said too.** A concept comes with the concepts below it ("with
+  narrower concepts"), and a concept that you typed in a field with a class of its own is also
+  its word in a mention of that class ("as a word or a concept"). `polity:Tidore` and
+  `concept:koopman` read "a polity named …" and "a concept named …": every one with that name.
 - **Brackets** are kept where they say what belongs together, and what must not be found comes
   last, after "but not".
 - **An event** is named by the label of its class: `event:aankomst` reads "the event
@@ -488,15 +510,17 @@ item that you click in the + menu, before you search.
 | `slav*` | Documents with words starting with “slav” |
 | `timmerman~1` | Documents with words like “timmerman” (at most 1 letter different) |
 | `person:jan pietersz` | Documents with “jan” (as a person) and “pietersz” |
-| the pill of Hendrick Swaardecroon | Documents with the person “Hendrick Swaardecroon” |
+| the pill of Hendrick Swaardecroon | Documents with the person “Hendrick Swaardecroon” (linked mentions) |
+| `person:"Hendrick Swaardecroon"` | Documents with “Hendrick Swaardecroon” (as a person) |
 | `ship:*` | Documents with any ship |
 | `event:Arriving` | Documents with the event “Arriving” |
 | `profession:*` | Documents with any occupation |
-| `profession:koopman` | Documents with the occupation “koopman” |
+| `profession:koopman` | Documents with the occupation “koopman” (as a word or a concept, with narrower concepts) |
+| `polity:Tidore` | Documents with a polity named “Tidore” (linked mentions) |
 | `batavia NOT IN place` | Documents with “batavia” (not as a place) |
 | `(peper nagelen)~5 Banda` | Documents with “peper” within 5 words of “nagelen”, and “Banda” |
 | `title:missive year:1700` | Documents with “missive” in the title, from 1700 |
-| `doctype:letter settlement:Ternate slav*` | Documents with the document type “letter”, the settlement “Ternate” and words starting with “slav” |
+| `doctype:letter settlement:Ternate slav*` | Documents with the document type “letter” (with narrower ones), the settlement “Ternate” and words starting with “slav” |
 
 ## The + menu
 
@@ -538,7 +562,7 @@ click another thing, such as *Place*, which takes its place.
 | Line | What it has |
 | --- | --- |
 | Person | The fields of what the texts tag of persons: `person:` (a name) `profession:` (an occupation) `attribute:` `identity:` (an ethno-religious appellation) `status:` `origin:` (an associated place). Click one to write it; it takes the place of `person:` as long as that has no value |
-| Search for | The ways to search a mention, each as it is written. **A known person** (`person:`): type a name and pick a suggestion, for one person in every spelling. **Any person** (`person:*`): everything that is tagged as the name of a person. **A word in person mentions** (`person:*…*`): type a word between the stars, for every name with that word in it, whoever it is |
+| Search for | The ways to search a mention, each as it is written. **A known person** (`person:`): type a name and pick a suggestion, for the mentions that are linked to that one person, in any spelling. **Any person** (`person:*`): everything that is tagged as the name of a person. **A word in person mentions** (`person:*…*`): type a word between the stars, for every name with that word in it, whoever it is |
 | Pick one | For a field with a hierarchy: its values as a tree. A value with a › opens the values below it in the next line; "All of …" picks the whole group. A value is written in the bar: an event as `event:Arriving`, a concept as a pill |
 
 What each thing has at its second level:
@@ -638,7 +662,9 @@ Good to know:
 
 Type two letters or more and the bar lists what the reference data knows by that name, about a
 third of a second after you stop typing. Pick a suggestion with the arrow keys and Enter or Tab, or
-with a click: it becomes a pill, which finds that person, place or concept in every spelling.
+with a click: it becomes a pill, which finds the mentions that the data links to that person,
+place or concept, in any spelling (a search by identity; see "Fields"). The number next to a
+suggestion is the number of documents that the pill finds.
 
 **For a word**, such as `swaard`:
 
@@ -1354,8 +1380,8 @@ Collected from the sections above, with what causes it.
 | Find a word of a translation in its other forms (*peppers* for *pepper*) | The index holds the words of the translations as they are written; use a wildcard, `translation:(pepper*)` | Snippets |
 | See the hit of a translation snippet marked in the viewer | The translation view of the viewer shows the text without marks | Snippets |
 | Search the headers or the margins of a page separately | Not part of the search: `header:` and `margin:` are not fields, and are searched as text with a note | Mistakes in a query |
-| Find every mention of a person, ship or organisation by its record alone | Few of their names are linked to a record in the text (about one in fifty for persons and ships in the first documents). A picked person, ship or organisation is also found by every spelling of its record | Fields |
-| Find a polity as such in the text | Few words are linked to a polity; `polity:` also finds the organisations and places with a name of the polity | Fields |
+| Find a mention of a person, ship or organisation that the data has not linked to its record, by picking the record | A picked record is the mentions that are linked to it, as on its object card. The name where it is not linked is a search by name: `person:"…"`, which the card of the pill offers | Fields |
+| Find a polity by its name as words with `polity:` | The texts have no class for polities and few words are linked to one. `polity:` is the linked words; the name as words is `organisation:` or `place:` | Fields |
 | Search by a quantity or a date that is tagged in the text | The texts tag quantities of commodities and dates as classes of their own; the search has no field for them yet | Fields |
 | Find a ship of the reference data that the text links to but that has no record (`leenstra_ship…`), or such a person (`GM_Femke_…`) | The text is linked to ids that the indexes of the ships and the persons don't have | Fields |
 | Operators in small letters | `and`, `or` and `not` are words; the bar says so where one stands between two terms | The query language at a glance |

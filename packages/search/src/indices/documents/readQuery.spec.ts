@@ -25,7 +25,7 @@ describe(readQuery.name, () => {
     ['ship:*', 'Documents with any ship'],
     ['event:Arriving', 'Documents with the event “Arriving”'],
     ['event:"Movement & transport"', 'Documents with an event of the category “Movement & transport”'],
-    ['@{person|person:Person_100901|Hendrick%20Swaardecroon}', 'Documents with the person “Hendrick Swaardecroon”'],
+    ['@{person|person:Person_100901|Hendrick%20Swaardecroon}', 'Documents with the person “Hendrick Swaardecroon” (linked mentions)'],
     ['year:1680', 'Documents from 1680'],
     ['year:1680-1690', 'Documents from 1680–1690'],
     ['(place:Batavia event:Arriving)~5', 'Documents with “Batavia” (as a place) within 5 words of the event “Arriving”'],
@@ -35,8 +35,8 @@ describe(readQuery.name, () => {
     ],
     ['batavia NOT IN place:*', 'Documents with “batavia” (not as a place)'],
     ['batavia NOT IN place', 'Documents with “batavia” (not as a place)'],
-    ['occupation:koopman', 'Documents with the occupation “koopman”'],
-    ['ethnicity:Chinees', 'Documents with the ethno-religious appellation “Chinees”'],
+    ['occupation:koopman', 'Documents with the occupation “koopman” (as a word or a concept, with narrower concepts)'],
+    ['ethnicity:Chinees', 'Documents with the ethno-religious appellation “Chinees” (as a word or a concept, with narrower concepts)'],
     [
       'translation:((pepper cloves)~5) place:Batavia',
       'Documents with “pepper” within 5 words of “cloves” in the English translation, and “Batavia” (as a place)',
@@ -53,9 +53,10 @@ describe(readQuery.name, () => {
 
   it('reads the other worked examples of #122', () => {
     expect(read('doctype:letter settlement:Ternate slav*'))
-      .toBe('Documents with the document type “letter”, the settlement “Ternate” and words starting with “slav”');
-    expect(read('profession:"Military occupations"')).toBe('Documents with the occupation “Military occupations”');
-    expect(read('concept:binna')).toBe('Documents with the concept “binna”');
+      .toBe('Documents with the document type “letter” (with narrower ones), the settlement “Ternate” and words starting with “slav”');
+    expect(read('profession:"Military occupations"'))
+      .toBe('Documents with the occupation “Military occupations” (as a word or a concept, with narrower concepts)');
+    expect(read('concept:binna')).toBe('Documents with a concept named “binna” (linked mentions, with narrower concepts)');
   });
 
   it('has no sentence for a query that the documents don’t search: one with a field that is about records alone', () => {
@@ -151,22 +152,49 @@ describe(readQuery.name, () => {
       expect(read('person:adriaen~1')).toBe('Documents with a person like “adriaen” (at most 1 letter different)');
     });
 
-    it('reads a picked suggestion as the record or the concept', () => {
-      expect(read('@{place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}')).toBe('Documents with the place “Batavia”');
-      expect(read('@{profession|d1e8f0a2|koopman}')).toBe('Documents with the occupation “koopman”');
-      expect(read('@{polity|polity:Polity_10|Siam}')).toBe('Documents with the polity “Siam”');
+    it('reads a picked record as a search by identity: the mentions that are linked to it', () => {
+      expect(read('@{place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}'))
+        .toBe('Documents with the place “Batavia” (linked mentions)');
+      expect(read('@{origin|place:GLOB2_1795|Java}')).toBe('Documents with the associated place “Java” (linked mentions)');
+      expect(read('@{polity|polity:Polity_10|Siam}')).toBe('Documents with the polity “Siam” (linked mentions)');
+      expect(read('(@{person|person:Person_1|Jan%20Coen} batavia)~5'))
+        .toBe('Documents with the person “Jan Coen” (linked mentions) within 5 words of “batavia”');
+    });
+
+    it('reads a name that is written as a search by name, and never as a record', () => {
+      expect(read('person:"Jan Coen"')).toBe('Documents with “Jan Coen” (as a person)');
+      expect(read('place:batavia')).toBe('Documents with “batavia” (as a place)');
+    });
+
+    it('reads a picked concept with what is searched with it: the concepts below it', () => {
+      expect(read('@{profession|d1e8f0a2|koopman}')).toBe('Documents with the occupation “koopman” (linked mentions, with narrower concepts)');
+      expect(read('@{commodity|thesaurus:c1|peper}')).toBe('Documents with the commodity “peper” (linked mentions, with narrower concepts)');
+      expect(read('@{concept|thesaurus:c1|peper}')).toBe('Documents with the concept “peper” (linked mentions, with narrower concepts)');
+    });
+
+    it('reads a concept that is written by the two ways it is searched, and a wildcard as the words alone', () => {
+      expect(read('commodity:peper')).toBe('Documents with the commodity “peper” (as a word or a concept, with narrower concepts)');
+      expect(read('profession:*coopm*')).toBe('Documents with an occupation containing “coopm”');
+      // All of the thesaurus has no class of mentions: the concepts with the label
+      expect(read('concept:koopman')).toBe('Documents with a concept named “koopman” (linked mentions, with narrower concepts)');
+      expect(read('concept:koop*')).toBe('Documents with a concept starting with “koop” (linked mentions, with narrower concepts)');
+    });
+
+    it('reads a polity that is written as every polity with that name', () => {
+      expect(read('polity:Siam')).toBe('Documents with a polity named “Siam” (linked mentions)');
+      expect(read('polity:Mat*')).toBe('Documents with a polity starting with “Mat” (linked mentions)');
     });
 
     it('reads a picked suggestion of a type that is no field as its label', () => {
       expect(read('@{voyage|v1|retour}')).toBe('Documents with “retour”');
-      expect(read('@{commodity|thesaurus:c1|peper}')).toBe('Documents with the commodity “peper”');
     });
 
     it('gives the field to each part of a value in brackets', () => {
       expect(read('event:(Buying OR Selling) peper')).toBe('Documents with (the event “Buying” or the event “Selling”) and “peper”');
       expect(read('event:(Buying Selling)')).toBe('Documents with the event “Buying” and the event “Selling”');
       expect(read('settlement:(Ternate OR Ambon)')).toBe('Documents with the settlement “Ternate” or the settlement “Ambon”');
-      expect(read('profession:(koopman NOT soldaat)')).toBe('Documents with the occupation “koopman”, but not the occupation “soldaat”');
+      expect(read('doctype:(letter NOT missive)'))
+        .toBe('Documents with the document type “letter” (with narrower ones), but not the document type “missive” (with narrower ones)');
     });
 
     it('keeps the words in brackets together where they are searched inside one mention', () => {
@@ -175,7 +203,8 @@ describe(readQuery.name, () => {
     });
 
     it('reads any of the values where the search takes any of them, whatever is between them', () => {
-      expect(read('polity:(Siam Mataram)')).toBe('Documents with the polity “Siam” or the polity “Mataram”');
+      expect(read('polity:(Siam Mataram)'))
+        .toBe('Documents with a polity named “Siam” (linked mentions) or a polity named “Mataram” (linked mentions)');
       expect(read('type:(person place)')).toBe('Documents with the annotation type “person” or the annotation type “place”');
       // In the text an event is one place, so two events are either of them
       expect(read('(event:(Buying Selling) peper)~5')).toBe('Documents with (the event “Buying” or the event “Selling”) within 5 words of “peper”');
@@ -191,7 +220,7 @@ describe(readQuery.name, () => {
     });
 
     it('reads the fields of the documents', () => {
-      expect(read('doctype:letter')).toBe('Documents with the document type “letter”');
+      expect(read('doctype:letter')).toBe('Documents with the document type “letter” (with narrower ones)');
       expect(read('inventory:1053')).toBe('Documents with the inventory “1053”');
       expect(read('archive:"kamer zeeland"')).toBe('Documents with “kamer zeeland” in the archive');
       expect(read('archive:(kamer zeeland) peper')).toBe('Documents with “kamer” in the archive, “zeeland” in the archive, and “peper”');

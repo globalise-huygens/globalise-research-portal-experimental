@@ -14,17 +14,17 @@ export type RecordIndex = 'person-objects' | 'place-objects' | 'ship-objects' | 
  * concept that a word is linked to (`place:GLOB_816`, `thesaurus:<id>`).
  */
 export type DocumentsSearch =
-  // The value as words inside a mention of one of these classes. A picked record is found by its
-  // id in the text, where a mention of these classes is linked to it (`link`), and with `names`
-  // also by every spelling of its record inside such a mention: for the kinds of records that few
-  // mentions are linked to. A record without `link` is found by its spellings alone
-  | { by: 'mention'; classes: readonly EntityClass[]; link?: RecordLink; records?: RecordIndex; names?: true }
-  // Every spelling of the records with this name, inside a mention of one of these classes, and
-  // the mentions that are linked to a picked record (`link`). For records that are seldom linked
-  | {
-    by: 'names'; classes: readonly EntityClass[]; link?: RecordLink; records: RecordIndex;
-    notice: (name: string) => string;
-  }
+  // Two searches, which the page tells apart. A value that is written is a search by name: its
+  // words inside a mention of one of these classes. A picked record is a search by identity: the
+  // words that the index links to the record (`link`), whatever their class, which are the
+  // mentions that the object card of the record lists as its references. With `linkedInClasses`
+  // only the links on a mention of these classes: the words derived from the name of a place.
+  // A class without `link` is linked to no records, and has nothing to pick
+  | { by: 'mention'; classes: readonly EntityClass[]; link?: RecordLink; linkedInClasses?: true }
+  // Records that the text has no class of their own for (the polities): a picked record is the
+  // words that are linked to it; a name that is written is the records with that name, each by
+  // the words that are linked to it
+  | { by: 'link'; link: RecordLink; records: RecordIndex }
   // A thesaurus concept and its narrower concepts: by the paths of concept ids of the document
   // (`paths`), and with `inText` by the concepts that the words of the text are linked to. The text
   // has the concept itself alone, so the narrower concepts are looked up in the thesaurus
@@ -50,9 +50,10 @@ export type DocumentsSearch =
   | { by: 'years'; start: string; end: string }
   // The words of the value in the English translation of the document, which has no annotations
   | { by: 'translation'; field: string }
-  // The earlier query language: `type:place`, and a token by its key, `placeId:GLOB2_894`
+  // The earlier query language: `type:place`, and the words that are linked to an id, by the
+  // tokens of these kinds of links: `placeId:GLOB2_894`
   | { by: 'annotationType' }
-  | { by: 'token'; key: string };
+  | { by: 'token'; keys: readonly string[] };
 
 /**
  * How a tab with records (persons, places, ships, …) searches a field. Plain words are searched in
@@ -196,12 +197,10 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   // them, the places, the ships, the organisations and polities
   {
     name: 'person', label: 'Person', kind: 'object', shownAs: 'person', listedWith: ['person'],
-    explanation: 'The name of a person in the text. Pick a suggestion for one person: the names that are linked to the record, and every spelling of it. Without picking, the words inside a tagged name.',
+    explanation: 'A person in the text. Picked from the suggestions: the mentions linked to that person, as on the object card. Typed: the words inside a tagged name, linked or not.',
     example: 'person:adriaan',
     search: {
-      // Few names are linked to a person (2% in the first documents of the index): the spellings
-      // of the record find the others
-      documents: { by: 'mention', classes: ['per_name'], link: 'person', records: 'person-objects', names: true },
+      documents: { by: 'mention', classes: ['per_name'], link: 'person' },
       persons: ownRecord,
       // The ships that the person owned, and the polities that the person ruled
       ships: { by: 'link', records: 'person-objects', fields: ['shipOwner'] },
@@ -213,12 +212,10 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   {
     name: 'profession', aliases: ['occupation'], label: 'Occupation', kind: 'property', shownAs: 'concept',
     listedWith: ['person'],
-    explanation: 'An occupation, rank or title in the text. Pick a suggestion for the occupation or a whole group of them: narrower occupations are included. Without picking, also the words inside a tagged occupation.',
+    explanation: 'An occupation, rank or title in the text. Picked: the mentions linked to it or to a narrower occupation. Typed: every occupation with that label, and the words inside a tagged occupation.',
     example: 'profession:koopman',
     search: {
-      // The index has no ways to the occupations of a document (`professionIdPaths` is empty);
-      // the field is asked as before, for an index that fills it
-      documents: { by: 'concept', paths: ['professionIdPaths'], inText: true, classes: ['prf'] },
+      documents: { by: 'concept', inText: true, classes: ['prf'] },
       persons: { by: 'concept', paths: ['personOccupation.tree'] },
       concepts: conceptItself,
     },
@@ -226,7 +223,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   },
   {
     name: 'attribute', label: 'Person attribute', kind: 'property', shownAs: 'concept', listedWith: ['person'],
-    explanation: 'Another attribute of a person in the text: a form of address, a gender, a family relationship. Narrower attributes are included.',
+    explanation: 'Another attribute of a person: a form of address, a gender, a family relationship. Picked: the mentions linked to it or to a narrower one. Typed: also the words inside a tagged attribute.',
     example: 'attribute:weduwe',
     search: {
       documents: { by: 'concept', inText: true, classes: ['per_attr'] },
@@ -237,7 +234,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   {
     name: 'identity', aliases: ['ethnicity'], label: 'Ethno-religious appellation', kind: 'property', shownAs: 'concept',
     listedWith: ['person'],
-    explanation: 'An ethno-religious appellation in the text: how the Company labelled an ethnic or religious group, such as Chinees or Moor. These are the terms of the Company, not how people saw themselves.',
+    explanation: 'An ethno-religious appellation in the text, such as Chinees or Moor: the terms of the Company, not how people saw themselves. Picked: with narrower ones. Typed: also the words inside one.',
     example: 'identity:moor',
     search: {
       documents: { by: 'concept', inText: true, classes: ['eth_rel'] },
@@ -251,7 +248,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   },
   {
     name: 'status', label: 'Status', kind: 'property', shownAs: 'concept', listedWith: ['person'],
-    explanation: 'A status of a person in the text, such as vrijburger or slaaf. Narrower statuses are included.',
+    explanation: 'A status of a person, such as vrijburger or slaaf. Picked: the mentions linked to it or to a narrower status. Typed: every status with that label, and the words inside a tagged status.',
     example: 'status:slaaf',
     search: {
       documents: { by: 'concept', inText: true, classes: ['status'] },
@@ -264,10 +261,10 @@ export const fieldRegistry: readonly FieldDefinition[] = [
 
   {
     name: 'place', label: 'Place', kind: 'object', shownAs: 'place', listedWith: ['place'],
-    explanation: 'The name of a place in the text. Pick a suggestion for one place: the names that are linked to it, in all their spellings. Without picking, the words inside a tagged place name.',
+    explanation: 'A place in the text. Picked from the suggestions: every mention linked to that place, in any spelling, as on the object card. Typed: the words inside a tagged place name.',
     example: 'place:Bantam',
     search: {
-      documents: { by: 'mention', classes: ['loc_name'], link: 'place', records: 'place-objects' },
+      documents: { by: 'mention', classes: ['loc_name'], link: 'place' },
       // The place and the places within it: what `place:` is on the other tabs, and what a row
       // of the filter "Place" of this tab counts
       places: { by: 'record', within: { records: 'place-objects', paths: ['place.tree'] } },
@@ -286,10 +283,10 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     // word is about (a person, cloth, a ship) is not in the index
     name: 'origin', aliases: ['associated'], label: 'Associated place', kind: 'object', shownAs: 'place',
     listedWith: ['person', 'place'],
-    explanation: 'A word that is derived from the name of a place, such as Javaan, Chinees or Engels: mostly people, also goods and ships. Pick a place for every such word that is linked to it.',
+    explanation: 'A word derived from the name of a place, such as Javaan, Chinees or Engels: mostly people, also goods and ships. Picked: the derived words linked to that place. Typed: the words themselves.',
     example: 'origin:engels',
     search: {
-      documents: { by: 'mention', classes: ['loc_adj'], link: 'place', records: 'place-objects' },
+      documents: { by: 'mention', classes: ['loc_adj'], link: 'place', linkedInClasses: true },
     },
     suggest: { heading: 'Associated with a place', from: 'records', index: 'place-objects' },
   },
@@ -303,18 +300,17 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   },
   {
     name: 'ship', label: 'Ship', kind: 'object', shownAs: 'ship', listedWith: ['ship'],
-    explanation: 'The name of a ship in the text. Pick a suggestion for one ship: the names that are linked to its record, and every name of it. Without picking, the words inside a tagged ship name.',
+    explanation: 'A ship in the text. Picked from the suggestions: the mentions linked to that ship, as on the object card. Typed: the words inside a tagged ship name, linked or not.',
     example: 'ship:hollandia',
     search: {
-      // Few ship names are linked to a ship: the names of the record find the others
-      documents: { by: 'mention', classes: ['ship'], link: 'ship', records: 'ship-objects', names: true },
+      documents: { by: 'mention', classes: ['ship'], link: 'ship' },
       ships: ownRecord,
     },
     suggest: { heading: 'Ships', from: 'records', index: 'ship-objects' },
   },
   {
     name: 'shiptype', label: 'Ship type', kind: 'property', shownAs: 'concept', listedWith: ['ship'],
-    explanation: 'A type of ship or boat in the text, such as jacht or fluit. Narrower types are included.',
+    explanation: 'A type of ship or boat, such as jacht or fluit. Picked: the mentions linked to it or to a narrower type. Typed: every type with that label, and the words inside a tagged ship type.',
     example: 'shiptype:jacht',
     search: {
       documents: { by: 'concept', inText: true, classes: ['ship_type'] },
@@ -327,10 +323,10 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     // organisations and polities as one class
     name: 'organisation', aliases: ['organization', 'group'], label: 'Organisation', kind: 'object',
     shownAs: 'organisation', listedWith: ['place', 'organisation'],
-    explanation: 'An organisation in the text, such as a trading company or a council. Pick a suggestion for one organisation: the mentions that are linked to its record, and every name of it.',
+    explanation: 'An organisation in the text, such as a trading company or a council. Picked: the mentions linked to that organisation. Typed: the words inside a tagged organisation.',
     example: 'organisation:compagnie',
     search: {
-      documents: { by: 'mention', classes: ['org'], link: 'group', records: 'organization-objects', names: true },
+      documents: { by: 'mention', classes: ['org'], link: 'group' },
       organisations: ownRecord,
       // The ships that the organisation owned
       ships: { by: 'link', records: 'organization-objects', fields: ['shipOwner'] },
@@ -338,16 +334,13 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     suggest: { heading: 'Organisations', from: 'records', index: 'organization-objects' },
   },
   {
-    // Few words are linked to a polity: in the documents it is also searched by its names, in
-    // what is tagged as an organisation or as a place
+    // The texts have no class for polities: a polity is found where a word is linked to it, and
+    // few are. Its name as words is `organisation:` or `place:`
     name: 'polity', label: 'Polity', kind: 'object', shownAs: 'polity', listedWith: ['place', 'organisation'],
-    explanation: 'A polity, by its names and those of its dynasties and rulers. Few polities are linked in the text: in the documents this also finds the organisations and places with a name of the polity.',
-    example: 'polity:Johor',
+    explanation: 'A polity. In the documents: the mentions linked to it, which few are; a typed name is every polity, dynasty or ruler of that name. For the name as words, use organisation: or place:.',
+    example: 'polity:Tidore',
     search: {
-      documents: {
-        by: 'names', classes: ['org', 'loc_name', 'loc_adj'], link: 'polity', records: 'polity-objects',
-        notice: (name) => `Few polities are linked in the text; also showing organisation and place mentions matching the names of ${name}.`,
-      },
+      documents: { by: 'link', link: 'polity', records: 'polity-objects' },
       polities: ownRecord,
       // The places with a name of the polity, as in the documents
       places: { by: 'names', records: 'polity-objects' },
@@ -362,10 +355,11 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   // of their own above
   {
     name: 'concept', label: 'Concept', kind: 'concept', shownAs: 'concept', listedWith: ['concept'],
-    explanation: 'A concept of the thesaurus, wherever the data uses it. Narrower concepts are included. Pick one from the kinds of concepts that are tagged in the text.',
+    explanation: 'A concept of the thesaurus. In the documents: the mentions linked to it or to a narrower concept; a typed label is every concept with that label.',
     example: 'concept:koopman',
     search: {
-      documents: { by: 'concept', paths: ['professionIdPaths', 'documentTypeIdPaths'], inText: true },
+      // The type of a document is `doctype:`, not this field: what is found here is marked in the text
+      documents: { by: 'concept', inText: true },
       persons: { by: 'concept', paths: ['personOccupation.tree', 'personStatus.tree', 'personIdentity.tree', 'personRelation.tree'] },
       concepts: conceptItself,
       // The types of the other records, and the units and commodities of a conversion
@@ -382,7 +376,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   },
   {
     name: 'commodity', label: 'Commodity', kind: 'property', shownAs: 'concept', listedWith: ['concept'],
-    explanation: 'A commodity in the text, such as peper or laken, with the words that say its quality. Pick a suggestion for the commodity or a whole group of them: narrower commodities are included.',
+    explanation: 'A commodity, such as peper or laken, with the words that say its quality. Picked: the mentions linked to it or to a narrower commodity. Typed: also the words inside a tagged commodity.',
     example: 'commodity:nagelen',
     search: {
       documents: { by: 'concept', inText: true, classes: ['cmty_name', 'cmty_qual'] },
@@ -393,7 +387,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   {
     // A document that a text names, which is another thing than the type of the document itself (`doctype:`)
     name: 'document', label: 'Document reference', kind: 'property', shownAs: 'concept', listedWith: ['concept'],
-    explanation: 'A document that the text mentions, such as an instructie or a testament. Narrower kinds of documents are included. For the type of a document itself, use doctype:.',
+    explanation: 'A document that the text mentions, such as an instructie. Picked: the mentions linked to it or to a narrower kind. Typed: also the words inside such a mention. Not the type of a document: doctype:.',
     example: 'document:instructie',
     search: {
       documents: { by: 'concept', inText: true, classes: ['doc'] },
@@ -507,18 +501,19 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   // The fields of the earlier query language, so that old links keep working
   {
     name: 'type', label: 'Annotation type', kind: 'category', earlier: true,
-    explanation: 'Any annotation of a type, as type:place. Now written place:*.',
+    explanation: 'Any annotation of a type, as type:place: every word that is tagged as a place, which is place:* and origin:* together.',
     search: { documents: { by: 'annotationType' } },
   },
   {
     name: 'placeId', label: 'Place id', kind: 'object', shownAs: 'place', earlier: true,
-    explanation: 'A place by its id in the text. Now a place that is picked from the suggestions.',
-    search: { documents: { by: 'token', key: 'place' } },
+    explanation: 'The words that are linked to the place with this id: what a place that is picked from the suggestions finds.',
+    search: { documents: { by: 'token', keys: ['place'] } },
   },
   {
-    name: 'personId', label: 'Concept id', kind: 'object', shownAs: 'person', earlier: true,
-    explanation: 'A concept by its id in the text. Now a concept that is picked from the suggestions.',
-    search: { documents: { by: 'token', key: 'thesaurus' } },
+    // The earlier index had the concepts of a person under this name; the id of a person is found too
+    name: 'personId', label: 'Person or concept id', kind: 'object', shownAs: 'person', earlier: true,
+    explanation: 'The words that are linked to the person or the concept with this id, without its narrower concepts.',
+    search: { documents: { by: 'token', keys: ['person', 'thesaurus'] } },
   },
 ];
 

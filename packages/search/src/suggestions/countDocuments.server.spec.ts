@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from '@elastic/elasticsearch';
 import { maxRequestBytes, RequestTooLargeError, toRequestBytes } from '../elasticsearch/requestSize.server';
+import type { ResolvedQuery } from '../indices/resolvedQuery';
 import countDocuments from './countDocuments.server';
+
+// What the pills of a query refer to, in place of the lookups of the search
+const resolved = vi.hoisted((): ResolvedQuery => ({ concepts: {}, names: {}, records: {}, values: {} }));
+vi.mock('../indices/resolveQuery.server', () => ({ default: () => Promise.resolve(resolved) }));
 
 // An Elasticsearch that finds as many documents for the n-th query of a request as given
 function fakeElastic(totals: number[]) {
@@ -55,21 +60,18 @@ describe(countDocuments.name, () => {
     });
     // A group of occupations with hundreds of occupations below it, each of which is searched in the text
     const broad = '@{profession|thesaurus%3Abroad-group|occupations}';
-    const known = { concepts: { 'profession|record|thesaurus:broad-group': { ids: ['broad-group'], withNarrower: Array.from({ length: 700 }, randomUUID) } }, names: {}, records: {}, values: {} };
+    resolved.concepts['profession|record|thesaurus:broad-group'] = { ids: ['broad-group'], withNarrower: Array.from({ length: 700 }, randomUUID) };
 
-    expect(await countDocuments({ msearch } as unknown as Client, [broad, 'event:Sale'], known)).toEqual([0, 6]);
+    expect(await countDocuments({ msearch } as unknown as Client, [broad, 'event:Sale'])).toEqual([0, 6]);
   });
 
-  it('uses what the caller knows of the pills, without looking it up', async () => {
-    const search = vi.fn();
-    const { msearch } = fakeElastic([3]);
-    const pill = '@{person|person%3APerson_1|Jan%20Coen}';
+  it('counts a picked record by the words that are linked to it: what picking it finds', async () => {
+    const { elastic, msearch } = fakeElastic([3]);
 
-    const [count] = await countDocuments({ msearch, search } as unknown as Client, [pill], { concepts: {}, names: { 'person|record|person:Person_1': ['Jan Coen', 'Jan Koen'] }, records: {}, values: {} });
-
-    expect(count).toBe(3);
-    expect(search).not.toHaveBeenCalled();
-    expect(JSON.stringify(msearch.mock.calls[0][0])).toContain('Jan Koen');
+    expect(await countDocuments(elastic, ['@{person|person%3APerson_1|Jan%20Coen}'])).toEqual([3]);
+    expect(msearch.mock.calls[0][0].searches[1]).toMatchObject({
+      query: { intervals: { annotatedText: { match: { query: 'person:Person_1', analyzer: 'keyword' } } } },
+    });
   });
 
   it('does not keep a count that failed', async () => {

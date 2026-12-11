@@ -1,8 +1,6 @@
 import type { Client } from '@elastic/elasticsearch';
 import type { RecordIndex } from '../fields/fieldRegistry';
-import { toLookupKey } from '../indices/pills';
 import { toPreferredLabel, type NamedRecord } from '../indices/records/preferredLabel';
-import { nothingResolved } from '../indices/resolvedQuery';
 import countDocuments from './countDocuments.server';
 import { findMatchingName, matchScore } from './matchScore';
 import { toNameQuery } from './nameQuery';
@@ -14,18 +12,18 @@ import type { FoundSuggestion } from './suggestionTypes';
 const minimumCandidates = 12;
 const candidatesPerShown = 3;
 
-// The index does not say how often a record is found in the documents, and counting takes a
-// search per record. So of all records with the name, the ones that the reference data knows the
-// most about are counted: a person with many places and dates is found more often than one without.
-// The places are counted by the levels of the ways to them, which the index has in `place.tree`
+// The index of the records does not say how often a record is linked in the documents, and
+// counting takes a search per record. So of all records with the name, the ones that the reference
+// data knows the most about are counted: a person with many places and dates is linked more often
+// than one without. The places are counted by the levels of the ways to them, in `place.tree`.
+// This decides which records are counted, not what is shown: the numbers are counted
 const mostKnown = "doc['place.tree'].size() + (doc.containsKey('dateBegin') ? doc['dateBegin'].size() : 0)";
-// As many names of a record as the search uses (resolveQuery)
-const maxNames = 200;
 
 /**
  * The records with a name that starts with the text, or has a word that does: `swaard` finds
- * Hendrick Swaardecroon, and `hendrick swaa` too. The ones that are found in the most documents
- * come first, so that a well-known person is not lost among others with the same name.
+ * Hendrick Swaardecroon, and `hendrick swaa` too. Each with the number of documents that picking
+ * it finds: those with a mention that is linked to the record. The ones with the most come first,
+ * so that a well-known person is not lost among others with the same name.
  */
 export default async function findRecords(
   elastic: Client, field: string, index: RecordIndex, text: string, size: number,
@@ -41,10 +39,7 @@ export default async function findRecords(
     const label = toPreferredLabel(hit._source ?? {}, text) ?? hit._id!;
     return { id: hit._id!, label, names, also: toOtherName(label, names, text) };
   });
-  // The names of each record are here already: the search looks them up by the id of the pill
-  const names = Object.fromEntries(records.map(({ id, label, names: known }) =>
-    [toLookupKey(field, { kind: 'record', id, label }), known.length > 0 ? [...new Set(known)].slice(0, maxNames) : [label]]));
-  const counts = await countDocuments(elastic, records.map(({ id, label }) => toPill(field, id, label)), { ...nothingResolved, names });
+  const counts = await countDocuments(elastic, records.map(({ id, label }) => toPill(field, id, label)));
 
   const suggestions = records
     .map(({ id, label, names, also }, position) => ({

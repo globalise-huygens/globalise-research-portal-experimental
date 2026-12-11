@@ -25,9 +25,9 @@ const thesaurus = 'thesaurus-objects';
 
 /**
  * Looks up what the pills of a query refer to in the reference data, for the search of a tab: the
- * concepts with a label, the spellings of records, the schemes with a label, and for the
- * documents the concepts below a concept. The indexes hold concept ids and names, not the labels
- * that a user writes.
+ * concepts with a label, the records with a name, the schemes with a label, and for the
+ * documents the concepts below a concept. The indexes hold ids, not the labels that a user writes.
+ * A picked record needs no lookup in the documents: the text is linked to it by its id.
  */
 export default async function resolveQuery(elastic: Client, query: TreeQuery, tab: Tab = defaultTab): Promise<ResolvedQuery> {
   const lookups = collectLookups(query, tab);
@@ -85,13 +85,10 @@ function toDocumentsLookup(search: DocumentsSearch | undefined, value: PillValue
       }
       // Only the concepts in the text need the narrower concepts: the paths of a document include them
       return { narrower: Boolean(search.inText) };
-    case 'names':
-      return { records: search.records, as: 'names' };
-    case 'mention':
-      // The spellings of a picked record, where it is found by them
-      return search.records && (search.names || !search.link) && value.kind === 'record'
-        ? { records: search.records, as: 'names' }
-        : undefined;
+    // The records with a name that is written: the text is linked to a record by its id. A
+    // picked record is its id already
+    case 'link':
+      return value.kind === 'text' ? { records: search.records, as: 'records' } : undefined;
     default:
       return undefined;
   }

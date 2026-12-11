@@ -49,7 +49,7 @@ export function toPillChoices({ type, id, label }: EntityToken, { isValue = fals
     ...(takesName(field) && !isValue && {
       any: {
         label: toNameContainsLabel(field, label),
-        explanation: `Every ${noun} with these words in the name, not only this one.`,
+        explanation: explainByName(field, noun),
         text: toFieldText(field.name, label),
       },
     }),
@@ -94,13 +94,32 @@ export function isValueOfField(before: string): boolean {
   return before.endsWith(':');
 }
 
+// What the pill itself finds: a search by identity. In the documents that is the mentions that
+// the index links to the record, which its object card lists too
 function explainSpecific(field: FieldDefinition): string {
   switch (field.suggest?.from) {
     case 'records':
-      return 'Only this record, however it is written in a text.';
+      return 'Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them.';
     case 'concepts':
-      return 'This concept, and every concept below it.';
+      return 'This concept and every concept below it. In the documents: the mentions that are linked to them.';
     default:
       return 'Only what was picked.';
+  }
+}
+
+// What the field with the label as its value finds: a search by name, as the documents search it
+function explainByName(field: FieldDefinition, noun: string): string {
+  const search = field.search.documents;
+  switch (search?.by) {
+    case 'mention':
+      return `By name. In the documents: these words inside a tagged ${noun}, linked to a record or not.`;
+    case 'link':
+      return `Every ${noun} with this name. In the documents: the mentions that are linked to one of them.`;
+    case 'concept':
+      return search.classes
+        ? `By name. In the documents: these words inside a tagged ${noun}, and every ${noun} with this label.`
+        : `Every ${noun} with this label, and every concept below it.`;
+    default:
+      return `Every ${noun} with these words in the name, not only this one.`;
   }
 }
