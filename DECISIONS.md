@@ -7888,3 +7888,32 @@ globalise-huygens/globalise-research-portal:
   `technical_documentation.md` is fixed. On the dev server, the event ontology page shows its
   three figures, the technical documentation its 18 tables, and the production and bias pages
   load.
+
+### 401. Upstream main up to 68c075e2
+
+- PR #76 brings upstream main into `main`: #422 (scrolling to a hit in the transcription is
+  no longer undone by Virtuoso's retry scroll: the viewer waits until Virtuoso has measured
+  the page, then scrolls the hit to the middle) and #397 (the image runs `pnpm build`, so
+  tests, type-check and lint, not only the app build; small test and lint fixes with it).
+- Two conflicts on `main`, both taken from upstream: it fixed the same things as the fork's
+  own commits `b218647f` (Node types for the e2e package) and `67be1c58` (the old-host test
+  of `findTranslation`). `main` now differs from upstream only in the fork's own files. Into
+  search-vibe it merges without conflicts; nothing of search-vibe touches these files.
+- **Since #397 the image build runs search-vibe's unit tests as well**, in `node:26-alpine`
+  without the offset database. No unit test reads that database, and the three `*.live.spec.ts`
+  files that ask the live index (76 tests) are skipped unless `LIVE_INDEX=true`, so the image
+  runs the same 1,643 tests as a dev machine.
+- #422 helps search-vibe's way from a snippet to its hit in the viewer (tasks 8 and 21): the
+  viewer no longer jumps back above the hit after the first scroll.
+- Open upstream PRs that touch the same code: #340 (draft: `config.json` makes Elasticsearch
+  and Kweepeer configurable) changes the Dockerfile too, and #161 (document start markers)
+  the transcription; nothing to build on now.
+- Checks: `pnpm build` (1,643 unit tests, type-check, lint with 0 errors and 15 warnings, one
+  fewer, the app build); on `main`'s branch 455 unit tests, and its image build, which now runs
+  them, passed. End-to-end, three workers at a load of 22–26: 487 of 489, two flaky that passed
+  on a retry, the same two as at decision 395 (`snippets` "opens the scan of a snippet with its
+  hit highlighted", `"prins eugenius"` and `"slaven Batavia"~5`).
+- **#422 does not make those two worse.** Repeated against plain search-vibe on its own dev
+  server, back to back, four rounds of 12 each: 10 failures on this merge, 9 on search-vibe.
+  `"slaven Batavia"~5` fails as at decision 395 (the viewer makes two hits of the passage);
+  `"prins eugenius"` sometimes finds the highlight still empty, on both branches.
