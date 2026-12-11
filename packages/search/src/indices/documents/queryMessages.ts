@@ -111,7 +111,7 @@ function takesValuesOnly(search: DocumentsSearch): boolean {
 }
 
 const examples: Record<string, string> = {
-  polity: 'Tidore',
+  polity: 'Mataram',
   concept: 'koopman',
   type: 'place',
   placeId: 'GLOB2_894',

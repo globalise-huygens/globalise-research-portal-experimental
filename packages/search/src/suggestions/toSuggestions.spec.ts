@@ -192,7 +192,7 @@ describe(toSuggestions.name, () => {
 
       // Enter searches the word as it is typed, which is a whole word; the start of a word is a line of its own
       expect(persons('swaa').options[0]).toMatchObject({ label: 'Any person with the word “swaa” in the name', detail: 'person:swaa' });
-      expect(persons('swaa').options.at(-1)).toMatchObject({
+      expect(persons('swaa').options[1]).toMatchObject({
         label: 'Any person whose name has a word starting with “swaa”', pick: { do: 'write', text: 'person:swaa* ' },
       });
       expect(persons('hendrick swaa').options[0].label).toBe('Search as typed');

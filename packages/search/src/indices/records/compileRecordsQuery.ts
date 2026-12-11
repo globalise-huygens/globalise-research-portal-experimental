@@ -6,7 +6,7 @@ import { findSearch, type RecordsSearch } from '../../fields/fieldRegistry';
 import { tabDefinitions, type RecordsTab } from '../../fields/tabs';
 import { namesRecordQuery } from '../../hierarchy/pathQueries';
 import { toTextField } from '../../hierarchy/paths';
-import { toLookupKey, toPillValue, toRecordId, type PillValue } from '../pills';
+import { isOwnRecord, toLookupKey, toPillValue, toRecordId, type PillValue } from '../pills';
 import { boosted, distribute, hasWords, lower, noMatch, oneOf, patternQuery } from '../queryParts';
 import { nothingResolved, type RecordReference, type ResolvedQuery } from '../resolvedQuery';
 import whyNotSearched from '../whyNotSearched';
@@ -160,14 +160,16 @@ class RecordsCompiler {
   // A record of this tab, by its id. And for a tab whose records are within each other (the
   // places) the records within it, by the ways to them: after the record itself, which is first
   private recordQuery(field: string, search: Extract<RecordsSearch, { by: 'record' }>, record: EntityQuery): Query {
-    const ids = { values: [toRecordId(record.id).documentId] };
+    // What is no record of ours (a place of GeoNames, by its address) is no record of the tab:
+    // an id made of its address can be empty, which Elasticsearch refuses
+    const ids = isOwnRecord(record.id) ? { values: [toRecordId(record.id).documentId] } : undefined;
     if (!search.within) {
-      return { ids };
+      return ids ? { ids } : noMatch;
     }
     const references = this.resolved.records[toLookupKey(field, toPillValue(record)!)] ?? [];
     const { paths } = search.within;
     return oneOf([
-      { ids: { ...ids, boost: firstBoost } },
+      ...(ids ? [{ ids: { ...ids, boost: firstBoost } }] : []),
       ...references.flatMap((reference) => paths.flatMap((path) => toWayQueries(path, reference))),
     ]);
   }

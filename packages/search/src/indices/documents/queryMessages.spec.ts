@@ -46,7 +46,7 @@ describe(getQueryMessages.name, () => {
   });
 
   it('says which "any" can’t be searched', () => {
-    expect(messages('polity:*').errors).toEqual(['“polity:*” can’t be searched. Give “polity:” a value, as in polity:Tidore.']);
+    expect(messages('polity:*').errors).toEqual(['“polity:*” can’t be searched. Give “polity:” a value, as in polity:Mataram.']);
     expect(messages('batavia NOT IN concept').errors).toEqual(['“concept:*” can’t be searched. Give “concept:” a value, as in concept:koopman.']);
   });
 

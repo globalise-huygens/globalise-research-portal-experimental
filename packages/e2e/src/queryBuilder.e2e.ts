@@ -229,7 +229,7 @@ describe('query builder', () => {
       await menuItem(page, 'Place').click();
       await expect(searchField(page)).toHaveText(/place:$/);
       await menuItem(page, 'origin:').click();
-      await expect(detail(page)).toContainText('A word that is derived from the name of a place, such as Javaan');
+      await expect(detail(page)).toContainText('A word derived from the name of a place, such as Javaan');
       await page.keyboard.type('javaan');
 
       // While the value is typed the menu is folded: the line about the item is gone, and the
@@ -482,7 +482,8 @@ describe('query builder', () => {
 
     expect(await textOf(page)).toMatch(/^\(@\{place\|place%3AGLOB2_894\|Jakarta\} event:Arriving \)~5 year:1680-1690$/);
     // The line under the bar reads what was built
-    await expect(queryReading(page)).toHaveText('Documents with the place “Jakarta” within 5 words of the event “Arriving”, from 1680–1690');
+    await expect(queryReading(page))
+      .toHaveText('Documents with the place “Jakarta” (linked mentions) within 5 words of the event “Arriving”, from 1680–1690');
 
     await page.keyboard.press('Enter');
 
@@ -526,7 +527,7 @@ describe('query builder', () => {
     await menuItem(page, 'Person').click();
     await menuItem(page, 'identity:').hover();
 
-    await expect(detail(page)).toContainText('An ethno-religious appellation in the text: how the Company labelled');
+    await expect(detail(page)).toContainText('An ethno-religious appellation in the text, such as Chinees or Moor: the terms of the Company');
     await expect(detail(page).getByRole('button')).toHaveText('Try identity:moor');
   });
 

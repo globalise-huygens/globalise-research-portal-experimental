@@ -8280,3 +8280,279 @@ of the other tabs sized by their number, as on the Documents tab. Branch
 - By hand on the dev server (port 5199): the + menu with each thing open, the tree of the
   concepts and of the events, `(place:Bantam event:Arriving)~5` with both sides marked in the
   snippets, a picked commodity, and the globes of the Persons, Places, Ships and Documents tabs.
+
+## Task 12, second run: everything as one branch, and a search that says what it does (11 December 2026)
+
+Lodewijk, on 11 December: run task 12 ("Hardening and the user guide") again, on `search-vibe`
+together with every open pull request into it, so that all of it is tested and reviewed as one
+before anything is merged. The focus: the search used shortcuts to find some entities (names as
+text, word lists, variants, approximations); the index of 10 December has the data itself, so
+every field, filter, suggestion, pill and + menu entry is checked for whether what the user is
+offered is what is sent to Elasticsearch. A search for an identified entity is to find what the
+references on its object card list. No more filling of index gaps in the app: this index is
+final. Two rounds of adversarial review by independent agents, in which the scope of a task is
+no criterion. Branch `search-vibe-12-hardening-2`, in the worktree
+`../grp-experimental-hardening-2` (dev server on port 5202; a second worktree,
+`../grp-experimental-hardening-2-e2e`, to run the end-to-end tests while the code changes).
+
+### 402. One branch with seven pull requests
+
+- **Merged, each with a merge commit**, in this order: #77 (main with upstream up to 68c075e2),
+  #74 (task 27), #75 (task 28), #71 (task 26, the index of 10 December), and the Dependabot
+  branches #46 (38 minor and patch updates), #47 (`@stylistic/eslint-plugin` 5 → 6) and #48
+  (versor 0.2 → 1.0). #45 targets `main` and is left out. Only `DECISIONS.md` conflicted (three
+  times, at its end): every side is kept, so the numbers are not in order there (395, 396, 401,
+  397–400, 385–394). #47 also conflicted with #46 in `package.json` and the lock file: both
+  versions taken, the lock file made again with `pnpm install`.
+- **`pnpm build` after every merge**: 1,643 unit tests after #77, 1,659 after #74 and #75, 1,683
+  after #71, and the same after the three Dependabot branches, once the following was fixed.
+- **#46** (typescript-eslint 8.74, eslint 10.16): ten lint errors. An unused default import of
+  React in four files (three of the viewer's, one of the search bar: the JSX runtime needs
+  none), an object cast straight to the Elasticsearch client in one spec, and Playwright's
+  `noWaitAfter`, which is marked as deprecated because it becomes the default: still needed
+  until then, kept with a note. Playwright 1.65 needs a newer Chromium (`playwright install
+  chromium`).
+- **#47**: lint passes on `@stylistic` 6 with 0 errors. It prints once that
+  `object-curly-spacing` is replaced by `list-style`. That rule also checks the line breaks
+  inside every pair of brackets: 951 places in all packages, most of them the dev team's. The
+  rule stays as it is, with a note in `eslint.config.mjs`: a choice of style for the dev team.
+- **#48**: versor 1.0.1 has the same functions as 0.2 (`versor()`, `cartesian`, `delta`,
+  `multiply`, `rotation`) and now its own types, so the hand-written `versor.d.ts` of
+  `packages/map` is removed (it named a type that did not exist). `handleDrag.ts` needed no
+  change. In the library `rotation()` is computed in another way near the poles. The package
+  moved from `Fil/versor` to `d3/versor`; its built file was read: quaternion arithmetic only.
+- **From here on every fix is on this branch**, also those in the code of tasks 26–28. The pull
+  requests #71, #74, #75, #77 and #46–#48 get no more commits: GitHub marks them as merged when
+  this branch is.
+
+### 403. What was there: upstream, the indexes, and a search server that takes 1 MB again
+
+- **Upstream** (`globalise-huygens/globalise-research-portal`), open pull requests near this
+  code: #414 (BasLee: `toHierarchyFacetTree` in a file of its own; the facet trees of the
+  documents, not changed here), #394 (Jona: one control for the highlighting of entities and
+  events in the viewer, with the event categories), #408 (Jona: CI checks and mocked e2e tests;
+  conflicts with upstream main itself), #416 (duplicate React keys in the viewer), #349 (the
+  same 38 updates as #46 here), #192 (draft: the globe of a person's places), #281/#282
+  (drafts: the query guide), #340 (draft: the addresses of Elasticsearch and kweepeer from a
+  config file). None changes how a query is compiled, read or suggested: nothing to build on.
+- **The documents index** `annotated-documents.2026.12.10` is still being filled: 255,584
+  documents at 20:45, 268,629 at 21:29 (of 337,830), about 300 a minute. Its mapping is that of
+  decision 385. In what is there:
+  - `settlementId` is in every document and empty in every document; `professionIdPaths` is
+    empty; `language` is filled for 254,664 of 256,287.
+  - Documents with a link of each kind: a place 250,484 (of 252,763 with a place name), a
+    person 189,810 (of 250,460 with a name of a person), a ship 65,100 (of 172,381), an
+    organisation 8,212 (of 232,967), a polity 1,673. Far more than the first 929 documents
+    suggested (decision 385: 2% of the names of persons).
+- **The object cards** list the corpus mentions of a person, a place and a ship
+  (`<id>.annotations`, the "References" of the card): Jakarta 1,104,086, Hendrick Swaardecroon
+  13,193. A concept, a polity and an organisation have no such list.
+- **The search server takes requests of 1 MiB again** (decision 409).
+- **The other indexes** are as on 10 December; `ship-objects` has a first or a last date for
+  some 22,500 of its 23,395 ships (decision 410).
+
+### 404. By identity or by name: a picked record is the words that are linked to it (overwrites decision 387)
+
+- **What was offered and what was searched.** A suggestion that was picked is a pill with the
+  icon of a person, and its card said "Only this record, however it is written in a text". The
+  query was: a name of a person that is linked to the record, *or* any spelling of the record
+  as words inside a tagged name. The second half is a search by name, of whoever has the name:
+  the shortcut of the indexes without links (#122: "by every spelling of its record, because
+  the current documents index links only places").
+- **Now**: a picked person, place, ship, organisation or polity is the words that the index
+  links to it (`person:<id>`, `place:<id>`, `ship:<id>`, `group:<id>`, `polity:<id>`), and
+  nothing else. No class is asked with it: these are the mentions that the object card lists,
+  so the search and the card agree. Swaardecroon: 4,862 → 4,852 documents (the card: 13,193
+  mentions in the complete data).
+- **A picked place** was its links inside a place name only (decision 387). It is now every
+  word that is linked to it, the derived words too (*Bataviase*): Jakarta 144,455 → 149,755.
+  `origin:` with a picked place keeps to the derived words (`linkedInClasses` in the registry).
+- **A name that is typed** (`person:"Hendrick Swaardecroon"`) is as it was: the words inside a
+  mention of the class, linked or not. The card of a pill offers it as the second way, and
+  says of each way what it finds in the documents.
+- **Removed**: `names: true` and the `by: 'names'` of the documents in the registry,
+  `namesInterval` and `names` in the compiler, the lookup of the spellings of a picked record
+  (`resolveQuery`), the names that the suggestions handed to their counts (`known` of
+  `countDocuments`). A picked record needs no lookup at all in the documents.
+- **A place without a record of its own** (a place of GeoNames, from the Place filter of
+  another tab) was searched by its name inside a place name. It is linked to no text: the
+  Documents tab finds nothing for it, and a line says so and offers the name as words.
+- **The earlier `placeId:`** finds what a picked place finds. **`personId:`** searched the
+  links to concepts under the name of a person (the index before had the concepts of a person
+  so): it now finds the links to a person or to a concept with the id. Both stay for old
+  links, and are in no menu.
+- **A pill of a type that is no field** (`@{voyage|…|retour}`, only from an old or hand-made
+  link) is searched as its label, as words, as before; a line now says so, as the bar does for
+  a field that is none.
+- **A question for Lodewijk**: a name that the data has not linked is no longer found by
+  picking the record. The other way is one click in the card of the pill. Should a picked
+  record offer both at once ("and the name where it is not linked")? Not built: it is the
+  expansion that this task takes out, and it would need a visible control.
+
+### 405. A polity is found where a word is linked to it (overwrites decision 387 and the notice of #122)
+
+- The texts have no class for polities. `polity:` searched the names of the polity records
+  inside what is tagged as an organisation or a place, with a line above the results ("Few
+  polities are linked in the text; also showing …"): a search by name under the pill of a
+  polity. 32 of the 277 polities are linked in the texts, in some 1,700 documents (Mataram 791,
+  Buton 351, Palembang 314).
+- **Now** (`by: 'link'`): a picked polity is the words that are linked to it. A name that is
+  typed is every polity with that name, or with a dynasty or ruler of that name, each by its
+  links; it reads "a polity named “Mataram” (linked mentions)". The name as words is
+  `organisation:` or `place:`, and the + menu says so. `polity:Siam`: 1,671 → 5 documents;
+  `polity:Mataram` 791. The notice is gone: nothing is searched in another way than it reads.
+- **On the Places tab** `polity:` found the places with a name of the polity (Tidore: the
+  sultanate, the island and the town). The record of a polity names its place (271 of 277):
+  the tab now shows that place, by its id (`by: 'namedBy'`, looked up in `resolveQuery`).
+- **On the Persons tab** `polity:` is the persons whose record names the polity, which the
+  index has as a name and not as an id (`personPolity.tree`): still matched by the names of
+  the polity as whole values. The one place left where a record is found by a name; a gap of
+  the index (decision 412).
+
+### 406. A concept says what is searched with it; `concept:` no longer finds a document by its type
+
+- **Kept, and said**: a concept is searched with the concepts below it that the texts are
+  tagged with (#122: "includes its narrower concepts"), and a value that is typed in a field
+  with a class of its own (`profession:koopman`) is the concepts with that label *and* the word
+  inside a tagged occupation (decision 386). The worked example
+  `profession:"Military occupations"` of #122 needs the first. Neither was in the line under
+  the bar, which read "the occupation “koopman”" for both a picked and a typed one.
+- **The line now reads** "(linked mentions, with narrower concepts)" for a picked concept and
+  for `concept:`, "(as a word or a concept, with narrower concepts)" for a typed value in a
+  field with a class, and "a concept named “koopman”" where a typed label is looked up.
+  `doctype:` reads "(with narrower ones)". The explanations of the + menu and the card of a
+  pill say the same.
+- **`concept:` searched the type of the document too** (`documentTypeIdPaths`): a picked
+  concept *letter* found every letter, with no word marked in it. That is `doctype:`.
+  `concept:` in the documents is the words that are linked to the concept, which the snippets
+  mark.
+- **`professionIdPaths`**, which the index leaves empty, is no longer asked.
+- **Questions for Lodewijk**: (1) should the concepts below a concept be searched by default?
+  Kept on, as #122 has it, and said; a way to search one concept alone would be a new control
+  (the earlier `personId:<id>` does it). (2) Should a typed value in a field with a class stop
+  looking up concepts by their label, so that typing is by name and picking by identity, as
+  for persons? Kept as it is: the worked example is written so.
+
+### 407. The line under the bar counts the spelling variants
+
+- A plain word is searched with its selected spelling variants (the dev team's query
+  expansion, on by default). The line next to the reading said so ("Also searching variants of
+  peper +12"); the reading itself read "“peper”".
+- The reading now says "“peper” (+12 spelling variants)", for the words that the search
+  expands and for the search that was run: `readQuery` takes the counts, `QueryReading` gives
+  them from the selection. A word in quotes, in a field, with a wildcard or next to `NOT IN`
+  has none, as in the search (`mapExpandableTerms`, next to `getExpandableTerms`).
+- **A question for Lodewijk**: "Expand words" is on by default. Left so: it is the dev team's
+  feature, and both lines say what it adds.
+
+### 408. "Any person whose name contains …" searched a whole word
+
+- The suggestion under the persons read "Any person whose name contains “swaard”" and wrote
+  `person:swaard`: the word *swaard* alone inside a tagged name. 44 documents, none of them
+  Swaardecroon.
+- It now reads "Any person whose name has a word starting with “swaard”" and writes
+  `person:swaard*` (1,040 documents): what the letters that are typed stand for, as the names
+  of the suggestions themselves are matched. Not `*swaard*`: with two letters that pattern gets
+  no answer in ten seconds, the prefix does. More words are searched as written
+  (`person:"hendrick swaa"`, "Any person with “hendrick swaa” in the name").
+- After `person:` the first line of the list, which Enter searches, said the same "name
+  contains": it now reads "Any person with the word “swaard” in the name", with the line for
+  the start of a word below the names.
+- In the card of a pill "Any person whose name contains “Hendrick Swaardecroon”" stays: there
+  the words are whole.
+
+### 409. The search server takes 1 MB again (overwrites "what is left" of decision 389, and the size of decision 343)
+
+- From 9 to 11 December the server in front of the index refused a body of more than 10,000
+  bytes (task 22). Measured on 11 December: it takes 1,035,053 bytes and answers 413 to
+  1,048,853: 1 MiB, as before. `maxRequestBytes` is 1,000,000, in `requestLimit.ts`, a file of
+  its own so that the tests of what keeps a request under the limit run with the small number
+  they were written for. What task 22 built stays: it is what makes any limit safe.
+- **A new limit behind the old one**: with requests that large, the highlighter of the
+  annotated text fails where one `terms` query has more than 32,766 bytes of values (some 700
+  concepts): the documents are found, and their snippets get "bytes can be at most 32766 in
+  length". `anyTerm` (`indices/queryParts.ts`) divides the concepts of a group over `terms`
+  queries of at most 30,000 bytes.
+- **The largest groups are one search**: all commodities 214,051 documents, *occupations by
+  activity group* 253,988. Both failed before; no group is known to be too large now.
+
+### 410. The years of a ship are those of the index (overwrites decision 215)
+
+- On 4 December the Ships tab read the years of each ship from its record and the records of
+  its voyages (a server function, 16 records at a time), because the index had a date for
+  1,425 of 23,388 ships. The index has the dates of the voyages since 6 December: of 72 ships
+  taken at random on 11 December, 68 have the same first and last year in the index as in
+  their records, and 4 differ, mostly by one year (the *Naaldwijk*, the known example: 1680–1681
+  in the index, 1680–1688 by its records).
+- The list showed the years of the records while "Oldest first", the Date filter and `year:`
+  went by the index: a ship could be missing from a period that its own row showed. The rows
+  now show the dates of the index, so what is shown is what is filtered and sorted by. The
+  object card has every date.
+- **Removed**: `activeYears.server.ts`, `activeYearsQueryOptions.ts`, `records/activeYears.ts`
+  with its tests, `yearsFromRecords` of a tab, and the room that a row kept for years that
+  came after the list.
+- For the indexing: the last years of about one ship in twenty.
+
+### 411. The audit: what is offered against what is sent, part by part
+
+Read from the code and checked against the live index. "As it reads" means that nothing was
+changed: the suggestion, the pill, the line under the bar, the help text and MANUAL.md say what
+the query does.
+
+| What | Offered as | Sent to Elasticsearch | Result |
+| --- | --- | --- | --- |
+| A plain word | the word, with its spelling variants | `match_phrase` of the word or of any selected variant | The reading now counts the variants (407) |
+| `"phrase"`, `word*`, `w?rd`, `word~1`, `/regex/` | as written, without variants | phrase, prefix, wildcard, fuzzy, regexp on `annotatedText` | As it reads |
+| `( … )~N`, `NOT IN` | within N words; not tagged as | `intervals` with `max_gaps`, `not_overlapping` the class tokens | As it reads |
+| `person:` `place:` `ship:` `organisation:` typed | words in a tagged name | words inside `nerClass:<class>` | As it reads: by name |
+| the same, picked | one record | was: the link, or any spelling inside a tagged name | Changed: the link alone (404) |
+| `origin:` typed, picked | a derived word; the derived words of a place | words inside `loc_adj`; `place:<id>` inside `loc_adj` | As it reads |
+| `polity:` | a polity | was: its names inside organisations and places | Changed: the links (405) |
+| `profession:` `attribute:` `identity:` `status:` `shiptype:` `commodity:` `document:` | a concept, or a word of the class | the concepts with the label and those below them, and the word inside the class; picked: the concept and those below it | Kept, and now said in the reading (406) |
+| `concept:` | a concept of the thesaurus | the links to it and to those below it; was: also the type of the document | Changed (406) |
+| `event:` | a class or a category of the event ontology | `events:<Class>` or `eventClass:thesaurus:<id>` | As it reads; no approximation |
+| `field:*` | any mention of the class | the class tokens; for `event:*` the seven category tokens | As it reads |
+| `title:` `archive:` `inventory:` `settlement:` `language:` `year:` `doctype:` | the metadata of a document | text in `title`; a part of `archiveDescription`; exact values; overlap of `dateBegin`/`dateEnd`; the type with those below it by `documentTypeIdPaths` | As it reads; `doctype:` now reads "(with narrower ones)" |
+| `translation:( … )` | words in the English translation | the same query on `translation`, without variants | As it reads |
+| `type:` `placeId:` `personId:` | the earlier way of writing, in no menu | `ner:<Type>`; the link to a place; was: the link to a concept | `personId:` also finds a person (404) |
+| Suggestions of records | a name with a number of documents | the count of the compiled pill | The number is that of the links now (404) |
+| "Any person whose name contains …" | names that contain the letters | `person:word`: a whole word | Changed: `person:word*` (408) |
+| Suggestions of concepts, events, titles, settlements | a value with a number of documents | the count of what picking writes | As it reads |
+| The card of a pill | "this record" or "any … with its name" | the pill, or `field:"label"` | The texts now say by identity and by name (404) |
+| The + menu | a line and an example per item | what the item writes | The lines follow 404–406; the example of `polity:` finds documents |
+| Filters of the documents | Date, Archive, Document type, Settlement, Language | the dates, `eadIdPaths.tree`, `documentTypeIdPaths.tree`, a part of `settlement`, `language` | As they read |
+| The globe of the documents | the settlements that documents were sent from | the names of `settlement`, placed by `settlementPlaces.json` | As it reads; `settlementId` is empty (412) |
+| Filters of the tabs with records | the fields of the records | the ways and values of the object indexes | As they read |
+| The years of a ship | the years of the row | was: read from its records; the filter and the order by the index | Changed: the index (410) |
+| `polity:` on the Places tab | the places of a polity | was: the places with a name of the polity | Changed: the place that its record names (405) |
+| `polity:` on the Persons tab | the persons of a polity | the names of the polity as whole values of `personPolity.tree` | Kept: the index has no id there (412) |
+| The number of hits under the snippets | "hits", with a hint | the marked words of all snippets | As it reads: the hint says that a hit is a marked word |
+| A group of concepts too large for a request | no number, no "All of …" | not sent | No group is that large any more (409) |
+
+### 412. What the index does not have: gaps, logged and not filled
+
+This index is final, so these are for the indexing or the reference data, and the search does
+not approximate them:
+
+- **`settlementId` is empty** in every document. The Settlement filter and `settlement:` go by
+  the name (`settlement`), which is what they say. The globe of the Documents tab places each
+  name with `settlementPlaces.json`, made from the names by `settlements:build`: kept, because
+  it shows the settlements and filters on their names.
+- **A document that was sent from more than one settlement** has their names joined
+  (`Batavia,Surat`); the search splits them (decision 365).
+- **`professionIdPaths` is empty**: no longer asked (406).
+- **No token for what is above a concept**: a group is searched by naming the concepts below
+  it that are tagged, from the thesaurus that the server keeps (decision 389). Kept: it is the
+  hierarchy of #122, and the reading says "with narrower concepts".
+- **The persons of a polity** are named by the name of the polity, not by its id
+  (`personPolity`): matched by its names (405).
+- **Links to ids without a record**: `ship:leenstra_…`, `person:GM_Femke_…` (decision 385).
+  Such a ship or person has no suggestion; `personId:<id>` finds the words.
+- **Polities**: 32 of 277 are linked in a text, and the texts have no class for them.
+- **Organisations**: one record is linked (`group:ORG_1`, the Company); the other mentions are
+  linked to the type of organisation, a concept.
+- **The last years of about one ship in twenty** are in its records and not in the index (410).
+- **Classes without a field**: `cmty_quant` (quantities) and `date`. Not built: a new field is
+  a new entry of the + menu, a question for Lodewijk (decision 386).
+- **`translation.tokenCount`** and the offsets of the translation are in the index and not
+  used: the search needs neither.

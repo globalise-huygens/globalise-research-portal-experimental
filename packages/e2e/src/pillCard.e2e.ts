@@ -1,6 +1,6 @@
 import { expect, test as it, type Locator, type Page } from '@playwright/test';
 import {
-  expectUrlParams, pillCard, pills, pillWay, queryReading, results, searchField, textOf,
+  expectUrlParams, pillCard, pills, pillWay, queryReading, results, searchField, textOf, toReadingPattern,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -69,22 +69,26 @@ describe('card of a pill', () => {
     await pills(page).first().click();
 
     await expect(pillWay(page, 'This person')).toBeChecked();
-    await expect(page.getByTestId('pill-way')).toHaveText('Only this record, however it is written in a text.');
+    // A search by identity: what is linked to the record
+    await expect(page.getByTestId('pill-way'))
+      .toHaveText('Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them.');
 
     await pillWay(page, 'Any person whose name contains “Hendrick Swaardecroon”').click();
 
     // The card stays, for the way back; the bar and the line under it have the text
     await expect(pillWay(page, /^Any person/)).toBeChecked();
-    await expect(page.getByTestId('pill-way')).toHaveText('Every person with these words in the name, not only this one.');
+    // A search by name
+    await expect(page.getByTestId('pill-way')).toHaveText('By name. In the documents: these words inside a tagged person, linked to a record or not.');
     await expect(pills(page)).toHaveCount(0);
     await expect(searchField(page)).toContainText('person:"Hendrick Swaardecroon"');
-    await expect(queryReading(page)).toHaveText('Documents with “peper” and “Hendrick Swaardecroon” (as a person)');
+    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N spelling variants) and “Hendrick Swaardecroon” (as a person)'));
 
     await pillWay(page, 'This person').click();
 
     await expect(pillWay(page, 'This person')).toBeChecked();
     await expect(pills(page)).toHaveText(['Hendrick Swaardecroon✕']);
-    await expect(queryReading(page)).toHaveText('Documents with “peper” and the person “Hendrick Swaardecroon”');
+    await expect(queryReading(page))
+      .toHaveText(toReadingPattern('Documents with “peper” (+N spelling variants) and the person “Hendrick Swaardecroon” (linked mentions)'));
     await page.keyboard.press('Escape');
     expect(await textOf(page)).toBe(`peper ${swaardecroon}`);
   });
@@ -173,7 +177,8 @@ describe('card of a pill', () => {
 
     await pillWay(page, /^Any place/).click();
 
-    await expect(queryReading(page)).toHaveText('Documents with “peper”, “Batavia” (as a place) and “nagelen”');
+    await expect(queryReading(page))
+      .toHaveText(toReadingPattern('Documents with “peper” (+N spelling variants), “Batavia” (as a place) and “nagelen” (+N spelling variants)'));
     await pillWay(page, 'This place').click();
     await expect(pills(page)).toHaveCount(1);
     await pillWay(page, /^Any place/).click();
@@ -267,7 +272,7 @@ describe('card of a pill', () => {
     await page.waitForTimeout(600);
     await expect(page.getByRole('dialog')).toHaveCount(1);
 
-    await expect(page.getByTestId('pill-way')).toHaveText('This concept, and every concept below it.');
+    await expect(page.getByTestId('pill-way')).toHaveText('This concept and every concept below it. In the documents: the mentions that are linked to them.');
     await pillWay(page, 'Any occupation whose name contains “merchant (voc)”').click();
     await page.keyboard.press('Escape');
     expect(await textOf(page)).toBe('profession:"merchant (voc)"');

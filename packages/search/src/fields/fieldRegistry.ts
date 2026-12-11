@@ -341,7 +341,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     // few are. Its name as words is `organisation:` or `place:`
     name: 'polity', label: 'Polity', kind: 'object', shownAs: 'polity', listedWith: ['place', 'organisation'],
     explanation: 'A polity. In the documents: the mentions linked to it, which few are; a typed name is every polity, dynasty or ruler of that name. For the name as words, use organisation: or place:.',
-    example: 'polity:Tidore',
+    example: 'polity:Mataram',
     search: {
       documents: { by: 'link', link: 'polity', records: 'polity-objects' },
       polities: ownRecord,

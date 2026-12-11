@@ -285,13 +285,14 @@ packages/search/src/suggestions/
 - **Names** are found on `title`, which holds every spelling: the text can start any word of a
   name (a `prefix` query), and more words must follow each other (`match_phrase_prefix`, with room
   for 10,000 words that start with the last one; with its usual 50 it only sees the first words of
-  the alphabet). The index has no number of documents per record, so the records that the
-  reference data knows most about are counted (12 for words, 30 after a field; by the levels of
-  their places in `place.tree`, and their dates), and the most found of those are shown.
+  the alphabet). The index of the records has no number of documents per record, so the records
+  that the reference data knows most about are counted (12 for words, 30 after a field; by the
+  levels of their places in `place.tree`, and their dates), and the most found of those are
+  shown. That decides which records are counted, not what a number says.
 - **Counts** are real: `countDocuments` writes each candidate as a pill, compiles it with the
-  compiler of the search and counts all of them in one `_msearch`. The names of a record are
-  handed to it, so that they are not looked up again per pill. Counts and labels are kept for an
-  hour (`elasticsearch/timedCache.ts`); a search that failed inside the `_msearch` is a failure,
+  compiler of the search and counts all of them in one `_msearch`. So the number of a record is
+  the number of documents with a mention that is linked to it: what picking it finds. Counts and
+  labels are kept for an hour (`elasticsearch/timedCache.ts`); a search that failed inside the `_msearch` is a failure,
   not a count of 0.
 - **The hierarchy of concepts** is that of the thesaurus itself, which the server reads once and
   keeps for an hour (`elasticsearch/thesaurus.server.ts`; see "The Documents query"): the label
@@ -445,6 +446,14 @@ packages/searchfield/src/
   values (names and ids, and events and concepts inside `( … )~N` or next to `NOT IN`), or not
   at all (the words in a tagged person stay together). Then every node has one reading, and the
   lists decide about brackets and commas (`toList`).
+- **The sentence says how a part is found, and what is searched with it** (`readHow`,
+  `readWord`): "(linked mentions)" for a search by identity, "(as a person)" for a search by
+  name, "(with narrower concepts)" for a concept, "(as a word or a concept, …)" for a typed
+  value in a field with a class of mentions, "a polity named …" where a name is looked up, and
+  "(+12 spelling variants)" for a plain word that is searched with its selected variants.
+  `readQuery` takes the number of variants per word (`countVariants`); `QueryReading` gives it
+  from the selection of the search that was run, and `mapExpandableTerms` (next to
+  `getExpandableTerms`) says which words the search expands.
 - **A sentence says what is searched, or there is none.** `isNotRead` knows what the search
   finds nothing for, or searches in another way than it is written, without a message: quotes
   or brackets without a word, a pill as the value of a title, the earlier `containing(field, …)`
@@ -478,7 +487,7 @@ packages/search/src/
                             that the index writes for them and for what a word is linked to
   indices/
     resolveQuery.server.ts  looks up what the pills refer to: concept ids by label, their narrower
-                            concepts, the spellings of records
+                            concepts, the records with a name
     pills.ts, resolvedQuery.ts
                             what the two share: the value of a pill, the key of a lookup
   indices/documents/
@@ -515,31 +524,43 @@ packages/search/src/
   the one place that knows how. So "inside a mention" (`person:adriaan`), "near" (`( … )~N`) and
   `NOT IN` are `intervals` queries on that field, with `overlapping` and `not_overlapping`
   filters.
-- **The registry says how a field is searched** (`DocumentsSearch`): `mention` (the words inside
-  a mention of its classes; a picked record where a mention of those classes is linked to it,
-  and with `names` also by the spellings of its record), `names` (polities: the organisations
-  and places with the names of the record, and the words that are linked to it), `concept` (the
-  id paths of the document, the concepts that the words of the text are linked to, and for a
-  field with classes the words inside a mention of them), `event`, `text`, `keyword`, `years`,
-  `translation`. A field of the index that appears or changes is a change in the registry.
+- **By identity or by name.** The index gives two ways to find a person, a place, a ship or an
+  organisation, and the search keeps them apart (DECISIONS.md, decision 404):
+  - a suggestion that is picked is a search by identity: the words that the index links to the
+    record (`person:<id>`), whatever they are tagged as. No names are searched with it. These
+    are the mentions that the object card of the record lists as its references;
+  - a value that is typed is a search by name: its words inside a mention of the class of the
+    field (`nerClass:per_name`), linked or not.
+  The line under the bar says which of the two a query is, and the card of a pill offers both.
+- **The registry says how a field is searched** (`DocumentsSearch`): `mention` (by name the
+  words inside a mention of its classes, by identity the words that are linked to the picked
+  record; with `linkedInClasses` only the links on those classes, for `origin:`), `link` (the
+  polities, which the text has no class for: the words that are linked to the picked polity,
+  or to each of the polities with the name that is typed), `concept` (the concepts that the
+  words of the text are linked to, with the concepts below them; for a field with classes also
+  the words inside a mention of them; for `doctype:` the id paths of the document), `event`,
+  `text`, `keyword`, `years`, `translation`. A field of the index that appears or changes is a
+  change in the registry.
 - **Two steps.** The text holds ids and words, not the labels and names a user writes. So
-  `resolveQuery` first looks up the concepts and names of the pills in the reference indexes
-  (`thesaurus-objects`, `person-objects`, `ship-objects`, `organization-objects`,
-  `polity-objects`), and keeps the answers while the server runs. `compileQuery` then needs no
+  `resolveQuery` first looks up the concepts and the polities with a label or name that is typed
+  (`thesaurus-objects`, `polity-objects`; for the tabs with records also the records of the
+  other indexes), and keeps the answers while the server runs. A picked record needs no lookup
+  in the documents: its id is in the text. `compileQuery` then needs no
   requests, which makes it testable with snapshots.
 - **A concept is searched with the concepts below it that the texts are tagged with.** The text
   has a token for a concept itself and none for what is above it, so a search for a group names
-  every concept of the group. The search server takes small requests (requestSize.server.ts),
-  and a group of the thesaurus has up to thousands of concepts. `getThesaurus`
+  every concept of the group, and a group of the thesaurus has up to thousands of concepts. `getThesaurus`
   (`elasticsearch/thesaurus.server.ts`) reads the thesaurus (some 9,300 concepts with the ways
   to them, in two requests) and counts for each concept the documents that are tagged with it
   (as many small searches, sent together through `searchTogether`), in about a second, and
   keeps both for an hour. `findTaggedWithBelow` gives a concept with the tagged concepts below
   it: on 10 December 2026, 1,478 of the concepts were tagged in the first 3,166 documents. The
   index can't list its tokens (`_terms_enum` is closed, and the field has no values to count),
-  and a pattern over the ids does not fit (`index.max_regex_length` is 1,000). A group that
-  still names more concepts than a request takes is not searched as one: the search says so,
-  and the tree of the + menu lists it without a number, to open (decision 390).
+  and a pattern over the ids does not fit (`index.max_regex_length` is 1,000). The largest
+  group, all commodities, is one search since the search server takes 1 MB again (decision
+  409). Its concepts are divided over `terms` queries of at most 30,000 bytes (`anyTerm` in
+  `indices/queryParts.ts`): the highlighter of the annotated text fails on one `terms` query
+  with more than 32,766 bytes of values.
 - **The Elasticsearch client is handed in.** `indices/documents/index.ts` is also loaded in the
   browser (the server functions validate with the list of indexes), so nothing it imports may
   import the client. The server function passes it: `index.compile(query, { elastic, expansions })`.
@@ -605,8 +626,10 @@ packages/search/src/
   way as a whole value (`place.tree`), which is what is counted and filtered. The index has no
   field with the whole ways as values.
 - **The registry says how a tab searches a field** (`RecordsSearch`): `record` (the names of the
-  records of the tab; a picked record by its id), `name`, `names` (the records with a name of
-  records in another index, in their own names or as a whole value of a field), `link` (the
+  records of the tab; a picked record by its id), `name`, `names` (the records that name a
+  record of another index by one of its names, as a whole value of a field: the persons of a
+  polity, where the index has no id), `namedBy` (the records of the tab that a record of
+  another index names by their id: the places of a polity, looked up in `resolveQuery`), `link` (the
   records that name a record of another index: the ships with a place, or with an owner),
   `concept` (the records with the concept or a narrower one), `conceptRecord` (the concepts
   themselves), `years` and `value` (the value as a whole value of a field: the country of a
@@ -1056,17 +1079,10 @@ packages/search/src/
 - **Loading.** The list is a query (`useQuery`), not a suspense query, so that the page before
   stays while another page or order of the same search loads. A failed page is thrown to
   `RequestErrorBoundary`, which shows "Try again".
-- **The years of a ship** come after the list, as the snippets of a document do. The index has
-  few of the dates of a ship, so a tab with `yearsFromRecords` (the ships) asks `activeYears`
-  (`elasticsearch/activeYears.server.ts`) for the ships of the page: it reads the record of each
-  ship and of each of its voyages from the data of the portal (16 at a time, six seconds for a
-  page, kept for a day; a ship that failed is not tried again for ten minutes), and
-  `indices/records/activeYears.ts` takes the first and the last year of every period in
-  them, but not of their sources. Only a strict name (`ship:…`, `voyage:…`) is made into an
-  address. A ship that could not be read whole is not in the answer. Until the answer is
-  there, and for a ship that is not in it, the row shows the years of the index; the rows keep
-  room for the years, so the list does not move. The order and the Date filter still go by
-  the index.
+- **The years of a record** are the dates of the index (`dateBegin`, `dateEnd`), which the Date
+  filter, `year:` and the order of the list go by: what a row shows is what it is found by.
+  Until 11 December the Ships tab read the years of each ship from its record and the records
+  of its voyages; the index has those dates since 6 December (DECISIONS.md, decision 410).
 - **What the years are** is said above them where the tab has a `datesLabel`: "active" for the
   persons, the ships and the organisations.
 
@@ -1119,25 +1135,23 @@ packages/search/src/
   other errors, so that the page shows it as it is. The lookups before a search
   (`resolveQuery`), the counts of the suggestions and the hits for the viewer
   have no such limit: they end at the ten seconds of the client and of the page.
-- **What the search server takes.** Since December 2026 the server in front of the index
-  (nginx) answers a request with a body of more than some 10,000 bytes with an error page of
-  its own, within milliseconds, before Elasticsearch sees it (DECISIONS.md, task 22, has the
-  measurements). It took 1 MB before; the cause is on the server, and not ours to repair.
-  `maxRequestBytes` (`requestSize.server.ts`) is that size, of the body as the client zips it.
-  Until the server takes more again, which is when that number changes:
+- **What the search server takes.** The server in front of the index (nginx) answers a request
+  with a body of more than 1 MiB with an error page of its own, within milliseconds, before
+  Elasticsearch sees it. From 9 to 11 December 2026 that was 10,000 bytes (DECISIONS.md, task
+  22 and decision 409). `maxRequestBytes` (`elasticsearch/requestLimit.ts`, a file of its own so
+  that the tests run with a small number) is that size, of the body as the client zips it.
+  Whatever the number is:
   - **A request that names many values is sent in parts.** `toRequestBatches(items, toRequest)`
-    divides the items over requests of 9,000 bytes at most, measured by zipping them: the
-    records of the values of a filter (`findRecords`: the 703 concepts of the statuses are four
-    requests), the counts of the levels of a tree by themselves (`countItself` of
+    divides the items over requests of nine tenths of that size at most, measured by zipping them: the
+    records of the values of a filter (`findRecords`: with the limit of 10,000 bytes the 703 concepts of the statuses
+    were four requests), the counts of the levels of a tree by themselves (`countItself` of
     `recordTreeFacetItems.server.ts`), and the searches of an `_msearch` (`searchTogether`: the
     counts of the tabs and of the suggestions). The parts are sent at once and their answers
     put together, so the callers get what they got from one request.
   - **A request that is still too large is not sent.** `SizedConnection`, the connection of
     the client, fails with `RequestTooLargeError`, whose message is `searchTooLargeMessage`: a
-    message for the user, where the page would otherwise show the HTML of the error page. One
-    search is known to be that large: the top group of the occupations on the Documents tab
-    (some 600 occupations, each searched in the text; an id is 16 bytes however it is zipped).
-    `searchTogether` gives such a search no answer: its tab has "?" as its count, a suggestion
+    message for the user, where the page would otherwise show the HTML of the error page. No
+    search is known to be that large since 11 December. `searchTogether` gives such a search no answer: its tab has "?" as its count, a suggestion
     its number of persons only.
   - **The file is loaded in the browser too**, through the indexes (`indices/index.ts` →
     `resolveQuery.server.ts` → `describeValues.ts` → `findLabels.ts`). So it has nothing of
@@ -1147,11 +1161,10 @@ packages/search/src/
   which shows the message of the error when it is one for the user, and else its own ("This
   search could not be run. …"). The tabs, the snippets of a document and the tree of the + menu
   show `RequestError` or a note themselves (`isError`). A chip says "label not loaded"; the
-  suggestions and the years of a ship are left out, and the page works without them. The viewer
+  suggestions are left out, and the page works without them. The viewer
   shows the document without its hits.
 - **Other limits on the server**: the lookups of a Dutch label (2 s), the text of an inventory
-  number (5 s), the record of a document for its translations, and the records of a page of
-  ships (6 s for all). The spelling variants are asked by the browser (5 s).
+  number (5 s), and the record of a document for its translations. The spelling variants are asked by the browser (5 s).
 - **Not under the limit**: the card of a record (a value of a filter, a pill, a place on the
   globe) reads its record with the query of `@globalise/object-card`, which has no limit; the
   card shows the name and "Loading…" (DECISIONS.md, task 12).

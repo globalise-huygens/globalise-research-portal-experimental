@@ -159,6 +159,10 @@ describe('fields', () => {
 
   it('finds the records with a place that the gazetteer does not have by its address elsewhere', () => {
     expect(compile(`@{place|${stockholm}|Stockholm}`, 'persons')).toEqual(inWays('place', stockholm));
+    // On the Places tab it is no record: only what the ways to other places name it by, and no
+    // id made of its address, which would be empty and which Elasticsearch refuses
+    expect(compile(`@{place|${stockholm}|Stockholm}`, 'places')).toEqual(inWays('place', stockholm));
+    expect(JSON.stringify(compile(`@{place|${stockholm}|Stockholm}`, 'places'))).not.toContain('"ids"');
   });
 
   // Lodewijk, 8 December: a + for every filter. A row of "Place" on the Places tab is what is

@@ -16,7 +16,7 @@ export const sortLabels: Record<Sort, string> = {
 };
 
 /** The orders by inventory number: from the first volume of the archive to the last, and back */
-export const isByInventory = (sort: Sort) => sort === 'inventory' || sort === 'inventory-desc';
+const isByInventory = (sort: Sort) => sort === 'inventory' || sort === 'inventory-desc';
 
 /**
  * The orders that a tab has: by date where its results have dates, by inventory number where they

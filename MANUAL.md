@@ -162,7 +162,7 @@ don't care about capitals. A value in brackets is each of its parts: `settlement
 | `concept:koopman` | a word that is linked to a thesaurus concept with this label, or to a narrower one | – |
 | `event:Arriving` | an arrival. The event classes are listed below | – |
 | `event:"Possession, trade, finances"` | any event of this category | – |
-| `polity:Tidore` | a word that is linked to a polity with this name (see below) | – |
+| `polity:Mataram` | a word that is linked to a polity with this name (see below) | – |
 | `origin:javaan` · `origin:*chine*` · `origin:*` | a word that is derived from the name of a place: *Javaan*, *Chineesen*, *boeginees* (see below) | – |
 | `place:*` · `ship:*` · `event:*` | any tagged place name, ship name, event. Also `person:*`, `organisation:*`, `profession:*`, `commodity:*` and the other fields of what is tagged | – |
 | `(place:Batavia event:Arriving)~5 year:1680-1690` | Batavia as a place within 5 words of an arrival, in a document of those years | – |
@@ -195,7 +195,7 @@ Every field of the query language:
 | `ship:` | | a ship in the text: a typed name as words of a tagged ship name, a picked ship by the mentions that are linked to the record | `ship:hollandia` |
 | `shiptype:` | | a type of ship or boat in the text, or a narrower one | `shiptype:jacht` |
 | `organisation:` | `organization:`, `group:` | an organisation in the text: a typed name as words of a tagged organisation, a picked one by the mentions that are linked to the record | `organisation:compagnie` |
-| `polity:` | | a word that is linked to this polity; a typed name is every polity with that name, or with a dynasty or ruler of that name | `polity:Tidore` |
+| `polity:` | | a word that is linked to this polity; a typed name is every polity with that name, or with a dynasty or ruler of that name | `polity:Mataram` |
 | `concept:` | | a word that is linked to this concept of the thesaurus, or to a narrower one; a typed label is every concept with that label | `concept:koopman` |
 | `commodity:` | | a commodity in the text, or a narrower one, and the words that say its quality | `commodity:nagelen` |
 | `document:` | | a document that the text mentions, or a narrower kind. The type of a document itself is `doctype:` | `document:instructie` |
@@ -271,9 +271,9 @@ How the fields are searched:
   have finds nothing.
 - **Polities.** The texts have no class for polities, and few words are linked to one (in some
   1,700 documents). A polity that you pick is found where a word is linked to it.
-  `polity:Tidore` is every polity with that name, or with a dynasty or a ruler of that name,
+  `polity:Mataram` is every polity with that name, or with a dynasty or a ruler of that name,
   each where a word is linked to it. It is not the name as words: for that, write
-  `organisation:Tidore` or `place:Tidore`.
+  `organisation:Mataram` or `place:Mataram`.
 - **Events.** A class of the [event ontology](/content/event-ontology) or one of its seven
   categories, by its name or its label in English or Dutch: `event:Arriving`, `event:aankomst`,
   `event:"Being at a place"`, `event:"Movement & transport"`.
@@ -355,7 +355,7 @@ The messages marked as a notice are notes: the query is searched.
 | `Batavia, 1680` | This comma is ignored; the words around it are searched. This is a notice: the query is searched as `Batavia 1680` |
 | `1/2` or `/pa+rd` | This / is ignored. For a regular expression, put a second / after it, as in /pa+rd/. To search for a /, write \/. This is a notice: the query is searched as `1 2` or `pa+rd` |
 | `event:feest` | “feest” is not an event class or an event category. The same for a type of the index before, such as `event:Payment` |
-| `polity:*` | “polity:*” can’t be searched. Give “polity:” a value, as in polity:Tidore. |
+| `polity:*` | “polity:*” can’t be searched. Give “polity:” a value, as in polity:Mataram. |
 | `type:constructor` | “constructor” is not an annotation type. |
 | `settlement:Ternate~1` | “settlement:” takes a word, a phrase or a word with a wildcard, not “Ternate~1”. The same for occupations, concepts, events and polities |
 | `polity:(siam NOT mataram)` | NOT can’t be used inside “polity:( … )”. Put it outside the brackets, as in polity:a NOT polity:b. The same for persons, places, ships and organisations |
@@ -493,7 +493,7 @@ item that you click in the + menu, before you search.
   “Jakarta” (linked mentions)".
 - **What is searched with it is said too.** A concept comes with the concepts below it ("with
   narrower concepts"), and a concept that you typed in a field with a class of its own is also
-  its word in a mention of that class ("as a word or a concept"). `polity:Tidore` and
+  its word in a mention of that class ("as a word or a concept"). `polity:Mataram` and
   `concept:koopman` read "a polity named …" and "a concept named …": every one with that name.
 - **Brackets** are kept where they say what belongs together, and what must not be found comes
   last, after "but not".
@@ -520,7 +520,7 @@ item that you click in the + menu, before you search.
 | `event:Arriving` | Documents with the event “Arriving” |
 | `profession:*` | Documents with any occupation |
 | `profession:koopman` | Documents with the occupation “koopman” (as a word or a concept, with narrower concepts) |
-| `polity:Tidore` | Documents with a polity named “Tidore” (linked mentions) |
+| `polity:Mataram` | Documents with a polity named “Mataram” (linked mentions) |
 | `batavia NOT IN place` | Documents with “batavia” (not as a place) |
 | `(peper nagelen)~5 Banda` | Documents with “peper” within 5 words of “nagelen”, and “Banda” |
 | `title:missive year:1700` | Documents with “missive” in the title, from 1700 |

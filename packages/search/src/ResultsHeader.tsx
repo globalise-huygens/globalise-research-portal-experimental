@@ -19,7 +19,7 @@ export default function ResultsHeader() {
     <div className={classes.resultsHeader}>
       {/* The notices are about how the documents are searched */}
       {activeIndex === defaultTab && notices.map((notice) =>
-        <p key={notice} role="status" className={classes.notice}>{notice}</p>)}
+        <p key={notice} role="status" className={classes.notice} data-test="query-notice">{notice}</p>)}
     </div>
   );
 }

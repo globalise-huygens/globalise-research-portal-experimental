@@ -169,12 +169,12 @@ describe('search bar', () => {
     it('keeps an error in view while the text it quotes is changed', async ({ page }) => {
       await page.goto('/search');
       await search(page, 'event:feest');
-      await expect(queryProblems(page)).toContainText('“feest” is not an event type or an event category.');
+      await expect(queryProblems(page)).toContainText('“feest” is not an event class or an event category.');
 
       await page.keyboard.type('e');
 
       // At once, not after the pause of the typing
-      expect(await queryProblems(page).innerText()).toContain('“feeste” is not an event type or an event category.');
+      expect(await queryProblems(page).innerText()).toContain('“feeste” is not an event class or an event category.');
     });
 
     it('reads the problems to a screen reader as the description of the bar', async ({ page }) => {
@@ -205,7 +205,7 @@ describe('search bar', () => {
 
       await search(page, 'peper event:feest');
 
-      await expect(queryProblems(page)).toContainText('“feest” is not an event type or an event category.');
+      await expect(queryProblems(page)).toContainText('“feest” is not an event class or an event category.');
       await expect(searchField(page).locator('.cm-diagnostic-error')).toHaveText('feest');
       await expectUrlParams(page, { q: 'peper' });
     });

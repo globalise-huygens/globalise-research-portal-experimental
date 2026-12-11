@@ -105,10 +105,11 @@ function forValue(typing: Extract<Typing, { kind: 'value' }>, response?: Suggest
 
   const options: Suggestion[] = [
     asTyped,
+    // The other search by name, right under the first: the names that the typed letters start a
+    // word of. When the list has names for them
+    ...(text && ofRecords && response?.groups.length ? [toNameSearchOption(field, text)] : []),
     ...(text ? [] : toFieldOptions(field, { isWritten: true })),
     ...(response?.groups ?? []).flatMap(({ suggestions }) => suggestions.map((suggestion) => ({ ...toOption(suggestion), section }))),
-    // The names that the typed letters start a word of, when the list has names for them
-    ...(text && ofRecords && response?.groups.length ? [toNameSearchOption(field, text, section)] : []),
     // Before the tree, which is about the first of these and not a part of their list
     ...(response?.hasMore ? [moreOption] : []),
     ...(hierarchy ? toTreeOptions(hierarchy) : []),
@@ -212,7 +213,7 @@ function toOption(suggestion: FoundSuggestion, { namesField = false, inTree = fa
 
 // A search by name for what is typed, under the records with such a name: every one of them, and
 // what is tagged as the kind without a record
-function toNameSearchOption(field: FieldDefinition, typed: string, section: string): Suggestion {
+function toNameSearchOption(field: FieldDefinition, typed: string, section?: string): Suggestion {
   const { label, text } = toNameSearch(field, typed);
   return { label, detail: text, section, pick: { do: 'write', text: `${text} ` } };
 }

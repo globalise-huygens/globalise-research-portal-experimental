@@ -123,7 +123,7 @@ export const eventTypes: readonly EventType[] = [
 ];
 
 /** The types of the things that are tagged: persons, places, things and measures */
-export const entityTypes = ['Person', 'Place', 'Group', 'HumanMadeObject', 'PersistentItem', 'Dimension', 'TimeSpan'] as const;
+const entityTypes = ['Person', 'Place', 'Group', 'HumanMadeObject', 'PersistentItem', 'Dimension', 'TimeSpan'] as const;
 
 /**
  * The classes of the things that are tagged, each with what it is. A class says more than a type: a

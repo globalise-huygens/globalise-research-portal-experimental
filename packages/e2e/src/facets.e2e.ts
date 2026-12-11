@@ -13,6 +13,7 @@ import {
   facetValues,
   isServerFunction,
   pills,
+  pressAddToSearch,
   resultRange,
   resultTab,
   results,
@@ -108,11 +109,11 @@ describe('facets', () => {
       await expectUrlParams(page, { language: 'fra' });
       await expect(resultRange(page)).toContainText(`of ${count.toLocaleString('en-US')} documents`);
 
-      await addToSearch(facetValue(page, 'Settlement', 'Ternate')).click();
+      await pressAddToSearch(facetValue(page, 'Settlement', 'Ternate'));
       await expectUrlParams(page, { q: 'slav* settlement:Ternate', language: 'fra' });
       await expect(results(page).first()).toContainText('Ternate');
 
-      await addToSearch(facetValue(page, 'Language', 'French')).click();
+      await pressAddToSearch(facetValue(page, 'Language', 'French'));
       await expectUrlParams(page, { q: 'slav* settlement:Ternate language:French', language: null });
     });
 
@@ -1129,7 +1130,7 @@ describe('facets', () => {
       const stockholm = facetValue(page, 'Place', 'Stockholm');
       const inStockholm = await facetCount(stockholm);
 
-      await addToSearch(stockholm).click();
+      await pressAddToSearch(stockholm);
 
       await expect(pills(page)).toHaveText([/Stockholm/]);
       // Its id in the pill is its address at GeoNames, written as a pill writes an id
@@ -1361,7 +1362,16 @@ describe('facets', () => {
 
       await expect(facetValues(page, 'Archive').filter({ hasText: /ceylon/i }).first()).toBeVisible();
       expect(await facetValues(page, 'Archive').count()).toBeGreaterThan(2);
-      await expect(facetValue(page, 'Archive', 'Deel II Kamer Zeeland')).toHaveCount(0);
+      // The tree is open down to what was found and has nothing else: every row without a row
+      // below it is a match. Which parts of the archive those are in depends on the index (both
+      // parts have documents of Ceylon since the index of 10 December)
+      const rows = await facetValues(page, 'Archive').evaluateAll((found) =>
+        found.map((row) => ({ level: Number(row.getAttribute('aria-level')), text: row.textContent ?? '' })));
+      const ends = rows.filter((row, at) => (rows[at + 1]?.level ?? 0) <= row.level);
+      expect(ends.length).toBeGreaterThan(0);
+      for (const end of ends) {
+        expect(end.text).toMatch(/ceylon/i);
+      }
     });
 
     it('opens a searched tree down to what was found, lets it be closed, and closes it when the field is emptied', async ({ page }) => {

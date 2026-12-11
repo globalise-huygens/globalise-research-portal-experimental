@@ -133,7 +133,8 @@ describe('the worked examples of #122', () => {
     await searchFromBar(page, 'doctype:letter settlement:Ternate slav*');
 
     await expect(queryProblems(page)).toHaveCount(0);
-    await expect(queryReading(page)).toHaveText('Documents with the document type “letter”, the settlement “Ternate” and words starting with “slav”');
+    await expect(queryReading(page))
+      .toHaveText('Documents with the document type “letter” (with narrower ones), the settlement “Ternate” and words starting with “slav”');
     await expect(results(page)).toHaveCount(10);
     await expect(marks(page).first()).toHaveText(/^slav/i);
     await expect(results(page).first()).toContainText('Ternate');

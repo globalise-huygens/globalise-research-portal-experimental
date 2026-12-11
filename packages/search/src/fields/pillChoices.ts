@@ -29,7 +29,7 @@ export type PillChoices = {
 };
 
 /** How a search by name for the whole words of a label is called, in the card of a pill: `person:"Jan Coen"` */
-export function toNameContainsLabel(field: FieldDefinition, text: string): string {
+function toNameContainsLabel(field: FieldDefinition, text: string): string {
   return `Any ${field.label.toLowerCase()} whose name contains “${text}”`;
 }
 

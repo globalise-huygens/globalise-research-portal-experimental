@@ -144,7 +144,8 @@ describe('snippets', () => {
     'peper year:1680',
     'peper year:1680-1690',
     '(place:Batavia event:Arriving)~5',
-    '(slaa* OR slav* place:*javaans*)~5',
+    // *javaans* is a word that is derived from the name of a place: `origin:`, not `place:`
+    '(slaa* OR slav* origin:*javaans*)~5',
     'batavia NOT IN place:*',
     'batavia NOT IN place',
     'occupation:koopman',
