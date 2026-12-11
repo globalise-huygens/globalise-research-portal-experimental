@@ -7917,3 +7917,58 @@ globalise-huygens/globalise-research-portal:
   server, back to back, four rounds of 12 each: 10 failures on this merge, 9 on search-vibe.
   `"slaven Batavia"~5` fails as at decision 395 (the viewer makes two hits of the passage);
   `"prins eugenius"` sometimes finds the highlight still empty, on both branches.
+
+## Task 27: the thesaurus of the Concepts tab as one filter (11 December 2026)
+
+Lodewijk, on 11 December: what is the difference between the filters "Concept scheme" and
+"Broader concept" of the Concepts tab, and can they not be one hierarchical filter? After the
+answer: build it, and call it "Concept scheme". Branch `search-vibe-27-concept-scheme-filter`,
+from search-vibe, in the worktree `../grp-experimental-concept-scheme`. It does not need the
+index of 10 December, so it is not on the branch of task 26 (PR #71, which waits for that
+index); the decisions of task 26 are 385 to 394, and 395 and 396 are a merge of upstream main.
+
+### 397. One tree: the schemes, their top concepts, and the concepts below them (overwrites decision 104)
+
+- **What was there.** Two filters of the same thesaurus: "Concept scheme", a list of the 17
+  schemes (`conceptScheme`), and "Broader concept", the tree of the ways (`conceptPath`), which
+  starts at the 98 top concepts. They were apart because a scheme is no concept and no way
+  starts at one (decision 104, from before the index had the ways).
+- **Upstream.** No open PR touches the filters of the records; #414 (BasLee) moves
+  `toHierarchyFacetTree`, the tree of the archive and the document types, which is another
+  component.
+- **The data fits one tree** (counted in the 9,335 concepts): every concept has a scheme and a
+  way; the top of every way is in a scheme that the concept itself is in; 93 of the 98 top
+  concepts are in one scheme, 5 in two (*built environment* and *natural landscapes* in Place
+  types and in Necessary Reunions Places, and three others).
+- **The tree**: a scheme, with the number of results that are in it; below it the top concepts
+  that are in that scheme themselves, each with the tree that it had. A top in two schemes is
+  under both, with the same numbers, and ticked in both, as a concept with two broader concepts
+  already was.
+- **A scheme with one top concept skips it**: Commodities opens to *food and live animals*, not
+  to a row *commodities* that says the same. Decided by the tops of a scheme in the index as a
+  whole, not by those of a search, so that the tree has the same shape for every search.
+- **What a tick is**: a scheme is the concepts in that scheme; a level is the concepts below
+  it, whatever their scheme. So a level under two schemes is one set, and the two rows say the
+  same.
+- **No change of the index, and no list of schemes in the filter** (`toGroupedTreeQuery`): a
+  scheme is in no way and a concept in no scheme field, so the filter asks for a value in both
+  readings, and the wrong one finds nothing.
+- **The + of a row** writes what it wrote: a scheme as a `scheme:` pill, a concept as a
+  `concept:` pill.
+- **Addresses from before** keep working: `concepts.scheme=<scheme>` is the same value, and
+  `concepts.broader=<way>` is read as a value of the tree (`formerKeys`); the address is
+  written with the new key at the next change of a filter.
+- **Collection stays a filter of its own**: 56 concepts in three collections, across the
+  schemes.
+- **The label** is "Concept scheme", as he asked.
+
+### 398. Checks of task 27
+
+- `pnpm build`: the unit tests, type-check, lint (0 errors) and the build of the app.
+- End-to-end, on the dev server of the branch (port 5200), three workers: the filters, the
+  addresses and the pill cards, 119 of 119. New there: the one tree (a scheme, its top
+  concepts, a level, the value in the address), Commodities without its one top, and an
+  address of "Broader concept".
+- By hand: ticking *Place types* gives 384 concepts and *military occupations* 306, as their
+  rows say; the + of *Occupations* writes the scheme pill (2,402 concepts).
+

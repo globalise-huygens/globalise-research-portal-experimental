@@ -45,6 +45,29 @@ export function toTreeQuery(treeField: string, values: readonly string[]): Query
 }
 
 /**
+ * The filter for the selected values of a tree whose first level is groups (the schemes of the
+ * thesaurus above their top concepts): a group is found in `groupField`, and a level below it by
+ * the way to it, which is the value without its group.
+ *
+ * It needs no list of the groups. A group is in no way and a level in no group, and a way starts
+ * at a top: so of a value and the value without its first level one is a way, and the other finds
+ * nothing. A value of the tree as it was without groups, a way alone, is found as well.
+ */
+export function toGroupedTreeQuery(treeField: string, groupField: string, values: readonly string[]): Query {
+  const paths = values.map((value) => toTreeLevel(value).path);
+  const withoutGroup = paths.flatMap((path) => {
+    const start = path.indexOf(pathSeparator);
+    return start < 0 ? [] : [path.slice(start + pathSeparator.length)];
+  });
+  const groups = paths.filter((path) => !path.includes(pathSeparator));
+  const queries = [
+    atOrBelowQuery(treeField, [...paths, ...withoutGroup]),
+    ...(groups.length > 0 ? [{ terms: { [groupField]: groups } }] : []),
+  ];
+  return queries.length === 1 ? queries[0] : { bool: { should: queries, minimum_should_match: 1 } };
+}
+
+/**
  * What names a record at any level of a way: the record itself, or something below it. `id` is
  * the id of the record as the ways have it (`place:GLOB2_894`, `thesaurus:…`) or an address of it
  * elsewhere. The field with the text of the ways has the ids as words, without their case.

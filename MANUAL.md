@@ -934,7 +934,7 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
 | Organisations | Date, Place, Map, Organisation type |
 | Polities & rulers | Date, Place, Map, Polity type, Dynasty type, Dynasty, Ruler |
 | Conversions | Date, Place, Map, Unit, Commodity |
-| Concepts | Concept scheme, Broader concept, Collection |
+| Concepts | Concept scheme, Collection |
 
 - **Tick a value** to keep only the results with that value. The number behind a value is how
   many results it has, for the query and the other filters.
@@ -966,11 +966,15 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
   below; its chip above the results reads "steward, not further specified". When every row below
   a level is ticked, the level is ticked, and the other way round. A level with only some rows
   ticked shows a dash.
-- **On the Concepts tab** the thesaurus itself is two filters. *Concept scheme* lists the
-  schemes, each with the concepts that are in it. *Broader concept* is the tree of the thesaurus:
-  the concepts that have concepts below them, from the top concepts down. A concept can be in
-  more than one scheme, and below a top concept of another scheme than its own; tick a scheme to
-  see the tree of its concepts.
+- **On the Concepts tab** the thesaurus itself is one filter, *Concept scheme*: a tree from the
+  schemes down. A scheme (*Occupations*, *Commodities*, *Place types*) opens to its top concepts
+  (*occupations by activity group*, *rank*), and those to the concepts that have concepts below
+  them. Tick a scheme for every concept that is in it, or a level for the concepts below it. A
+  scheme with one top concept opens to what is below that concept: *Commodities* has no row
+  *commodities*. A top concept that is in two schemes is under both (*built environment* under
+  *Place types* and under *Necessary Reunions Places*), with the same concepts below it, and is
+  ticked in both. Until 11 December 2026 these were two filters, *Concept scheme* and *Broader
+  concept*; an address with a tick of either still works.
 - **Place, on the Places tab**, has the places that a place has to do with in the reference
   data. Mostly those are the places it lies in: tick *Maluku* for the places of Maluku. An
   island is also listed under its villages, and a town under its forts. The line "part of …" of
@@ -1035,10 +1039,10 @@ its own tab, a pill is searched on every tab.
 | Settlement | `settlement:Ternate` |
 | Language | `language:French` |
 | Occupation, Status, Identity | A `profession:`, `status:` or `identity:` pill |
-| Relation; the types of places, ships, organisations and polities; Unit and Commodity; Broader concept | A `concept:` pill |
+| Relation; the types of places, ships, organisations and polities; Unit and Commodity; a concept below a scheme (Concepts tab) | A `concept:` pill |
 | Place, Voyage departure place, Voyage arrival place | A `place:` pill |
 | Country (Places tab) | `country:Indonesia` |
-| Concept scheme, Collection (Concepts tab) | A `scheme:` or a `collection:` pill |
+| A scheme of Concept scheme, Collection (Concepts tab) | A `scheme:` or a `collection:` pill |
 | Owner | A `person:` or an `organisation:` pill |
 | Ruler | A `person:` pill |
 | Polity (of a person), Dynasty | `polity:"…"` |

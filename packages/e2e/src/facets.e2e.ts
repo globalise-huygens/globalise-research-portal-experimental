@@ -56,7 +56,7 @@ const facetsOfTabs = {
   ships: ['Date', 'Place', 'Ship type', 'Owner', 'Voyage departure place', 'Voyage arrival place', 'Map'],
   organisations: ['Date', 'Place', 'Organisation type', 'Map'],
   polities: ['Date', 'Place', 'Polity type', 'Dynasty type', 'Dynasty', 'Ruler', 'Map'],
-  concepts: ['Concept scheme', 'Broader concept', 'Collection'],
+  concepts: ['Concept scheme', 'Collection'],
   conversions: ['Date', 'Place', 'Unit', 'Commodity', 'Map'],
 };
 
@@ -250,36 +250,68 @@ describe('facets', () => {
       expect(Number(await activeAs.getAttribute('aria-setsize'))).toBeGreaterThan(10);
     });
 
-    it('shows the thesaurus as a tree on the Concepts tab: the concepts with concepts below them', async ({ page }) => {
+    it('shows the thesaurus as one tree on the Concepts tab: a scheme, its top concepts, and the concepts with concepts below them', async ({ page }) => {
       await open(page, '/search?tab=concepts');
-      const rank = facet(page, 'Broader concept').getByRole('row', { name: 'rank', exact: true });
-      await expect(rank).toHaveAttribute('aria-level', '1');
+      const tree = facet(page, 'Concept scheme');
+      const occupations = tree.getByRole('row', { name: 'Occupations', exact: true });
+      await expect(occupations).toHaveAttribute('aria-level', '1');
+
+      // A scheme opens to its top concepts
+      await occupations.locator('button[slot="chevron"]').click();
+      const rank = tree.getByRole('row', { name: 'rank', exact: true });
+      await expect(rank).toHaveAttribute('aria-level', '2');
+      await expect(tree.getByRole('row', { name: 'occupations by activity group', exact: true })).toHaveAttribute('aria-level', '2');
       const ranks = await facetCount(rank);
+      expect(ranks).toBeLessThan(await facetCount(occupations));
 
       await rank.locator('button[slot="chevron"]').click();
-      const below = facetValues(page, 'Broader concept').nth((await facetValueLabels(page, 'Broader concept')).indexOf('rank') + 1);
-      await expect(below).toHaveAttribute('aria-level', '2');
+      const below = facetValues(page, 'Concept scheme').nth((await facetValueLabels(page, 'Concept scheme')).indexOf('rank') + 1);
+      await expect(below).toHaveAttribute('aria-level', '3');
       // The concepts themselves are the results: a level has no row for itself
-      await expect(facet(page, 'Broader concept').getByRole('row', { name: 'not further specified', exact: true })).toHaveCount(0);
+      await expect(tree.getByRole('row', { name: 'not further specified', exact: true })).toHaveCount(0);
       const inLevel = await facetCount(below);
       expect(inLevel).toBeLessThan(ranks);
 
       await tick(below);
-      await expect(selectedFilters(page)).toContainText('Broader concept: ');
+      await expect(selectedFilters(page)).toContainText('Concept scheme: ');
       expect(await resultTotal(page)).toBe(inLevel);
+      // The value is the scheme and a way to the level: a concept with more than one way to it is
+      // ticked in each place, and the address has one of them
+      expect(new URL(page.url()).searchParams.get('concepts.scheme'))
+        .toMatch(/^thesaurus:225cef07-5b8e-4a8b-a141-2471a0cffce8(\|thesaurus:[\da-f-]{36}){2,}$/);
     });
 
-    it('narrows the tree of the concepts down to a ticked scheme, and the schemes to a ticked level', async ({ page }) => {
+    it('opens a scheme with one top concept to what is below that concept: Commodities has no row "commodities"', async ({ page }) => {
       await open(page, '/search?tab=concepts');
-      const rank = facet(page, 'Broader concept').getByRole('row', { name: 'rank', exact: true });
-      const ranks = await facetCount(rank);
+      const tree = facet(page, 'Concept scheme');
+      const commodities = tree.getByRole('row', { name: 'Commodities', exact: true });
 
-      await tick(facet(page, 'Concept scheme').getByRole('row', { name: 'Occupations', exact: true }));
+      await commodities.locator('button[slot="chevron"]').click();
 
-      await expect(selectedFilters(page)).toContainText('Concept scheme: Occupations');
-      // The ranks that are in that scheme: not more than all of them
-      await expect.poll(() => facetCount(rank)).toBeLessThanOrEqual(ranks);
-      expect(await facetCount(rank)).toBeGreaterThan(0);
+      await expect(tree.getByRole('row', { name: 'food and live animals', exact: true })).toHaveAttribute('aria-level', '2');
+      await expect(tree.getByRole('row', { name: 'commodities', exact: true })).toHaveCount(0);
+    });
+
+    it('still filters by an address of the filter "Broader concept", which the tree took the place of', async ({ page }) => {
+      const rank = 'thesaurus:f9b372d9-3a15-4b12-9569-35532a7db831';
+      await open(page, `/search?tab=concepts&concepts.broader=${rank}`);
+
+      await expect(selectedFilters(page)).toContainText('Concept scheme: rank');
+      const ranks = await resultTotal(page);
+      expect(ranks).toBeGreaterThan(100);
+      // Its row is ticked where it is in the tree: under its scheme
+      const occupations = facet(page, 'Concept scheme').getByRole('row', { name: 'Occupations', exact: true });
+      await occupations.locator('button[slot="chevron"]').click();
+      const row = facet(page, 'Concept scheme').getByRole('row', { name: 'rank', exact: true });
+      await expect(row).toHaveAttribute('aria-selected', 'true');
+      expect(await facetCount(row)).toBe(ranks);
+
+      // Unticked, the filter is gone, from the address too
+      await row.locator('label').click();
+      await expect(row.getByRole('checkbox')).not.toBeChecked();
+      await expect(selectedFilters(page)).toHaveCount(0);
+      expect(new URL(page.url()).searchParams.has('concepts.broader')).toBe(false);
+      expect(await resultTotal(page)).toBeGreaterThan(ranks);
     });
 
     // A broad level has thousands of concepts below it. A tick and a pill are one value each: the

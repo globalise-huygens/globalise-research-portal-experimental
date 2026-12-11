@@ -10,6 +10,8 @@ type FacetBase = {
   // it, the values can't be added to the search: no field of the query language asks for them.
   // Every facet has one since 8 December (Lodewijk: a + everywhere)
   pill?: string;
+  // The keys of facets that this one took the place of: a link with one of them selects this one
+  formerKeys?: readonly string[];
 };
 
 /** A period in years. The index holds dates: the first in `start`, the last in `end` */
@@ -68,6 +70,12 @@ export type RecordTreeFacet = FacetBase & {
   // The values are the results themselves (the concepts of the Concepts tab): the tree has the
   // levels above them only, and a level has no row for itself
   ofResults?: boolean;
+  // What the tops of the tree are in, which is no record of the tree itself: the schemes of the
+  // thesaurus, each with its top concepts. `field` has the groups of a result, `pill` is the
+  // field that "add to search" writes a group as. A group is the first level of the tree: its
+  // value is its id, and the value of a level below it is its id before the way to that level
+  // (`group|a|b`). Only for a tree of the results themselves
+  groups?: { field: string; pill?: string };
 };
 
 export type FacetDefinition = RangeFacet | HierarchyFacet | TermsFacet | RecordTreeFacet;
@@ -164,11 +172,14 @@ export const tabFacets: Record<Tab, readonly FacetDefinition[]> = {
     { type: 'terms', key: 'ruler', label: 'Ruler', field: 'polityRuler', values: 'records', pill: 'person' },
   ],
   concepts: [
-    // A scheme is no concept: it has a field of its own. The ways of the index start at a top
-    // concept, not at its scheme, and a concept is in schemes of its own: so the schemes are a list
-    { type: 'terms', key: 'scheme', label: 'Concept scheme', field: 'conceptScheme.tree', values: 'schemes', pill: 'scheme' },
-    // The thesaurus itself: the concepts that have concepts below them
-    { type: 'recordTree', key: 'broader', label: 'Broader concept', field: 'conceptPath.tree', pill: 'concept', ofResults: true },
+    // The thesaurus itself, from its schemes down: a scheme, its top concepts, and the concepts
+    // that have concepts below them. A scheme is no concept: the ways of the index start at a top
+    // concept, and a field of its own says which schemes a concept is in. These were two filters,
+    // "Concept scheme" (a list) and "Broader concept" (the tree), until 11 December 2026
+    {
+      type: 'recordTree', key: 'scheme', label: 'Concept scheme', field: 'conceptPath.tree', pill: 'concept', ofResults: true,
+      groups: { field: 'conceptScheme.tree', pill: 'scheme' }, formerKeys: ['broader'],
+    },
     // A collection is no concept either
     { type: 'terms', key: 'collection', label: 'Collection', field: 'conceptCollection', values: 'schemes', pill: 'collection' },
   ],
@@ -197,4 +208,10 @@ export function toStateKey(tab: Tab, facet: FacetDefinition): string {
 /** Every facet of every tab by its key in the url; a shared facet once */
 export const facetsByStateKey: ReadonlyMap<string, FacetDefinition> = new Map(
   tabs.flatMap((tab) => tabFacets[tab].map((facet) => [toStateKey(tab, facet), facet] as const)),
+);
+
+/** The key in the url of the facet that took the place of another one, by the key of that one */
+export const stateKeysOfFormer: ReadonlyMap<string, string> = new Map(
+  tabs.flatMap((tab) => tabFacets[tab].flatMap((facet) =>
+    (facet.formerKeys ?? []).map((former) => [toStateKey(tab, { ...facet, key: former }), toStateKey(tab, facet)] as const))),
 );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atOrBelowQuery, itselfQuery, namesRecordQuery, toTreeQuery } from './pathQueries';
+import { atOrBelowQuery, itselfQuery, namesRecordQuery, toGroupedTreeQuery, toTreeQuery } from './pathQueries';
 
 describe(atOrBelowQuery.name, () => {
   it('finds what has a way that starts as the way to a level: the level, and all below it', () => {
@@ -39,6 +39,49 @@ describe(toTreeQuery.name, () => {
     expect(toTreeQuery('place.tree', ['a', 'b|', 'c|'])).toEqual({
       bool: {
         should: [atOrBelowQuery('place.tree', ['a']), itselfQuery('place.tree', 'b'), itselfQuery('place.tree', 'c')],
+        minimum_should_match: 1,
+      },
+    });
+  });
+});
+
+describe(toGroupedTreeQuery.name, () => {
+  const grouped = (values: string[]) => toGroupedTreeQuery('conceptPath.tree', 'conceptScheme.tree', values);
+
+  it('finds a level below a group by the way to it, which is the value without its group', () => {
+    // The value itself is in no way: the way starts at a top, not at its group
+    expect(grouped(['s:occupations|c:rank|c:captain'])).toEqual(atOrBelowQuery('conceptPath.tree', ['s:occupations|c:rank|c:captain', 'c:rank|c:captain']));
+  });
+
+  it('finds a group itself in the field of the groups', () => {
+    expect(grouped(['s:occupations'])).toEqual({
+      bool: {
+        should: [atOrBelowQuery('conceptPath.tree', ['s:occupations']), { terms: { 'conceptScheme.tree': ['s:occupations'] } }],
+        minimum_should_match: 1,
+      },
+    });
+  });
+
+  it('finds a way without a group too: a value of the tree as it was before it had groups', () => {
+    // A top concept alone is asked as a way and as a group: no group has its id
+    expect(grouped(['c:rank|c:captain', 'c:rank'])).toEqual({
+      bool: {
+        should: [
+          atOrBelowQuery('conceptPath.tree', ['c:rank|c:captain', 'c:rank', 'c:captain']),
+          { terms: { 'conceptScheme.tree': ['c:rank'] } },
+        ],
+        minimum_should_match: 1,
+      },
+    });
+  });
+
+  it('finds what fits any of the ticked rows', () => {
+    expect(grouped(['s:glossary', 's:occupations|c:rank'])).toEqual({
+      bool: {
+        should: [
+          atOrBelowQuery('conceptPath.tree', ['s:glossary', 's:occupations|c:rank', 'c:rank']),
+          { terms: { 'conceptScheme.tree': ['s:glossary'] } },
+        ],
         minimum_should_match: 1,
       },
     });

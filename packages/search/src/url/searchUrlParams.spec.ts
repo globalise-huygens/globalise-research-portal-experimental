@@ -19,6 +19,15 @@ describe(toSearchUrlParams.name, () => {
     expect(toSearchUrlParams(state, urlBefore)).toEqual({ 'q': 'Batavia', 'ead': ['1.04.02'], 'ships.type': ['fluit', 'jacht'] });
   });
 
+  it('drops the key of a facet that another one took the place of: the state has its values under that one', () => {
+    const urlBefore = { 'tab': 'concepts' as const, 'concepts.broader': ['thesaurus:rank'] };
+    const state = { query: undefined, facetValues: { 'concepts.scheme': ['thesaurus:rank'] }, page: 1 };
+
+    expect(toSearchUrlParams(state, urlBefore)).toEqual({ 'tab': 'concepts', 'concepts.scheme': ['thesaurus:rank'] });
+    // And when the filter is taken away, it is gone
+    expect(toSearchUrlParams({ query: undefined, facetValues: {}, page: 1 }, urlBefore)).toEqual({ tab: 'concepts' });
+  });
+
   it('keeps a parameter with the form of a facet of a tab that is none, which the state does not hold', () => {
     const urlBefore = { 'q': 'Batavia', 'ships.colour': ['red'] };
     const urlParams = toSearchUrlParams({ query: 'Batavia', facetValues: { ead: ['1.04.02'] }, page: 1 }, urlBefore);
@@ -63,6 +72,15 @@ describe(toSearchState.name, () => {
   it('leaves out a parameter that is no facet: the library breaks on a facet that it does not know', () => {
     const state = toSearchState({ 'q': 'Batavia', 'tab': 'ships', 'ships.colour': ['red'], 'concepts.type': ['a'] });
     expect(state.facetValues).toEqual({});
+  });
+
+  it('reads the values of a facet that another one took the place of as values of that one', () => {
+    // "Broader concept" is part of "Concept scheme" since 11 December 2026
+    const state = toSearchState({ 'tab': 'concepts', 'concepts.broader': ['thesaurus:rank|thesaurus:captain'], 'concepts.scheme': ['thesaurus:glossary'] });
+
+    // With the values that the facet has itself, in the order of the address
+    expect(state.facetValues).toEqual({ 'concepts.scheme': ['thesaurus:rank|thesaurus:captain', 'thesaurus:glossary'] });
+    expect(toSearchState({ 'concepts.broader': ['thesaurus:rank'] }).facetValues).toEqual({ 'concepts.scheme': ['thesaurus:rank'] });
   });
 
   it('maps the sort of the url params', () => {

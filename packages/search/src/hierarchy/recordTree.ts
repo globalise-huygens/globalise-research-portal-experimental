@@ -84,6 +84,69 @@ function addOwnRows(items: FacetItem[], own: ReadonlyMap<string, number>) {
   }
 }
 
+/** Which groups each top of a tree is in, in the index as a whole: a top concept in its schemes */
+export type TreeGroups = {
+  groupsOf: ReadonlyMap<string, readonly string[]>;
+};
+
+/**
+ * A tree under its groups: the schemes of the thesaurus, each with the top concepts that are in
+ * it and what is below those. `counted` has the number of results of each group to show. The id
+ * of an item below a group has the group before its way (`group|a|b`), so a top that is in two
+ * groups is two items, with the same number, which are ticked together as an item with two ways
+ * to it is. A group with the most results first.
+ *
+ * A group with one top in the index as a whole has what is below that top right below itself:
+ * the scheme Commodities has the top concept commodities, which says nothing more. A top that is
+ * in no group stays a top, after the groups.
+ */
+export function groupTree(
+  tops: readonly FacetItem[],
+  { groupsOf }: TreeGroups,
+  counted: ReadonlyMap<string, number>,
+  describe: (group: string) => ShownLevel | undefined,
+): FacetItem[] {
+  const topsOfGroup = new Map<string, number>();
+  for (const groups of groupsOf.values()) {
+    groups.forEach((group) => topsOfGroup.set(group, (topsOfGroup.get(group) ?? 0) + 1));
+  }
+  const within = (item: FacetItem, group: string): FacetItem => ({
+    ...item,
+    id: `${group}${pathSeparator}${item.id}`,
+    ...(item.children && { children: item.children.map((child) => within(child, group)) }),
+  });
+
+  const groups = [...counted].map(([group, count]): FacetItem => {
+    const own = tops.filter((top) => groupsOf.get(top.id)?.includes(group)).map((top) => within(top, group));
+    const { label = toLastLevel(group), pill, names } = describe(group) ?? {};
+    return {
+      id: group,
+      label,
+      count,
+      children: topsOfGroup.get(group) === 1 ? own.flatMap((top) => top.children ?? []) : own,
+      ...(pill && { pill }),
+      ...(names && { names: [...names] }),
+    };
+  });
+  groups.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return [...groups, ...tops.filter((top) => !groupsOf.get(top.id)?.some((group) => counted.has(group)))];
+}
+
+/**
+ * The selected values of a tree with groups as ways of the index: a level below a group without
+ * its group, and no way for a group itself. A value of the tree as it was without groups, a way
+ * alone, stays as it is.
+ */
+export function toWays(selected: readonly string[], isGroup: (level: string) => boolean): string[] {
+  return selected.flatMap((value) => {
+    const [first, ...below] = toLevels(value);
+    if (!isGroup(first)) {
+      return [value];
+    }
+    return below.length > 0 ? [below.join(pathSeparator)] : [];
+  });
+}
+
 /**
  * The ways with the selected values of a tree in them: a ticked level stays in the tree when the
  * search has no results for it, with every level above it.

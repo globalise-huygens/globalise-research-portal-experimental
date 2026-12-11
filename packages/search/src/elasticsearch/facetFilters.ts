@@ -1,6 +1,6 @@
 import type { QueryDslQueryContainer } from '@elastic/elasticsearch/lib/api/types';
 import type { FacetDefinition } from '../fields/facets';
-import { toTreeQuery } from '../hierarchy/pathQueries';
+import { toGroupedTreeQuery, toTreeQuery } from '../hierarchy/pathQueries';
 import { hasPart } from './joinedValues';
 import { overlapsYears } from './yearRange';
 
@@ -41,7 +41,7 @@ export function toFacetFilters(
           : [{ bool: { should: values.map((value) => hasPart(field, value, separator)), minimum_should_match: 1 } }];
       }
       case 'recordTree':
-        return [toTreeQuery(facet.field, values)];
+        return [facet.groups ? toGroupedTreeQuery(facet.field, facet.groups.field, values) : toTreeQuery(facet.field, values)];
     }
   });
 }
