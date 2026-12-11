@@ -5,8 +5,8 @@ import {
 
 const describe = it.describe;
 
-const example = '(place:Batavia event:Payment)~5 year:1680-1690';
-const exampleReading = 'Documents with “Batavia” (as a place) within 5 words of a payment, from 1680–1690';
+const example = '(place:Batavia event:Arriving)~5 year:1680-1690';
+const exampleReading = 'Documents with “Batavia” (as a place) within 5 words of the event “Arriving”, from 1680–1690';
 
 // The line of task 10: the query of the bar in a sentence (glob-portal-infomodel#122, section 2.3).
 describe('reading of the query', () => {

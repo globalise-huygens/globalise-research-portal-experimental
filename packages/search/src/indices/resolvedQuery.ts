@@ -1,6 +1,6 @@
 /**
  * The concepts of a concept pill, by their id in the thesaurus: those that match its value, and
- * those with the concepts below them as far as they were looked up (for the text of the documents)
+ * for the text of the documents those with the concepts below them that a text is tagged with
  */
 export type ResolvedConcepts = {
   ids: string[];

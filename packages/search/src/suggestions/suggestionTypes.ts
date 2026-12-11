@@ -3,8 +3,9 @@ export type SuggestRequest = {
   text: string;
   // The field whose value is typed, by its name in the field registry
   field?: string;
-  // The concept or event to show the hierarchy around, in place of what matches the text
-  open?: { field: string; id: string };
+  // The concept or event to show the hierarchy around, in place of what matches the text. With
+  // `inTree`, for the tree of the + menu: as many concepts below it as a level of the tree shows
+  open?: { field: string; id: string; inTree?: boolean };
   // How many times a longer list was asked for: each is three times as long as the one before
   more?: number;
 };
@@ -17,13 +18,15 @@ export type HierarchyNode = {
 
 export type FoundSuggestion = {
   field: string;
-  // A record or concept by its id in its index (`person:Person_26454`), an event type by its name,
-  // an event category as `category:<key>`, and a value or title by itself
+  // A record or concept by its id in its index (`person:Person_26454`), an event class by its name,
+  // an event category as `category:<key>`, a kind of concepts as `group:<field>`, and a value or
+  // title by itself
   id: string;
   // The preferred label
   label: string;
-  // What to write after `field:` for a suggestion that is no record: an event, a title, a value.
-  // Without it the suggestion is a record or concept, and becomes a pill
+  // What to write after `field:` for a suggestion that is no record: an event, a title, a value,
+  // or `*` for any value of the field. Without it the suggestion is a record or concept, and
+  // becomes a pill
   value?: string;
   // Another label: the one that matched what was typed, or the one in the other language
   also?: string;
@@ -34,7 +37,7 @@ export type FoundSuggestion = {
   thesaurusOnly?: boolean;
   // Where a concept or event sits: its broader ones, one list per path, the top first
   paths?: HierarchyNode[][];
-  // For an event type: whether it is a static event (a situation that holds) or a dynamic one
+  // For an event class: whether it is a static event (a situation that holds) or a dynamic one
   // (which changes a situation)
   isState?: boolean;
   hasNarrower?: boolean;

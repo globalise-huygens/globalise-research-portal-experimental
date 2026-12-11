@@ -105,9 +105,12 @@ describe(toSuggestions.name, () => {
         'Search for the word “person”',
         'Person by name',
         'Person by occupation',
-        'Person by status',
         'Person by ethno-religious appellation',
+        'Person by status',
         'Any person',
+        // The word also starts the label of another field
+        'Person attribute: …',
+        'Any person attribute',
       ]);
       const options = toSuggestions(words('pers')).options;
       expect(options[2].pick).toEqual({ do: 'write', text: 'profession:', thenSuggest: true });
@@ -115,7 +118,7 @@ describe(toSuggestions.name, () => {
     });
 
     it('offers a field and "any" of it by a word that starts its name, other name or label', () => {
-      expect(labels(words('ship'))).toEqual(['Search for the word “ship”', 'Ship: …', 'Any ship']);
+      expect(labels(words('ship'))).toEqual(['Search for the word “ship”', 'Ship: …', 'Any ship', 'Ship type: …', 'Any ship type']);
       expect(labels(words('occup'))).toContain('Occupation: …');
       // A polity is not in the text itself, so there is no "any polity"
       expect(labels(words('polity'))).toEqual(['Search for the word “polity”', 'Polity: …']);
@@ -191,7 +194,7 @@ describe(toSuggestions.name, () => {
     it('offers the ways to search for persons after `person:`, without the one that is written', () => {
       expect(labels(value('person', ''))).toEqual([
         'Type a value for “person:”',
-        'Person by occupation', 'Person by status', 'Person by ethno-religious appellation', 'Any person',
+        'Person by occupation', 'Person by ethno-religious appellation', 'Person by status', 'Any person',
       ]);
     });
 
@@ -244,14 +247,15 @@ describe('after NOT IN', () => {
 
     expect(toSuggestRequest(container('pla'))).toBeUndefined();
     expect(options.map(({ label }) => label)).toEqual([
-      'Pick what the text is not tagged as', 'Person', 'Place', 'Origin', 'Ship', 'Organisation', 'Voyage', 'Event',
+      'Pick what the text is not tagged as', 'Person', 'Occupation', 'Person attribute', 'Ethno-religious appellation', 'Status',
+      'Place', 'Associated place', 'Ship', 'Ship type', 'Organisation', 'Commodity', 'Document reference', 'Event',
     ]);
     expect(options[0].pick).toEqual({ do: 'search' });
-    expect(options[2]).toMatchObject({ detail: 'NOT IN place', type: 'place', pick: { do: 'write', text: 'place ' } });
+    expect(options[6]).toMatchObject({ detail: 'NOT IN place', type: 'place', pick: { do: 'write', text: 'place ' } });
   });
 
   it('keeps the kinds whose name starts with what is typed, and has no list when none does', () => {
-    expect(labels(container('p'))).toEqual(['Search as typed', 'Person', 'Place']);
+    expect(labels(container('p'))).toEqual(['Search as typed', 'Person', 'Occupation', 'Person attribute', 'Place']);
     expect(labels(container('org'))).toEqual(['Search as typed', 'Organisation']);
     expect(labels(container('year'))).toEqual([]);
   });

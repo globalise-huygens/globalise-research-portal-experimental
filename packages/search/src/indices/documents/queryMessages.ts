@@ -1,5 +1,5 @@
 import type { QueryDiagnostic, TreeQuery } from '@knaw-huc/searchfield';
-import { findAnnotationType, findEventTypes } from '../../fields/annotationTypes';
+import { findAnnotationType, findEventToken } from '../../fields/annotationTypes';
 import { type DocumentsSearch, findField } from '../../fields/fieldRegistry';
 import { canSearchAny, toPillValue, type PillValue } from '../pills';
 
@@ -30,8 +30,8 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
     const text = value.kind === 'record' ? value.label : value.text;
     if (search?.by === 'names') {
       notices.add(search.notice(value.kind === 'text' && value.pattern ? value.pattern : text));
-    } else if (search?.by === 'event' && !findEventTypes(text)) {
-      error(node, `“${text}” is not an event type or an event category.`);
+    } else if (search?.by === 'event' && !findEventToken(text)) {
+      error(node, `“${text}” is not an event class or an event category.`);
     } else if (search?.by === 'annotationType' && !findAnnotationType(text)) {
       error(node, `“${text}” is not an annotation type.`);
     }
@@ -44,7 +44,7 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
       clause.clauses.forEach((part) => visitValues(field, part));
     } else if (clause.type === 'not') {
       // These are found as one place in the text, where "not" has no meaning
-      if (search && ['annotation', 'names', 'annotationType', 'token'].includes(search.by)) {
+      if (search && ['mention', 'names', 'annotationType', 'token'].includes(search.by)) {
         error(clause, `NOT can’t be used inside “${field}:( … )”. Put it outside the brackets, as in ${field}:a NOT ${field}:b.`);
       }
       visitValues(field, clause.clause);
@@ -107,7 +107,7 @@ function takesValuesOnly(search: DocumentsSearch): boolean {
 }
 
 const examples: Record<string, string> = {
-  polity: 'Mataram',
+  polity: 'Johor',
   concept: 'koopman',
   type: 'place',
   placeId: 'GLOB2_894',

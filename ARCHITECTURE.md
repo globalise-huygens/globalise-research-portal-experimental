@@ -266,8 +266,9 @@ packages/search/src/suggestions/
   recordSuggestions.server.ts
                             persons, places, ships, organisations, polities: by name
   conceptSuggestions.server.ts
-                            thesaurus concepts, with counts, paths and what is above and below
-  eventSuggestions.ts       event types and categories, from fields/annotationTypes.ts
+                            thesaurus concepts, with counts, paths and what is above and below;
+                            the kinds of concepts at the top of all of the thesaurus
+  eventSuggestions.ts       event classes and categories, from fields/annotationTypes.ts
   documentSuggestions.server.ts
                             document titles, and values of a field of the documents
   countDocuments.server.ts  how many documents a pill finds, many pills in one request
@@ -278,8 +279,8 @@ packages/search/src/suggestions/
 ```
 
 - **Where the suggestions of a field come from** is in the field registry (`suggest`): the records
-  of a reference index, thesaurus concepts with the path fields they sit in, the events, the
-  titles, or the values of a field. A field without `suggest` has none. For words without a field
+  of a reference index, thesaurus concepts with the concepts at the top of what the field is
+  about (`roots`), the events, the titles, or the values of a field. A field without `suggest` has none. For words without a field
   the server asks every field that suggests records, events or titles, and the `concept` field.
 - **Names** are found on `title`, which holds every spelling: the text can start any word of a
   name (a `prefix` query), and more words must follow each other (`match_phrase_prefix`, with room
@@ -292,12 +293,20 @@ packages/search/src/suggestions/
   handed to it, so that they are not looked up again per pill. Counts and labels are kept for an
   hour (`elasticsearch/timedCache.ts`); a search that failed inside the `_msearch` is a failure,
   not a count of 0.
-- **The hierarchy of concepts** is read from the ways to concepts in the documents and in the
-  persons (`professionIdPaths.tree` of the documents; `personOccupation.tree`, `personStatus.tree`
-  and `personIdentity.tree` of `person-objects`), with a terms aggregation that includes the ways
-  ending in a concept or one step below it. So a suggestion is a concept that a document or a
-  person has. The documents name a concept by its id alone, the persons with `thesaurus:` before
-  it; the ways are read without it. The persons of a concept are counted in `person-objects`.
+- **The hierarchy of concepts** is that of the thesaurus itself, which the server reads once and
+  keeps for an hour (`elasticsearch/thesaurus.server.ts`; see "The Documents query"): the label
+  of every concept, the ways to it, what is right below it, and in how many documents a word is
+  linked to it. A field with concepts has the concepts at the top of what it is about (`roots`
+  in the registry: the occupations are five tops of the thesaurus), and suggests those and what
+  is below them, with the ways from a root on. In the texts only what is tagged is found, so
+  below a concept are the concepts that a text is tagged with, or that have one below them: the
+  sixty with the most in the tree of the + menu, eight in the list of the bar. The field of all
+  of the thesaurus (`concept`) has no roots: its top is the kinds of concepts, one per field
+  with roots and a class in the text, each a line that stands for every mention of the kind
+  (`group:<field>`, written as `field:*`). A concept that the texts are tagged with and that
+  the search server could not count, because a search for it names more concepts than a request
+  takes, is listed without a number. The persons of a concept are counted in `person-objects`,
+  by the fields that the registry names (`persons`).
   The labels of the concepts on a way come from the thesaurus index, the Dutch label from the
   record of the concept (the address the concept card uses), without holding up the answer for it.
 - **The editor knows nothing of this**: it gives `suggest` what is being typed and the key of what
@@ -316,10 +325,11 @@ packages/search/src/suggestions/
 - **Typing on** stops the wait for a lookup and cancels its request in the browser; the editor
   never shows an answer for an earlier text. The server finishes a lookup that it started, and
   keeps the counts.
-- **What can be opened** is checked: the id of a concept, an event category or an event type. A
+- **What can be opened** is checked: the id of a concept, a kind of concepts, an event category or an event class. A
   picked suggestion of an opened list replaces the text that the list it was opened from was for.
 - **After `NOT IN`** the list is the kinds of annotation of the text (`getAnnotationFields` of
-  the registry): a person, a place, an event. That list needs no request.
+  the registry): every field with a class of its own in the text, and the events. That list
+  needs no request.
 
 ## The + menu
 
@@ -329,8 +339,9 @@ section 2.2): everything one can search with, to click a query together.
 ```text
 packages/search/src/
   fields/fieldRegistry.ts   per field its `explanation` and `example`, `earlier` for the fields of
-                            the earlier query language, and `partOf` for a field that belongs to
-                            a thing (`profession:` to `person:`)
+                            the earlier query language, and `listedWith` for the things that the
+                            menu lists it with (`profession:` with Person); `mentionThings`, the
+                            things themselves
   queryBuilder/
     menu.ts                 the rows of the menu: how words match and how terms combine (a list),
                             the mentions per thing with their fields, ways and trees, and the
@@ -352,11 +363,15 @@ packages/searchfield/src/
 - **The menu is data.** An item (`MenuItem`) is its label, its explanation, its example and
   what it writes (`QueryEdit`). `getMenu` makes the rows from the registry, in its order, so a
   field that is added there is in the menu.
-- **The mentions are listed per thing**, as #122 draws the menu. A field of a kind that is
-  tagged in the text is a thing (Person), unless the registry says that it belongs to another
-  (`partOf`): then it is in the second level of that thing (`fields`). A thing writes its own
-  field. The registry also gives a field its ways of searching (`ways`: a known record, any of
-  the kind, a word in the mentions) and says whether its values are a hierarchy (`hasTree`).
+- **The mentions are listed per thing**, as #122 draws the menu, and the things are those of
+  the tabs of the results (`mentionThings` in the registry): Person, Place, Ship, Organisation /
+  polity, Concept, Event. A field says which things it is listed with (`listedWith`), and can be
+  with more than one: a word that is derived from a place name is of persons and of places. A
+  thing is named by its own field, the first of its second level (`fields`), which it writes.
+  The registry also gives a field its ways of searching (`ways`: a known record, any of the
+  kind, a word in the mentions) and says whether its values are a hierarchy (`hasTree`). A
+  field that no text is tagged with and that the documents don't search (`country:`) is in the
+  row "Reference data".
 - **The second level** is state of `QueryBuilder.tsx`: the thing and the field that were
   clicked. It is under the groups, so the groups do not move when it opens, and it opens on a
   click, not under the pointer, so the results under the menu do not jump.
@@ -364,10 +379,12 @@ packages/searchfield/src/
   suggestions give for a field without a value, a level below a value is what they give when
   that value is opened (`suggestQueryOptions`, the same requests as the search bar makes). So
   the tree has what the suggestions have, counted in the same way, and nothing is fetched
-  before it is opened. A value is written as the suggestions write it: an event as
-  `event:Payment`, a concept as a pill. A field with a tree does not open the list of
+  before it is opened. A value is written as the suggestions write it, with its own field: an
+  event as `event:Arriving`, a concept as a pill of the field of its kind (a commodity that is
+  picked under Concept is a pill of `commodity:`), and a kind as a whole as `commodity:*`. A
+  level of the tree asks for as many values as it shows (`open.inTree`). A field with a tree does not open the list of
   suggestions when it is clicked (`picksElsewhere`): the tree is where its value is picked.
-  The types of a category of events come in two kinds, the dynamic events first and after a
+  The classes of a category of events come in two kinds, the dynamic events first and after a
   line the static ones (`isState` in `fields/annotationTypes.ts`, which the suggestions pass on).
 - **What an item writes is decided in the editor package**, by `toQueryChange`: a function of
   the edit, the text and the selection, which reads the syntax tree of the text for where a
@@ -402,7 +419,7 @@ packages/searchfield/src/
 ## The reading of the query
 
 One line under the bar says in a sentence what the query in the bar asks for (task 10;
-glob-portal-infomodel#122, section 2.3): `(place:Batavia event:Payment)~5 year:1680-1690` is
+glob-portal-infomodel#122, section 2.3): `(place:Batavia event:Arriving)~5 year:1680-1690` is
 "Documents with “Batavia” (as a place) within 5 words of a payment, from 1680–1690".
 
 ```text
@@ -420,7 +437,7 @@ packages/searchfield/src/
 - **The sentence is a function of the query tree and the registry.** `readQuery` reads a field
   by how the documents index searches it (`search.documents.by`: words inside an annotation, a
   concept, an event, a text of the document, a year) and names it by its label. So a field that
-  is added to the registry is read without a change. The event types and categories give an
+  is added to the registry is read without a change. The event classes and categories give an
   event its label (`findEventType`, `findEventCategory` in `fields/annotationTypes.ts`).
 - **A field around brackets is first given to the parts of its value, where the search does
   that** (`spreadFields`): `event:(Payment OR Purchase)` reads as either event. As the compiler
@@ -456,7 +473,9 @@ packages/search/src/
   fields/
     fieldRegistry.ts        per field: name, aliases, label, kind, tabs, and `search.documents`:
                             how the documents index searches it
-    annotationTypes.ts      the annotation types of the text; the event types with their category
+    annotationTypes.ts      the annotations of the text: the classes of what is tagged, the
+                            classes of the event ontology with their category, and the tokens
+                            that the index writes for them and for what a word is linked to
   indices/
     resolveQuery.server.ts  looks up what the pills refer to: concept ids by label, their narrower
                             concepts, the spellings of records
@@ -468,34 +487,59 @@ packages/search/src/
     documentsQuery.live.spec.ts
                             checks on the live index (see Tests)
   elasticsearch/
+    thesaurus.server.ts     the thesaurus, read once and kept for an hour: where every concept
+                            sits, and which concepts the texts are tagged with
     yearRange.ts            documents whose dates overlap years: `year:` and the date filter
     searchMessages.ts       how long Elasticsearch searches, and the messages for a search that
                             it stopped or that got no answer
 ```
 
 - **Which index.** `documentsIndex` (`fields/tabs.ts`) names the index of the documents:
-  `annotated-documents.2026.12.09`, the index of 9 December 2026. The alias `documents` stays on
-  the index before it until the portal is ready for the new one, and the two can't both be
-  served: their annotations and date fields differ. It is the one name to change for a next
-  version, or back to the alias (DECISIONS.md, decision 354).
+  `annotated-documents.2026.12.10`, the index of 10 December 2026. The alias `documents` stays on
+  an earlier index until the portal is ready for the new one, and the two can't both be served:
+  their annotations and date fields differ. It is the one name to change for a next version, or
+  back to the alias (DECISIONS.md, decisions 354 and 385).
 - **The text and its annotations are one field.** `annotatedText` holds the words, and the
-  annotations as tokens at each word that is tagged: `ner:Place` for a thing, `event:Payment`
-  for an event, `placeId:GLOB2_894`, `personId:<concept id>`. A name of two words is two tagged
-  words. `toAnnotationToken` (`fields/annotationTypes.ts`) writes the token of a type, and is
-  the one place that knows how. So "inside an annotation" (`person:adriaan`), "near"
-  (`( … )~N`) and `NOT IN` are `intervals` queries on that field, with `overlapping` and
-  `not_overlapping` filters.
-- **The registry says how a field is searched** (`DocumentsSearch`): `annotation` (words inside
-  an annotation of a type; a picked record by its id token, or by the spellings of its record),
-  `names` (polities: place mentions with the names of the record), `concept` (the id paths of the
-  document, and the concept ids in the text), `event`, `text`, `keyword`, `years`, `translation`.
-  A field of the index that appears or changes is a change in the registry.
+  annotations as tokens at each word that is tagged (DECISIONS.md, decision 385):
+
+  | Token | What it says |
+  | --- | --- |
+  | `ner:Person` | the type of a thing: one of seven |
+  | `nerClass:per_name` | its class: one of fifteen. A person is a name, an occupation (`prf`), an attribute |
+  | `place:GLOB_816`, `person:…`, `ship:…`, `group:…`, `polity:…` | the record that the word is linked to, by its id in the index of its records |
+  | `thesaurus:<id>` | the concept of the thesaurus that the word is linked to |
+  | `events:Arriving` | the class of an event in the event ontology: one of 75 |
+  | `eventClass:thesaurus:<id>` | the category of that class: one of seven concepts of the thesaurus |
+
+  A name of two words is two tagged words. `fields/annotationTypes.ts` writes the tokens, and is
+  the one place that knows how. So "inside a mention" (`person:adriaan`), "near" (`( … )~N`) and
+  `NOT IN` are `intervals` queries on that field, with `overlapping` and `not_overlapping`
+  filters.
+- **The registry says how a field is searched** (`DocumentsSearch`): `mention` (the words inside
+  a mention of its classes; a picked record where a mention of those classes is linked to it,
+  and with `names` also by the spellings of its record), `names` (polities: the organisations
+  and places with the names of the record, and the words that are linked to it), `concept` (the
+  id paths of the document, the concepts that the words of the text are linked to, and for a
+  field with classes the words inside a mention of them), `event`, `text`, `keyword`, `years`,
+  `translation`. A field of the index that appears or changes is a change in the registry.
 - **Two steps.** The text holds ids and words, not the labels and names a user writes. So
   `resolveQuery` first looks up the concepts and names of the pills in the reference indexes
-  (`thesaurus-objects`, `person-objects`, `ship-objects`, `organization-objects`, `polity-objects`,
-  and the ways to concepts of `documents` and `person-objects` for narrower concepts), and keeps
-  the answers while the server runs. `compileQuery` then needs no requests, which makes it testable with
-  snapshots.
+  (`thesaurus-objects`, `person-objects`, `ship-objects`, `organization-objects`,
+  `polity-objects`), and keeps the answers while the server runs. `compileQuery` then needs no
+  requests, which makes it testable with snapshots.
+- **A concept is searched with the concepts below it that the texts are tagged with.** The text
+  has a token for a concept itself and none for what is above it, so a search for a group names
+  every concept of the group. The search server takes small requests (requestSize.server.ts),
+  and a group of the thesaurus has up to thousands of concepts. `getThesaurus`
+  (`elasticsearch/thesaurus.server.ts`) reads the thesaurus (some 9,300 concepts with the ways
+  to them, in two requests) and counts for each concept the documents that are tagged with it
+  (as many small searches, sent together through `searchTogether`), in about a second, and
+  keeps both for an hour. `findTaggedWithBelow` gives a concept with the tagged concepts below
+  it: on 10 December 2026, 1,478 of the concepts were tagged in the first 3,166 documents. The
+  index can't list its tokens (`_terms_enum` is closed, and the field has no values to count),
+  and a pattern over the ids does not fit (`index.max_regex_length` is 1,000). A group that
+  still names more concepts than a request takes is not searched as one: the search says so,
+  and the tree of the + menu lists it without a number, to open (decision 390).
 - **The Elasticsearch client is handed in.** `indices/documents/index.ts` is also loaded in the
   browser (the server functions validate with the list of indexes), so nothing it imports may
   import the client. The server function passes it: `index.compile(query, { elastic, expansions })`.
@@ -512,9 +556,6 @@ packages/search/src/
   translation: some have an empty one. It is a wildcard inside two negations (`unmarked`), so
   that the index marks no word of the translation for it (DECISIONS.md, decision 374).
   `findTranslationField` gives the field to the code that asks for snippets.
-- **The occupations below an occupation** are read from the ways of the persons
-  (`personOccupation.tree`) as well as those of the documents: the index of 9 December has no
-  ways to the occupations of a document (`professionIdPaths` is empty; DECISIONS.md, decision 359).
 - **An answer of a part of the index is a failure.** When a part of the index fails,
   Elasticsearch answers with the results of the other parts. `failIfNotWhole`
   (`elasticsearch/searchMessages.ts`) fails the result list and the snippets for such an
@@ -728,7 +769,7 @@ packages/search/src/
   `Batavia,Ceylon`. `utils/wildcards.ts` reads a wildcard pattern for both (`rewriteWildcards`).
   A result shows each settlement of its document as a tag of its own (`toDocumentResult`).
 - **The settlements are on the globe of the Documents tab**, each as large as its number of
-  documents. The index has their names, not their places: `places/settlementPlaces.ts` reads the
+  documents, as the places of every other tab are as large as their number of results. The index has their names, not their places: `places/settlementPlaces.ts` reads the
   place of each from `data/settlementPlaces.json`, which `settlements:build`
   (`places/build/settlements.ts`) makes from the records of the documents. `WorldMap` of
   `@globalise/map` takes a radius per place for it (`placeRadius` as a function). The pointer and
@@ -737,6 +778,9 @@ packages/search/src/
 - **The globe** (`ResultsGlobe.tsx`) is the last of the facets of a tab whose definition has
   `globe`, the key of its place facet. `resultPoints.server.ts` counts the places of the results as
   the facet does, and `locateValues` gives each its coordinates: of its record, or of GeoNames.
+  A dot is sized by the number of results of its place (`toSizedRadius`): its area is as many
+  times that of the smallest dot as the place has results, where that fits in 16 pixels, and
+  else its share of the place with the most.
   Of a tree every level is a place, so a dot is a place with the places within it, and a place
   with two ways to it is one dot. `@globalise/map` draws them. A click sets the facet to that
   place, so the chip and the url are those of the facet. The Places tab has a facet for it that
@@ -1462,7 +1506,8 @@ packages/app/src/server.ts  sends /api/mcp-log to it, before the router
   they mark. They are skipped in `pnpm test`; run them with
   `LIVE_INDEX=true pnpm vitest run packages/search/src/indices/documents/documentsQuery.live.spec.ts`.
   `suggestions/suggestions.live.spec.ts` does the same for the suggestions. The first also
-  checks that every example of the + menu finds documents.
+  checks that every example of the + menu finds documents. Both expect a complete index: on
+  one that is still being filled the checks that need documents of later years fail.
 - **End-to-end tests** (Playwright, `packages/e2e/src/*.e2e.ts`): run with
   `pnpm --filter @globalise/e2e exec playwright test` against the live index. The config starts the
   app at `http://localhost:5173` (`E2E_URL`) unless it already runs.
@@ -1495,7 +1540,14 @@ packages/app/src/server.ts  sends /api/mcp-log to it, before the router
   - `queryBuilder`: the + menu of task 9: what it lists, the second level of a thing with its
     fields, ways and tree, what an item writes at the cursor and around a selection, the
     suggestions that follow, a query built by clicking, the examples, the search guide, the
-    keyboard, a phone-width screen.
+    keyboard, a phone-width screen. `queryBuilderPage.ts` has what both files find the menu by.
+  - `queryBuilderFinds`: everything that the + menu offers finds something (task 26). The
+    example of every item and of every field of a thing, every way to search a mention, every
+    event class under each category, the kinds of concepts with the concepts right below them,
+    and the tree of every field that has one: each is clicked and searched, and has to list a
+    result. A page is opened with a phrase that finds nothing first, so that a result is one of
+    what the menu wrote. The items are read from the menu; the tests run side by side and take
+    about three minutes.
   - `queryReading`: the line of task 10: the sentence under the bar, what it follows (the typing,
     the + menu, the back button), no line for an error or on another tab, the page that stays
     where it is, the description of the bar, a phone-width screen.

@@ -31,17 +31,17 @@ const toYears = (date: string) => (date.match(/\d{4}/g) ?? []).map(Number);
  * first of them is here without its region, as task 3 has it.
  */
 describe('the worked examples of #122', () => {
-  it('payments near Batavia in 1680-1690: documents of those years, with Batavia and the payment marked', async ({ page }) => {
-    await searchFromBar(page, '(place:Batavia event:Payment)~5 year:1680-1690');
+  it('arrivals near Batavia in 1680-1690: documents of those years, with Batavia and the arrival marked', async ({ page }) => {
+    await searchFromBar(page, '(place:Batavia event:Arriving)~5 year:1680-1690');
 
     await expect(resultTab(page, 'Documents')).toHaveAttribute('aria-selected', 'true');
-    await expect(queryReading(page)).toHaveText('Documents with “Batavia” (as a place) within 5 words of a payment, from 1680–1690');
+    await expect(queryReading(page)).toHaveText('Documents with “Batavia” (as a place) within 5 words of the event “Arriving”, from 1680–1690');
     await expect(results(page)).toHaveCount(10);
     expect(toNumber(await tabCount(page, 'Documents'))).toBeGreaterThan(100);
     // Words near each other are about the text of documents: no other tab searches them
     expect(await tabsNotSearched(page)).toEqual(tabLabels.filter((label) => label !== 'Documents'));
 
-    // Both sides are marked: the place, and the word of the payment next to it
+    // Both sides are marked: the place, and the word of the arrival next to it
     await expect(marks(page).filter({ hasText: /^batavia$/i }).first()).toBeVisible();
     await expect(marks(page).filter({ hasNotText: /batavia/i }).first()).toBeVisible();
     // Every document has a date that overlaps the years

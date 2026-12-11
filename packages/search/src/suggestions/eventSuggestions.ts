@@ -6,9 +6,9 @@ const field = 'event';
 const categoryPrefix = 'category:';
 
 /**
- * The event types and categories whose English or Dutch label fits the text: `betaling` finds
- * Payment and its category Possession, trade, finances; `trade` the category. Without a text: the categories,
- * as a way in.
+ * The event classes and categories whose English or Dutch label fits the text: `aankomst` finds
+ * Arriving and its category Movement & transport; `trade` the class and the category. Without a
+ * text: the categories, as a way in.
  */
 export function findEvents(text: string): FoundSuggestion[] {
   if (!text.trim()) {
@@ -27,7 +27,7 @@ export function findEvents(text: string): FoundSuggestion[] {
   return [...types.map(toTypeSuggestion), ...categories.map(toCategorySuggestion)];
 }
 
-/** What is above and below an event type or category: a type has its category, a category its types */
+/** What is above and below an event class or category: a class has its category, a category its classes */
 export function getEventHierarchy(id: string): Hierarchy | undefined {
   if (id.startsWith(categoryPrefix)) {
     const key = eventCategoryKeys.find((category) => category === id.slice(categoryPrefix.length));
@@ -41,7 +41,7 @@ export function getEventHierarchy(id: string): Hierarchy | undefined {
   const eventType = eventTypes.find(({ type }) => type === id);
   return eventType && {
     of: toTypeSuggestion(eventType),
-    broader: eventType.category ? [toCategorySuggestion(eventType.category)] : [],
+    broader: [toCategorySuggestion(eventType.category)],
     narrower: [],
   };
 }
@@ -54,8 +54,10 @@ function toTypeSuggestion({ type, label, dutchLabel, category, isState }: EventT
     id: type,
     label,
     also: dutchLabel,
-    value: type,
-    paths: category ? [[{ id: `${categoryPrefix}${category}`, label: eventCategories[category].label }]] : [],
+    // By its name in the ontology, where that is a word: `event:Arriving`. Two classes have a sign
+    // in their name (`HavingInternalState+`), and are written by their label
+    value: /^\w+$/.test(type) ? type : label,
+    paths: [[{ id: `${categoryPrefix}${category}`, label: eventCategories[category].label }]],
     hasNarrower: false,
     isState: Boolean(isState),
   };

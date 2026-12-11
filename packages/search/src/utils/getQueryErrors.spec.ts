@@ -5,7 +5,7 @@ const messages = (source: string) => getQueryErrors(source).map(({ message }) =>
 
 describe(getQueryErrors.name, () => {
   it('has none for a query that can be searched', () => {
-    expect(getQueryErrors('(place:Batavia event:Payment)~5 peper')).toEqual([]);
+    expect(getQueryErrors('(place:Batavia event:Arriving)~5 peper')).toEqual([]);
     expect(getQueryErrors('')).toEqual([]);
   });
 
@@ -14,7 +14,7 @@ describe(getQueryErrors.name, () => {
   });
 
   it('has what the documents index can’t search', () => {
-    expect(messages('event:feest')).toEqual(['“feest” is not an event type or an event category.']);
+    expect(messages('event:feest')).toEqual(['“feest” is not an event class or an event category.']);
   });
 
   it('leaves the warnings out: they are searched', () => {

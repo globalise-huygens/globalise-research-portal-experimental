@@ -1,6 +1,6 @@
 import { parseSearchQuery } from '../fields/parseSearchQuery';
 import type { Client } from '@elastic/elasticsearch';
-import { searchTogether } from '../elasticsearch/requestSize.server';
+import { searchTogether, toTotal } from '../elasticsearch/requestSize.server';
 import { createTimedCache, oneHour } from '../elasticsearch/timedCache';
 import { documentsIndex } from '../fields/tabs';
 import compileQuery from '../indices/documents/compileQuery.server';
@@ -48,17 +48,4 @@ async function countAll(elastic: Client, sources: string[], known?: ResolvedQuer
     counts[index] = toTotal(responses[position]);
   });
   return counts;
-}
-
-/**
- * The number of hits of one search of an `_msearch`. Elasticsearch answers a search that failed
- * with an error in its place; that is a failure here, so that it is not shown, and not kept, as
- * "nothing found". A search that was not sent (`searchTogether`) has no answer, and no hits.
- */
-export function toTotal(response: unknown): number {
-  const { error, hits } = (response ?? {}) as { error?: { reason?: string }; hits?: { total?: number | { value: number } } };
-  if (error) {
-    throw new Error(`A count failed: ${error.reason ?? 'unknown reason'}`);
-  }
-  return typeof hits?.total === 'number' ? hits.total : hits?.total?.value ?? 0;
 }

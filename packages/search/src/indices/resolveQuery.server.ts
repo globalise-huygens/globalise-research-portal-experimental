@@ -4,14 +4,11 @@ import type {
   AggregationsStringTermsAggregate, AggregationsStringTermsBucket, QueryDslQueryContainer,
 } from '@elastic/elasticsearch/lib/api/types';
 import { findSchemeLabels } from '../elasticsearch/describeValues';
-import { escapeRegex } from '../elasticsearch/escapeRegex';
 import { hasText, isFilterText } from '../elasticsearch/facetItems';
+import { findTaggedWithBelow, getThesaurus } from '../elasticsearch/thesaurus.server';
 import { createTimedCache, oneHour } from '../elasticsearch/timedCache';
-import {
-  type ConceptPaths, type DocumentsSearch, findField, findSearch, type RecordIndex, type RecordsSearch,
-} from '../fields/fieldRegistry';
+import { type DocumentsSearch, findField, findSearch, type RecordIndex, type RecordsSearch } from '../fields/fieldRegistry';
 import { defaultTab, isRecordsTab, tabDefinitions, type Tab } from '../fields/tabs';
-import { toLevels, toThesaurusId } from '../hierarchy/paths';
 import { isOwnRecord, toLookupKey, toPillValue, toRecordId, type PillValue } from './pills';
 import type { RecordReference, ResolvedConcepts, ResolvedQuery } from './resolvedQuery';
 
@@ -56,8 +53,8 @@ export default async function resolveQuery(elastic: Client, query: TreeQuery, ta
 }
 
 type Lookups = {
-  // `narrower`: where the concepts below a concept are read
-  concepts: { key: string; narrower: readonly ConceptPaths[]; value: PillValue }[];
+  // `narrower`: with the concepts below a concept that the texts are tagged with
+  concepts: { key: string; narrower: boolean; value: PillValue }[];
   names: { key: string; records: RecordIndex; value: PillValue }[];
   // The records themselves, for the records that name them
   records: { key: string; records: RecordIndex; value: PillValue }[];
@@ -67,7 +64,7 @@ type Lookups = {
 
 // What a tab needs to know of a pill before it can search it
 type Lookup =
-  | { narrower: readonly ConceptPaths[] }
+  | { narrower: boolean }
   | { records: RecordIndex; as: 'names' | 'records' }
   | { labelled: string; text: string }
   | undefined;
@@ -81,12 +78,20 @@ function toLookup(field: string, value: PillValue, tab: Tab): Lookup {
 function toDocumentsLookup(search: DocumentsSearch | undefined, value: PillValue): Lookup {
   switch (search?.by) {
     case 'concept':
-      // Only the concept ids in the text need the narrower concepts: the paths of a document include them
-      return { narrower: search.token ? search.narrower ?? [] : [] };
+      // A wildcard in a field with classes is about the words of their mentions, not about the
+      // labels of concepts: `profession:*coopm*` is a word in an occupation
+      if (search.classes && value.kind === 'text' && value.pattern) {
+        return undefined;
+      }
+      // Only the concepts in the text need the narrower concepts: the paths of a document include them
+      return { narrower: Boolean(search.inText) };
     case 'names':
       return { records: search.records, as: 'names' };
-    case 'annotation':
-      return search.records && !search.idToken && value.kind === 'record' ? { records: search.records, as: 'names' } : undefined;
+    case 'mention':
+      // The spellings of a picked record, where it is found by them
+      return search.records && (search.names || !search.link) && value.kind === 'record'
+        ? { records: search.records, as: 'names' }
+        : undefined;
     default:
       return undefined;
   }
@@ -103,7 +108,7 @@ function toRecordsLookup(search: RecordsSearch | undefined, value: PillValue): L
     // The ways of a record have every concept above its own: only the concepts themselves are looked up
     case 'concept':
     case 'conceptRecord':
-      return { narrower: [] };
+      return { narrower: false };
     case 'names':
       return { records: search.records, as: 'names' };
     case 'link':
@@ -172,19 +177,16 @@ function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concept
 }
 
 /**
- * The concepts of a pill, with the concepts below them, read from the ways that the indexes hold
- * (`narrowerIn`). Only the text of the documents needs those: it holds a token per concept. The
- * ways of a document or record have every concept above its own, so they are searched by the
- * concept alone.
+ * The concepts of a pill, and with `narrower` the concepts below them that the texts are tagged
+ * with (elasticsearch/thesaurus.server.ts). Only the text of the documents needs those: it has a
+ * token per concept. The ways of a document or record have every concept above its own, so they
+ * are searched by the concept alone.
  */
-async function findConcepts(elastic: Client, narrowerIn: readonly ConceptPaths[], value: PillValue): Promise<ResolvedConcepts> {
+async function findConcepts(elastic: Client, narrower: boolean, value: PillValue): Promise<ResolvedConcepts> {
   const ids = value.kind === 'record'
     ? [toRecordId(value.id).localId]
     : await cached(`conceptIds|${toLookupKey('', value)}`, () => findConceptIds(elastic, value));
-  const narrower = ids.length > 0
-    ? await Promise.all(narrowerIn.map((paths) => findNarrower(elastic, paths, ids)))
-    : [];
-  return { ids, withNarrower: [...new Set([...ids, ...narrower.flat()])] };
+  return { ids, withNarrower: narrower && ids.length > 0 ? findTaggedWithBelow(await getThesaurus(elastic), ids) : ids };
 }
 
 // The concepts with this label. A concept whose label is exactly the text goes before concepts that
@@ -202,22 +204,6 @@ async function findConceptIds(elastic: Client, value: Extract<PillValue, { kind:
   }));
   const exact = concepts.filter(({ labels }) => labels.includes(normalize(value.text)));
   return (exact.length > 0 && !value.pattern ? exact : concepts).slice(0, maxConcepts).map(({ id }) => id);
-}
-
-// The concepts below the given ones, read from the ways to concepts that the index holds. A way
-// names a concept by its id, with or without `thesaurus:` before it
-async function findNarrower(elastic: Client, { index, field }: ConceptPaths, ids: string[]): Promise<string[]> {
-  const result = await elastic.search({
-    index,
-    size: 0,
-    aggs: { paths: { terms: { field, size: 10000, include: `.*(${ids.map(escapeRegex).join('|')}).*` } } },
-  });
-  const buckets = (result.aggregations?.paths as AggregationsStringTermsAggregate | undefined)?.buckets as AggregationsStringTermsBucket[] | undefined;
-  return (buckets ?? []).flatMap((bucket) => {
-    const path = toLevels(bucket.key as string).map(toThesaurusId);
-    const from = path.findIndex((id) => ids.includes(id));
-    return from < 0 ? [] : path.slice(from + 1);
-  });
 }
 
 // Every spelling of a picked record, or of the records with a name

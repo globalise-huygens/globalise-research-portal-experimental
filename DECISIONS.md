@@ -8030,3 +8030,253 @@ and those of task 27 are 397 and 398, on their own branches (PRs #71 and #74).
   page anew, and its own test finds the snippet in the middle. To look at: whether the room that
   the snippets above keep changed with a merge of upstream main.
 
+
+## Task 26: the documents index of 10 December 2026, the + menu by thing, and sized dots (10 December 2026)
+
+Lodewijk, on 10 December: a new index is being built, `annotated-documents.2026.12.10`, whose
+`annotatedText` has the classes of the entities and the events and links to the reference data;
+confirm, and make the search work with it, so that it can go live when the index is complete. The
++ menu is to follow it: its Mentions as the entity tabs are (Person, Place, Ship, Organisation and
+polity, Concept, Event), with at the second level what the texts tag of each; Event as the seven
+categories with their events, dynamic and static; Concept as the thesaurus to explore, from the
+top entries that are tagged, not split into too many. Not in the text: country, voyages, "active
+as". An end-to-end check that every item of the + menu finds something. And two smaller things:
+advice on a better name for "Map" in the filters of the documents, and the circles of the globes
+of the other tabs sized by their number, as on the Documents tab. Branch
+`search-vibe-26-annotation-tokens`, in the worktree `../grp-experimental-annotation-tokens`.
+
+### 385. What was there: upstream, and the index of 10 December
+
+- **Upstream.** `main` is at 34a3c0c4: four commits ahead of what search-vibe has (#396, the
+  navigation of the table of contents of the viewer; nothing of the search). To merge through a
+  PR of its own. No open or merged PR follows the new index: #409 (merged, in search-vibe since
+  decision 384) is the date fields of the index of 9 December. Open PRs near this code: #414
+  (BasLee: `toHierarchyFacetTree` in a file of its own; the facet trees, not touched here),
+  #192 (draft: the globe of the places of a person, in `@globalise/map`, which this task does
+  not change), #394 (draft: the highlighting of events in the viewer, by category), #281 and
+  #282 (drafts: the query guide).
+- **The index** was created at 10:59 UTC and is being filled: 880 documents at 11:08, 3,877 at
+  12:50 (of 51 inventory numbers, up to 1689), of the 337,830 of the index of 9 December. At
+  that pace it takes days; whether this is a first part or the whole run is a question for the
+  indexing. Everything below was counted in the 929 documents of 11:10 (506,313 tagged words).
+- **The mapping** is that of 9 December, with `settlementId` (keyword; empty in every document)
+  and `translation` now with the analyzer of the text, offsets and a word count
+  (`translation.tokenCount`). `professionIdPaths` is still empty.
+- **The tokens of a tagged word**, as before one word per annotation:
+
+  | Token | What | Words |
+  | --- | --- | --- |
+  | `ner:<Type>` | the seven types of 9 December | 360,970 |
+  | `nerClass:<class>` | 15 classes: `per_name`, `loc_name`, `cmty_quant`, `prf`, `cmty_name`, `date`, `ship_type`, `per_attr`, `ship`, `doc`, `loc_adj`, `org`, `cmty_qual`, `eth_rel`, `status` | 348,540 |
+  | `events:<Class>` | a class of the event ontology; 74 of the 75 occur (not `Mutiny`) | 161,712 |
+  | `eventClass:thesaurus:<id>` | the category of that class: one of seven concepts of the thesaurus | 161,712 |
+  | `thesaurus:<id>` | the concept that the word is linked to | 98,917 |
+  | `place:<id>` | the place | 27,476 |
+  | `person:<id>` | the person | 1,202 |
+  | `ship:<id>` | the ship | 227 |
+  | `group:<id>` | the organisation (only `ORG_1`, the Company) | 44 |
+  | `polity:<id>` | the polity | 3 |
+
+  The 28 event types of decision 186 are gone, and so are `placeId:` and `personId:`. The names
+  are not those that decision 372 suggested (`events:` holds the class, `eventClass:` the
+  category); Lodewijk: they are final.
+- **Every class of an event is in one category**, and the seven concepts have the labels that the
+  search had for the categories; their records list the classes of each (`identifier`).
+- **How much is linked**, per class: ship types 93%, occupations 71%, person attributes 69%,
+  documents 66%, ethno-religious appellations 61%, commodities 57%, place names 53%,
+  organisations 42% (to the type of organisation), words derived from a place name 27%, names of
+  persons 2%, names of ships 2%. A word can have more than one link of a kind (3,458 words two
+  concepts, 22 two places).
+- **Whether the links lead to a record**: 1,052 of 1,053 concepts, 364 of 368 places, both
+  polities and the organisation; 32 of 45 persons (not `GM_Femke_…` and `Madison_persons_…`,
+  27 of 1,202 mentions) and 10 of 29 ships (not 19 of the 20 `leenstra_ship…`, 175 of 227
+  mentions). For the indexing or the reference data.
+
+### 386. A field of what is tagged is a class of mentions
+
+- The registry said for a field in which type of annotation its words are (`ner:Person` for
+  `person:`, `profession:` and `role:` alike). It now says in which classes
+  (`by: 'mention'`, `classes`): `person:` is the names of persons, `place:` the names of places,
+  `ship:` the names of ships, `organisation:` what is tagged as an organisation, `origin:` the
+  words that are derived from the name of a place (labelled "Associated place", as Lodewijk
+  calls it; also written `associated:`).
+- **New fields** for the classes that had none: `attribute:` (`per_attr`), `shiptype:`
+  (`ship_type`), `commodity:` (`cmty_name` and `cmty_qual` together, as he asked) and
+  `document:` (`doc`: a document that a text mentions; labelled "Document reference", next to
+  `doctype:` for the type of a document itself). `profession:`, `status:` and `identity:` are
+  the classes `prf`, `status` and `eth_rel`.
+- **Gone**: `role:` (the words inside anything of a person; `profession:` and `attribute:` now
+  have those) and `voyage:` (he: the texts have no voyages; `Voyage` is an event class). A query
+  with one of them says that it is no field.
+- **"Any …" is a class**: `profession:*` is every tagged occupation, where it was every tagged
+  person. The line under the bar reads it so ("any occupation"), and every such field can follow
+  `NOT IN`.
+- **A typed value of a kind of concepts is two things**: the concepts with that label, with what
+  is below them, and the word itself inside a mention of the class, linked or not. Between a
+  third and nearly all of a class is not linked (commodity qualities 97%), and those words were
+  out of reach. A wildcard is about the words alone (`profession:*coopm*`): looked up as labels,
+  it named too many concepts for one request. A picked concept is its concept alone.
+- **The earlier fields** still work where they can: `type:place` is every word of the type
+  (`ner:Place`: names and derived words), `placeId:` the links to places, `personId:` those to
+  concepts.
+- **Not built, and a question**: fields for the two classes that are left, `cmty_quant`
+  (quantities) and `date`. And `org` is linked to the type of the organisation (a concept, 42%),
+  which no field searches by itself; `concept:` finds it.
+
+### 387. A picked record: where the text is linked to it, and for most kinds by its spellings too
+
+- **A place** is found where a place name is linked to it (`place:<id>` inside `loc_name`), as it
+  was by `placeId:`. The link is also on the words that are derived from the name, which
+  `origin:` finds; `place:` no longer finds those.
+- **A person, a ship and an organisation** are found where a name is linked to them and by every
+  spelling of their record inside a name of their kind, as before. 2% of the names of persons
+  and ships are linked: the link alone would find next to nothing, and it finds the mentions in
+  another spelling than the record has.
+- **A polity** was "place mentions with its names". It is now the organisations and the places
+  (`org`, `loc_name`, `loc_adj`) with its names, and where a word is linked to a picked polity.
+  The notice above the results says so.
+- **Not chosen**: the spellings for a place too. More than half of the place names are linked,
+  and a name without a link is as often another place with that name.
+
+### 388. The events are the event ontology (overwrites decision 186 where it has the 28 types, and answers 369 and 371)
+
+- `fields/annotationTypes.ts` has the 75 classes with their English and Dutch label, their
+  category and whether they are static, from the content page `event-ontology` (57 dynamic, 18
+  static). The English label is the name of the class in words ("Being at a place").
+- **A category is one token** (`eventClass:thesaurus:<id>`), so `event:"Movement & transport"`
+  is exact and small, and "any event" is the seven of them.
+- **Two classes have a sign in their name** (`HavingInternalState+`, `-`), which the query
+  language does not take in a word: they are labelled "Improved state" and "Deteriorated
+  state", after their Dutch labels, and written by that label.
+- **The line under the bar** reads a class by its label: "the event “Arriving”". "A payment"
+  read well for the old types; "an arriving" does not.
+- `event:Payment` and the other old types are no events now: the bar says so. A payment is
+  `event:"Financial transaction"` or `event:betaling`.
+
+### 389. The concepts below a concept come from the thesaurus, and only those that are tagged
+
+- **The problem.** The text has a token for a concept and none for what is above it, so a group
+  is searched by naming every concept in it. The search server takes requests of 10,000 bytes
+  (decision 343): some 400 concepts. The search read the concepts below a concept from the ways
+  of the persons (decision 359), which have no commodities, ship types or documents. The
+  thesaurus has all of them: 9,335 concepts, with 4,099 below *commodities* and 2,314 below
+  *occupations by activity group*.
+- **What did not work.** A pattern over the first letters of the ids, in place of a list:
+  `index.max_regex_length` is 1,000 characters. Asking the index which tokens it has:
+  `_terms_enum` is closed by the server in front of it, and the field can't be aggregated.
+- **What does**: the search keeps the thesaurus (`elasticsearch/thesaurus.server.ts`): every
+  concept with its label and the ways to it, read in two requests, and for each the number of
+  documents that are tagged with it, which is 9,335 small searches sent together, in under a
+  second on the full index (300 of them take 0.05 s). Kept for an hour. A search for a concept
+  names it and the concepts below it that a text is tagged with: 1,478 of the 9,335 in the
+  first 3,166 documents.
+- **What it replaces**: the ways of the documents and the persons as the source of the
+  hierarchy (the aggregations with patterns in `conceptSuggestions.server.ts` and
+  `resolveQuery.server.ts`). The suggestions read where a concept sits from the same thesaurus.
+- **What is left**: a group that names more tagged concepts than a request takes. Today that
+  is *commodities* as a whole. Such a group has no number in the tree and no "All of …"; it is
+  opened, and "any commodity" (`commodity:*`) is one level up. As the index fills, more groups
+  may get there; when the server takes large requests again (decision 343), none.
+- The first search for a concept after an hour waits a second for the thesaurus. Not warmed up
+  at the start of the server: a failure there would stop it.
+
+### 390. The + menu: the mentions as the tabs, and the thesaurus from the kinds that are tagged
+
+- **The things** are Person, Place, Ship, Organisation / polity, Concept, Event
+  (`mentionThings`), and a field says which it is listed with (`listedWith`, in place of
+  `partOf`): `origin:` with Person and Place, `organisation:` and `polity:` with Place and with
+  Organisation / polity, as he listed them.
+
+  | Thing | Fields |
+  | --- | --- |
+  | Person | `person:` `profession:` `attribute:` `identity:` `status:` `origin:` |
+  | Place | `place:` `origin:` `organisation:` `polity:` |
+  | Ship | `ship:` `shiptype:` |
+  | Organisation / polity | `organisation:` `polity:` |
+  | Concept | `concept:` `commodity:` `document:` |
+  | Event | `event:` |
+
+- **Concept** opens the thesaurus from seven kinds: Occupations, Person attributes, Ethnic,
+  religious and caste categories, Statuses, Ship types, Commodities, Documents. A kind is a
+  field with `roots` in the registry, the concepts at the top of what it is about:
+
+  | Kind | Tops of the thesaurus |
+  | --- | --- |
+  | Occupations | occupations by activity group, occupations by context, rank, professions [South Asia Glossary], occupations [Japan Glossary] |
+  | Person attributes | form of address, human being, identity, people by relationship |
+  | Ethnic, religious and caste categories | religious group, ethnicity, demonym, caste, and those of the two glossaries |
+  | Statuses | status |
+  | Ship types | watercraft |
+  | Commodities | commodities, commodity [South Asia Glossary], commodities [Japan Glossary] |
+  | Documents | document |
+
+  A kind with one top starts right below it. What is picked below a kind is a pill of its
+  field, and the kind itself is `field:*`. The tops are named by id in the registry: the
+  thesaurus has more at its top than the texts are tagged with (*active as*, *relationship*,
+  *unclassified*), and a class is spread over several.
+- **Person attributes is a kind that he did not name.** He listed `per_attr` among the classes
+  of the concepts, and its words are linked to tops that none of the six kinds has. To take out
+  if seven is one too many.
+- **Only what is tagged is in the tree**, at most sixty of a level, the most tagged first
+  (the list of the bar keeps eight).
+- **A row "Reference data"** has `country:`, `scheme:` and `collection:`: no text is tagged with
+  them, so they left the mentions, and they are not about a document. The menu still has
+  everything that one can search with (task 9).
+- "Active as" is a top of the thesaurus that the tree no longer has; `voyage:` is gone (386).
+
+### 391. The dots of the globe are sized on every tab (adds to decision 367)
+
+- Every place of the globe comes with its number of results, and its dot is sized by it; a place
+  with two ways to it has the most of the two.
+- **The size**: the area of a dot is as many times that of the smallest as its place has
+  results, up to 16 pixels for the place with the most; when that does not fit, the share of the
+  most, as on the Documents tab. So two persons are not a dot of 16 pixels. The smallest dot is
+  2 to 4 pixels by the number of places, as the dots were.
+- A region is a large dot: it has everything within it, as its row in the filter does.
+- **The name "Map"** (advice, nothing changed): on the Documents tab the dots are the
+  settlements that the documents were sent from, not the places in them, which "Map" does not
+  say. "Settlement map" there, next to the Settlement filter, and "Place map" on the other
+  tabs, next to their Place filter.
+
+### 392. The end-to-end check of the + menu, and what it found
+
+- `queryBuilderFinds.e2e.ts` clicks through the menu and searches: the example of every item
+  and of every field of a thing, every way to search a mention (any of the kind, a word in the
+  mentions, a known record), every
+  event class under each category with all of the category, the seven kinds of concepts with
+  the concepts right below them, and the first value of the tree of every field with one. Each
+  has to list a result: on the Documents tab, or for the three fields of reference data on the
+  tab of their records. A page starts from a phrase that finds nothing, so that a result is one
+  of what the menu wrote. 18 tests, three minutes with four workers.
+- **Not all of the tree**: below the first level under a kind the tree is as deep as the
+  thesaurus.
+- **Found**: a wildcard of one letter in a mention (`person:*e*`) is answered by the search
+  server with an error of its own ("expanded to too many terms"), which the page shows as it
+  is. It was so before this task. Not changed here; to do: the message of a wildcard that is too
+  broad.
+- **The examples of the menu** find something in the first documents of the index too:
+  `"schepen ende jachten"`, `p?per`, `peper AND nagelen`, `place:Bantam`, `year:1610-1620`,
+  `settlement:Bantam`.
+
+### 393. Not done, and what waits for the complete index
+
+- **The numbers in MANUAL.md** for what is tagged have "–": they are counted when the index is
+  complete (the queries are in the tables).
+- **The end-to-end tests as a whole** expect documents of every period (Batavia in 1680–1690,
+  Hendrick Swaardecroon), and the live specs too. On the index as far as it is filled: the new
+  test 18 of 18; the menu and the suggestions 84 of 89, the five on documents that are not
+  there yet (a second "Jakarta" without documents among ten suggestions, the documents of a
+  picked person, a list of ten); the live specs 74 of 81, the seven for the same reason. To
+  run in full before the search goes live.
+- **`settlementPlaces.json`** is that of 9 December: the 26 settlements that the new index has
+  so far are in it. To make again when the index is complete (`settlements:build`).
+- **The code that repairs repeated text** stays (decision 361).
+- **The MCP server** (`globalise-mcp`) needs the same tokens before the alias moves.
+- **Upstream main** is four commits ahead (385): a merge of its own.
+
+### 394. Checks of task 26
+
+- `pnpm build`: the unit tests, type-check, lint (0 errors) and the build of the app.
+- By hand on the dev server (port 5199): the + menu with each thing open, the tree of the
+  concepts and of the events, `(place:Bantam event:Arriving)~5` with both sides marked in the
+  snippets, a picked commodity, and the globes of the Persons, Places, Ships and Documents tabs.

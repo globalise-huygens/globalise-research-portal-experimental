@@ -3,7 +3,7 @@ import { getQuery } from '@knaw-huc/searchfield';
 import type { QueryDslQueryContainer } from '@elastic/elasticsearch/lib/api/types';
 import elastic from '../../elasticsearch/client.server';
 import { parseAnnotatedText, type AnnotatedSegment } from '../../elasticsearch/parseAnnotatedText';
-import { toAnnotationToken } from '../../fields/annotationTypes';
+import { eventCategories, toAnnotationToken } from '../../fields/annotationTypes';
 import { canSearch, fieldRegistry } from '../../fields/fieldRegistry';
 import { getItems, getMenu } from '../../queryBuilder/menu';
 import { getSearchQuery } from '../../elasticsearch/elastic.server';
@@ -59,12 +59,12 @@ const isMarked = (segment: AnnotatedSegment) => segment.annotations.some((annota
 const hasType = (segment: AnnotatedSegment, type: string) => segment.annotations.includes(toAnnotationToken(type));
 
 describeLive('the worked examples of #122, section 4', () => {
-  it('finds payments near Batavia in 1680-1690', async () => {
-    const query = await compile('(place:Batavia event:Payment)~5 year:1680-1690');
+  it('finds arrivals near Batavia in 1680-1690', async () => {
+    const query = await compile('(place:Batavia event:Arriving)~5 year:1680-1690');
     const found = await marks(query);
 
     expect(found.some((mark) => hasType(mark, 'Place') && /batavia/i.test(mark.value))).toBe(true);
-    expect(found.some((mark) => hasType(mark, 'Payment'))).toBe(true);
+    expect(found.some((mark) => hasType(mark, 'Arriving'))).toBe(true);
     expect(await count(outsideYears(query, 1680, 1690))).toBe(0);
   }, timeout);
 
@@ -73,7 +73,7 @@ describeLive('the worked examples of #122, section 4', () => {
 
     const batavias = found.filter((mark) => /batavia/i.test(mark.value));
     expect(batavias.length).toBeGreaterThan(0);
-    expect(batavias.filter((mark) => hasType(mark, 'Place'))).toEqual([]);
+    expect(batavias.filter((mark) => mark.annotations.includes('nerClass:loc_name'))).toEqual([]);
   }, timeout);
 
   it('finds a person by name', async () => {
@@ -82,14 +82,15 @@ describeLive('the worked examples of #122, section 4', () => {
     expect(found.every((mark) => /hendrick|swaardecroon/i.test(mark.value))).toBe(true);
   }, timeout);
 
-  it('finds a picked person by every spelling of the record', async () => {
-    const picked = '@{Person|https://id.globalise.nl/hdl:20.500.14722/person:Person_26454|Hendrick%20Swaardecroon}';
+  it('finds a picked person where a name is linked to the record, and by every spelling of it', async () => {
+    const picked = '@{Person|https://id.globalise.nl/hdl:20.500.14722/person:Person_26312|Jacques%20Specx}';
     const found = await marks(await compile(picked), 50);
 
-    // The record has four spellings; the text has "Hendrick Swaardecroon" and "Hendrik Swaardecroon" as a person
-    expect(found.every((mark) => /hendri|swaardecroon/i.test(mark.value))).toBe(true);
-    expect(found.some((mark) => /hendrik/i.test(mark.value))).toBe(true);
-    expect(await count(await compile(picked))).toBeGreaterThan(await count(await compile('person:"Hendrick Swaardecroon"')));
+    // A name that is linked to the record, or the words of a spelling of it, of which one is tagged as a name
+    expect(found.every((mark) => mark.annotations.includes('person:Person_26312') || /jacques|specx/i.test(mark.value))).toBe(true);
+    expect(found.some((mark) => mark.annotations.includes('person:Person_26312') && mark.annotations.includes('nerClass:per_name'))).toBe(true);
+    // More than the names that are linked: the spellings of the record too
+    expect(await count(await compile(picked))).toBeGreaterThanOrEqual(await count({ term: { annotatedText: 'person:Person_26312' } }));
   }, timeout);
 
   it('finds an occupation with its narrower occupations', async () => {
@@ -108,7 +109,7 @@ describeLive('the worked examples of #122, section 4', () => {
     const found = await marks(await compile('profession:"Military occupations"'));
 
     expect(found.length).toBeGreaterThan(0);
-    expect(found.every((mark) => mark.annotations.some((annotation) => annotation.startsWith('personId:')))).toBe(true);
+    expect(found.every((mark) => mark.annotations.some((annotation) => annotation.startsWith('thesaurus:')))).toBe(true);
   }, timeout);
 
   it('finds letters, documents from Ternate, and words with a wildcard', async () => {
@@ -194,7 +195,7 @@ describeLive('pills', () => {
   it('finds a picked place by its id', async () => {
     const found = await marks(await compile('@{Place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}'));
 
-    expect(found.every((mark) => mark.annotations.includes('placeId:GLOB2_894'))).toBe(true);
+    expect(found.every((mark) => mark.annotations.includes('place:GLOB2_894') && mark.annotations.includes('nerClass:loc_name'))).toBe(true);
   }, timeout);
 
   it('finds any ship, any event and an event category', async () => {
@@ -217,11 +218,32 @@ describeLive('pills', () => {
     expect(found.some((mark) => /mataram/i.test(mark.value))).toBe(true);
   }, timeout);
 
-  it('finds the place mentions of a polity by all its names', async () => {
-    const found = await marks(await compile('polity:Siam'));
+  it('finds the organisations and places with a name of a polity', async () => {
+    const found = await marks(await compile('polity:Johor'));
 
     expect(found.length).toBeGreaterThan(0);
-    expect(found.every((mark) => hasType(mark, 'Place'))).toBe(true);
+    expect(found.every((mark) => mark.annotations.some((annotation) => /^nerClass:(org|loc_name|loc_adj)$/.test(annotation)))).toBe(true);
+  }, timeout);
+
+  it('finds every mention of a kind, the words in one, and a concept with what is below it', async () => {
+    const any = await count(await compile('commodity:*'));
+    const cloves = await count(await compile('commodity:nagelen'));
+
+    expect(cloves).toBeGreaterThan(0);
+    expect(any).toBeGreaterThan(cloves);
+    expect(await count(await compile('commodity:witte'))).toBeGreaterThan(0);
+    expect(await count(await compile('profession:*coopm*'))).toBeGreaterThan(0);
+    // The words of the concept and of what is below it are marked, and those that are written
+    const found = await marks(await compile('shiptype:jacht'));
+    expect(found.every((mark) => mark.annotations.includes('nerClass:ship_type'))).toBe(true);
+  }, timeout);
+
+  it('finds the events of each of the seven categories, and a class by its Dutch label', async () => {
+    for (const { label } of Object.values(eventCategories)) {
+      expect(await count(await compile(`event:"${label}"`)), label).toBeGreaterThan(0);
+    }
+    expect(await count(await compile('event:aankomst'))).toBe(await count(await compile('event:Arriving')));
+    expect(await count(await compile('event:"Improved state"'))).toBeGreaterThan(0);
   }, timeout);
 
   it('finds metadata: title, year, inventory, archive', async () => {
@@ -253,10 +275,10 @@ describeLive('pills', () => {
     expect(translated).toBeGreaterThan(all * 0.99);
   }, timeout);
 
-  it('finds a status and an identity by the concept ids in the text', async () => {
-    expect(await count(await compile('status:weduwe'))).toBeGreaterThan(0);
-    expect(await count(await compile('ethnicity:Chinees'))).toBeGreaterThan(0);
-    expect(await count(await compile('(status:weduwe place:Batavia)~10'))).toBeGreaterThan(0);
+  it('finds a status and an identity by the concepts in the text', async () => {
+    expect(await count(await compile('status:slaaf'))).toBeGreaterThan(0);
+    expect(await count(await compile('ethnicity:moor'))).toBeGreaterThan(0);
+    expect(await count(await compile('(status:slaaf place:Banda)~10'))).toBeGreaterThan(0);
   }, timeout);
 });
 
