@@ -8,7 +8,7 @@ import { getPathLabel } from './labels.server';
 import { createTimedCache, oneHour } from './timedCache';
 import { validateFacets, getSearchQuery, GlobaliseSearchStateSchema } from './elastic.server';
 import type { FacetItem } from './facetItems';
-import { searchTimeout, toTimeoutMessage } from './searchMessages';
+import { failIfNotWhole, searchTimeout, toTimeoutMessage } from './searchMessages';
 import { findFacet, type HierarchyFacet, pathSeparator } from '../fields/facets';
 import { indexKeys, indices } from '../indices';
 
@@ -106,6 +106,7 @@ async function getHierarchyFacetItems(data: HierarchyFacetItemsRequest): Promise
   if (result.timed_out) {
     throw new Error(toTimeoutMessage(data.query));
   }
+  failIfNotWhole(result);
 
   const buckets = (result.aggregations?.items as AggregationsStringTermsAggregate)
     ?.buckets as AggregationsStringTermsBucket[] | undefined;

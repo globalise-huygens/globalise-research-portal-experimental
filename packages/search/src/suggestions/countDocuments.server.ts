@@ -12,8 +12,9 @@ const cached = createTimedCache({ maxAge: oneHour, maxEntries: 5000, maxKeyLengt
 /**
  * How many documents each query finds: a pill as it is written, `@{person|…|…}` or `event:Payment`.
  * The queries are compiled as the search compiles them, so the number is what picking the
- * suggestion will find. A query that can't be read or compiled counts as 0, and so does one that
- * is too large for the search server: the broadest group of concepts, with hundreds below it.
+ * suggestion will find. A text that is no query counts as 0, and so does a search that is too
+ * large for the search server. A lookup or a search that fails is a failure of all of them: no
+ * number is kept as 0 then.
  */
 export default function countDocuments(elastic: Client, sources: readonly string[]): Promise<number[]> {
   // The queries that are not counted yet join one request, which is sent when all have joined

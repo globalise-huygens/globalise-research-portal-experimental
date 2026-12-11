@@ -326,7 +326,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     // organisations and polities as one class
     name: 'organisation', aliases: ['organization', 'group'], label: 'Organisation', kind: 'object',
     shownAs: 'organisation', listedWith: ['place', 'organisation'],
-    explanation: 'An organisation in the text, such as a trading company or a council. Picked: the mentions linked to that organisation. Typed: the words inside a tagged organisation.',
+    explanation: 'An organisation in the text, such as a trading company or a council. Picked: the mentions linked to that organisation, which few are. Typed: the words inside a tagged organisation.',
     example: 'organisation:compagnie',
     search: {
       documents: { by: 'mention', classes: ['org'], link: 'group' },
@@ -467,7 +467,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   },
   {
     name: 'archive', label: 'Archive', kind: 'metadata',
-    explanation: 'Words in the description of the part of the archive that a document is in.',
+    explanation: 'A part of the description of the part of the archive that a document is in: these letters, anywhere in it, also inside a word.',
     example: 'archive:"kamer amsterdam"',
     // A picked part of the archive is the path to it, from the archive facet
     search: { documents: { by: 'keyword', field: 'archiveDescription', match: 'contains', picked: 'eadIdPaths.tree' } },

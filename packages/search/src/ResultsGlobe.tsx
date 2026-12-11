@@ -92,6 +92,8 @@ function PlacesOnGlobe({ stateKey, searchState }: ResultsGlobeProps & { searchSt
   return (
     <div data-test="results-globe" data-places={points.length}>
       <WorldMap ref={globe} className={classes.globe} places={places} placeRadius={placeRadius}
+        // The globe is for a pointer; the filter with the same places is a list for the keyboard
+        label={`Globe with the ${points.length === 1 ? 'place' : `${points.length.toLocaleString('en-US')} places`} of these results. The filter next to it lists them.`}
         // A card of its own for every place: each waits its own moment before it reads its record
         renderPopoverPlace={({ properties }) => <PlaceCard key={properties.value} uri={properties.uri} label={properties.label}/>}
         onClickPlace={({ properties }) => onSelect(new Set([properties.value]))}/>

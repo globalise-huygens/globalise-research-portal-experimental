@@ -1,5 +1,6 @@
 import { JSX, ReactNode } from 'react';
 import { Link } from 'react-aria-components';
+import { whenOpened } from './openedResult/whenOpened';
 import type { LinkedArtEntityType } from '@globalise/common';
 import { EntityBadge, EntityIcon, type EntityTagType } from '@globalise/design';
 import { EntityTypeBadge } from '@globalise/object-card';
@@ -71,7 +72,7 @@ export default function Result({
       <div className={classes.main}>
         <h2 data-test="result-title">
           {href
-            ? <Link ref={titleRef} href={href} onPress={onOpen} aria-current={isOpened || undefined} className={classes.titleLink}>{title}</Link>
+            ? <Link ref={titleRef} href={href} {...whenOpened(onOpen)} aria-current={isOpened || undefined} className={classes.titleLink}>{title}</Link>
             : title}
         </h2>
 

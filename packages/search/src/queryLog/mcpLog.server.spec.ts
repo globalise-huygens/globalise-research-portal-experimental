@@ -100,6 +100,21 @@ describe('createMcpLogHandler', () => {
     expect(await rows()).toEqual([]);
   });
 
+  it('stops reading a body that does not say its length once it is over the limit', async () => {
+    let chunks = 0;
+    // Sent in chunks, without an end: 256 kB at a time
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunks++;
+        controller.enqueue(new Uint8Array(256 * 1024));
+      },
+    });
+    const request = new Request('http://localhost/api/mcp-log', { method: 'POST', body, duplex: 'half' } as RequestInit);
+
+    expect((await handlerFor()(request)).status).toBe(413);
+    expect(chunks).toBeLessThan(20);
+  });
+
   it('keeps no more calls a minute than its limit', async () => {
     const handle = handlerFor({ maxPerMinute: 3 });
     await handle(post({ ...batch, calls: [call, call] }));

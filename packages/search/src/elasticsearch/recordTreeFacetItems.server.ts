@@ -10,7 +10,7 @@ import {
 } from './elastic.server';
 import type { FacetItemList } from './facetItems';
 import { toRequestBatches } from './requestSize.server';
-import { searchTimeout, toTimeoutMessage } from './searchMessages';
+import { failIfNotWhole, searchTimeout, toTimeoutMessage } from './searchMessages';
 import { findFacet, type RecordTreeFacet } from '../fields/facets';
 import { itselfQuery, maxLevels } from '../hierarchy/pathQueries';
 import { toLastLevel, toParentPath, toTreeLevel } from '../hierarchy/paths';
@@ -66,6 +66,7 @@ const recordTreeFacetItems = createServerFn({ method: 'POST' })
     if (found.timed_out) {
       throw stopped();
     }
+    failIfNotWhole(found);
     const toCounts = (name: string) => new Map(((found.aggregations?.[name] as AggregationsStringTermsAggregate | undefined)?.buckets as AggregationsStringTermsBucket[] | undefined ?? [])
       .map((bucket) => [bucket.key as string, bucket.doc_count]));
     const ofSearch = toCounts('levels');
@@ -114,6 +115,7 @@ async function countItself(
     if (answer.timed_out) {
       throw stopped();
     }
+    failIfNotWhole(answer);
     const itself = (answer.aggregations?.itself as AggregationsFiltersAggregate).buckets as Record<string, AggregationsFiltersBucket>;
     return Object.entries(itself).flatMap(([path, bucket]) => (bucket.doc_count > 0 ? [[path, bucket.doc_count] as const] : []));
   })]);

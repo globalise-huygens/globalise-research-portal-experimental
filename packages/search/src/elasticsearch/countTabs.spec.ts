@@ -11,7 +11,8 @@ import { searchTimeout } from './searchMessages';
 vi.mock('./requestLimit', () => ({ maxRequestBytes: 10_000 }));
 
 type Search = { index?: string; query?: object; size?: number };
-type Answer = { hits: { total: { value: number } } } | { error: object } | { timed_out: true; hits: { total: { value: number } } };
+type Answer = { hits: { total: { value: number } }; _shards?: { failed: number } } | { error: object }
+  | { timed_out: true; hits: { total: { value: number } } };
 
 const total = (value: number): Answer => ({ hits: { total: { value } } });
 const allIndexes = [documentsIndex, 'person-objects', 'place-objects', 'ship-objects', 'organization-objects', 'polity-objects',
@@ -148,6 +149,16 @@ describe('countTabs', () => {
     const counts = await countTabs(elastic, { query: parse('batavia') });
 
     expect(counts.find(({ tab }) => tab === 'documents')).toEqual({ tab: 'documents', count: null, failed: true });
+    expect(counts.find(({ tab }) => tab === 'persons')).toEqual({ tab: 'persons', count: null, failed: true });
+    expect(counts.find(({ tab }) => tab === 'ships')).toEqual({ tab: 'ships', count: 4 });
+  });
+
+  it('marks a count that a part of the index did not give: it is the number of the other parts', async () => {
+    const countTabs = await loadCountTabs();
+    const { elastic } = fakeElastic((index) => (index === 'person-objects' ? { ...total(10), _shards: { failed: 1 } } : total(4)));
+
+    const counts = await countTabs(elastic, { query: parse('batavia') });
+
     expect(counts.find(({ tab }) => tab === 'persons')).toEqual({ tab: 'persons', count: null, failed: true });
     expect(counts.find(({ tab }) => tab === 'ships')).toEqual({ tab: 'ships', count: 4 });
   });

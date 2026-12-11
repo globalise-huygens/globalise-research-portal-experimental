@@ -73,12 +73,12 @@ function toCount({ esIndex }: SearchIndexQuery, query: object): JoinedSearch {
 }
 
 // The number of hits of one search of the request, or null when that search failed, was stopped,
-// or was too large to send
+// was answered by a part of the index only, or was too large to send
 function toTotal(response: unknown): number | null {
-  const { error, timed_out: timedOut, hits } = (response ?? {}) as {
-    error?: unknown; timed_out?: boolean; hits?: { total?: number | { value: number } };
+  const { error, timed_out: timedOut, hits, _shards: shards } = (response ?? {}) as {
+    error?: unknown; timed_out?: boolean; hits?: { total?: number | { value: number } }; _shards?: { failed?: number };
   };
-  if (error || timedOut || hits?.total === undefined) {
+  if (error || timedOut || (shards?.failed ?? 0) > 0 || hits?.total === undefined) {
     return null;
   }
   return typeof hits.total === 'number' ? hits.total : hits.total.value;

@@ -31,12 +31,12 @@ export function queryReading(page: Page): Locator {
 
 /**
  * A sentence of the line under the bar as a pattern, for a query that was searched: a plain word
- * says how many spelling variants are searched with it, and that number is the expansion
- * service's. Write `+N` where the number is: 'Documents with “peper” (+N spelling variants)'
+ * says how many variants are searched with it, and that number is the expansion service's. Write
+ * `+N` where the number is: 'Documents with “peper” (+N variants)'
  */
 export function toReadingPattern(sentence: string): RegExp {
   const escaped = sentence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`^${escaped.replace(/\\\+N spelling variants/g, '\\+\\d+ spelling variants?')}$`);
+  return new RegExp(`^${escaped.replace(/\\\+N variants/g, '\\+\\d+ variants?')}$`);
 }
 
 // The picked suggestions in the search bar
@@ -139,7 +139,7 @@ export async function facetValueLabels(page: Page, facetLabel: string): Promise<
 
 // How many results a value of a facet has, with the query and the other filters
 export async function facetCount(value: Locator): Promise<number> {
-  const count = value.getByLabel('Amount of results');
+  const count = value.getByTestId('facet-count');
   await expect(count).toHaveText(/\d/);
   return Number((await count.innerText()).replaceAll(',', ''));
 }

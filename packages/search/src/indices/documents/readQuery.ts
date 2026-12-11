@@ -108,6 +108,9 @@ function isNotRead(query: TreeQuery): boolean {
       const search = searchOf(query.field);
       return Boolean(search && isText(search)) && some(query.clause, (part) => part.type === 'entity');
     }
+    // A pill of the years finds nothing: a year is written `year:1700`
+    case 'entity':
+      return query.field !== undefined && searchOf(query.field)?.by === 'years';
     case 'containing':
     case 'notcontaining': {
       const search = query.container.type === 'term' ? searchOf(toMetadataField(query.container.value)) : undefined;
@@ -181,9 +184,14 @@ function spreadField(query: FieldQuery, inText: boolean): TreeQuery {
   if (values) {
     return values.length === 1 ? withField(values[0]) : { type: 'or', clauses: values.map(withField), span: query.span };
   }
-  // Each value as it is combined in the brackets. The words in a tagged person stay together
+  // Each value as it is combined in the brackets
   if (search.by === 'concept' || search.by === 'event' || search.by === 'keyword') {
     return spreadOver(clause, withField);
+  }
+  // Words of a mention that all have to be found are each a mention: the text does not say where
+  // a mention starts and ends. Alternatives stay together: "(“a” or “b”) (as a place)"
+  if (search.by === 'mention' && clause.type === 'and') {
+    return { ...clause, clauses: clause.clauses.map((part) => spreadField(withField(part), inText)) };
   }
   return query;
 }
@@ -292,10 +300,11 @@ function readsAsMore(query: TreeQuery): boolean {
   return query.type === 'proximity' || query.type === 'near';
 }
 
-// A plain word, with how many of its spelling variants are searched with it: the line next to
-// this one names them ("Also searching variants of …")
+// A plain word, with how many variants are searched with it: the line next to this one names
+// them ("Also searching variants of …"). They are those of the expansion service: spellings, and
+// at times another word, so they are not called spelling variants here
 function readWord({ value, variants = 0 }: TermQuery): string {
-  return variants > 0 ? `${quote(value)} (+${variants} spelling ${variants === 1 ? 'variant' : 'variants'})` : quote(value);
+  return variants > 0 ? `${quote(value)} (+${variants} ${variants === 1 ? 'variant' : 'variants'})` : quote(value);
 }
 
 // A phrase in quotes is searched as it is written, without spelling variants
@@ -376,7 +385,11 @@ function readField({ field, clause }: FieldQuery): string {
 function readHow(search: DocumentsSearch, isPicked: boolean, hasWildcard: boolean): string {
   switch (search.by) {
     case 'mention':
-      return isPicked ? ' (linked mentions)' : '';
+      if (!isPicked) {
+        return '';
+      }
+      // Of the words that are derived from the name of a place, only those: `origin:`
+      return search.linkedInClasses ? ' (linked derived words)' : ' (linked mentions)';
     case 'link':
       return ' (linked mentions)';
     case 'concept':
@@ -406,13 +419,17 @@ function toWritten(clause: TreeQuery): string | undefined {
   }
 }
 
-// A picked suggestion of a type that is no field, or of a field with a text, is searched as its
-// label, as words (the page says so above the results)
+// A picked suggestion is read as its field with its label. One of a type that is no field is
+// searched as its label, as words (the page says so above the results)
 function readPicked(query: EntityQuery): string {
-  const search = query.field ? searchOf(query.field) : undefined;
-  return query.field && search && !isText(search)
-    ? readField({ type: 'field', field: query.field, clause: query, span: query.span })
-    : quote(query.label);
+  const definition = query.field ? findField(query.field) : undefined;
+  const search = definition?.search.documents;
+  if (!definition || !search) {
+    return quote(query.label);
+  }
+  return isText(search)
+    ? `${quote(query.label)} in the ${toNoun(definition)}`
+    : readField({ type: 'field', field: definition.name, clause: query, span: query.span });
 }
 
 // A class of the event ontology by its label, which is a name and no noun ("Arriving", "Being at a place")

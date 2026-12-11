@@ -129,6 +129,8 @@ function Snippets({ result }: { result: DocumentSearchResult }) {
             <Hint label={hitsHint}>
               <span data-test="hit-count">{toNumberText(data.totalHits)} {data.totalHits === 1 ? 'hit' : 'hits'}</span>
             </Hint>
+            {/* What the tooltip says, for who has no pointer */}
+            <VisuallyHidden> ({hitsHint})</VisuallyHidden>
           </span>
 
           {more > 0 && (

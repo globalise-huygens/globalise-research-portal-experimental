@@ -6,7 +6,7 @@ import { findSearch, type RecordsSearch } from '../../fields/fieldRegistry';
 import { tabDefinitions, type RecordsTab } from '../../fields/tabs';
 import { namesRecordQuery } from '../../hierarchy/pathQueries';
 import { toTextField } from '../../hierarchy/paths';
-import { isOwnRecord, toLookupKey, toPillValue, toRecordId, type PillValue } from '../pills';
+import { isOwnRecord, toDocumentIds, toLookupKey, toPillValue, type PillValue } from '../pills';
 import { boosted, distribute, hasWords, lower, noMatch, oneOf, patternQuery } from '../queryParts';
 import { nothingResolved, type RecordReference, type ResolvedQuery } from '../resolvedQuery';
 import whyNotSearched from '../whyNotSearched';
@@ -162,7 +162,7 @@ class RecordsCompiler {
   private recordQuery(field: string, search: Extract<RecordsSearch, { by: 'record' }>, record: EntityQuery): Query {
     // What is no record of ours (a place of GeoNames, by its address) is no record of the tab:
     // an id made of its address can be empty, which Elasticsearch refuses
-    const ids = isOwnRecord(record.id) ? { values: [toRecordId(record.id).documentId] } : undefined;
+    const ids = isOwnRecord(record.id) ? { values: toDocumentIds(record.id) } : undefined;
     if (!search.within) {
       return ids ? { ids } : noMatch;
     }
@@ -181,10 +181,14 @@ class RecordsCompiler {
   ): Query {
     const key = toLookupKey(field, value);
     switch (search.by) {
-      // The index has the name of the other record in the field, and no id: any of its names, as
-      // a whole value
+      // The index has the name of the other record in the field, and no id. A name that is
+      // typed is that value itself, which is what a row of its filter counts; a picked record is
+      // any of its names, as a whole value
       case 'names': {
-        const known = this.resolved.names[key] ?? [value.kind === 'record' ? value.label : value.text];
+        if (value.kind === 'text') {
+          return wholeValueQuery(search.field, value);
+        }
+        const known = this.resolved.names[key] ?? [value.label];
         return oneOf(known.map((name): Query => ({ term: { [search.field]: { value: name, case_insensitive: true } } })));
       }
       // The records that the other record names, which were looked up: by their id

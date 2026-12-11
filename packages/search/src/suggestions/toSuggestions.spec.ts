@@ -196,6 +196,9 @@ describe(toSuggestions.name, () => {
         label: 'Any person whose name has a word starting with “swaa”', pick: { do: 'write', text: 'person:swaa* ' },
       });
       expect(persons('hendrick swaa').options[0].label).toBe('Search as typed');
+      // A word that is derived from the name of a place is no name: as typed, and no line for names
+      const origin = toSuggestions(value('origin', 'java'), { text: 'java', groups: [{ field: 'origin', suggestions: [swaardecroon] }] });
+      expect(origin.options.map(({ label }) => label)).toEqual(['Search as typed', 'Hendrick Swaardecroon']);
     });
 
     it('offers the ways to search for persons after `person:`, without the one that is written', () => {

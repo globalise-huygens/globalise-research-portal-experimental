@@ -44,6 +44,67 @@ describe('accessibility', () => {
     await expect(page.getByRole('main').getByRole('region', { name: 'Filter documents', exact: true })).toBeVisible();
   });
 
+  // Review round 1 of task 12, second run (DECISIONS.md)
+  describe('with the keyboard alone', () => {
+    it('shows the name and the number of a tab that the keyboard has brought the focus to, as the pointer does', async ({ page }) => {
+      await page.goto('/search?q=batavia');
+      await expect(resultTab(page, 'Documents')).toHaveAttribute('aria-selected', 'true');
+
+      await resultTab(page, 'Documents').focus();
+      await page.keyboard.press('ArrowRight');
+
+      await expect(resultTab(page, 'Persons')).toBeFocused();
+      await expect(page.getByRole('tooltip')).toContainText('Persons');
+    });
+
+    it('opens the card of a settlement with Enter, and does not scroll the page with Space', async ({ page }) => {
+      await page.goto('/search?q=batavia');
+      const settlement = page.getByTestId('result-settlement').first();
+      await settlement.focus();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+
+      const scrolled = () => page.evaluate(() => (document.querySelector('.site-content') ?? document.scrollingElement)!.scrollTop);
+      const before = await scrolled();
+      await page.keyboard.press('Space');
+      expect(await scrolled()).toBe(before);
+    });
+
+    it('keeps what takes the focus on the way back up in view, under the bars that stick to the top', async ({ page }) => {
+      await page.goto('/search?q=batavia');
+      // The list with its snippets, which come when a result is in view, so that nothing moves under the focus
+      await expect(page.getByTestId('snippet').first()).toBeVisible();
+      await page.getByTestId('result').nth(6).scrollIntoViewIfNeeded();
+      await expect(page.getByTestId('result').nth(5).getByTestId('snippet').first()).toBeVisible();
+      await page.getByTestId('result').nth(6).getByTestId('result-title').getByRole('link').focus();
+      const tabsBottom = async () => (await page.getByTestId('result-tabs').boundingBox())!.y + (await page.getByTestId('result-tabs').boundingBox())!.height;
+
+      for (let step = 0; step < 12; step++) {
+        await page.keyboard.press('Shift+Tab');
+        const focused = page.locator(':focus');
+        if (await focused.evaluate((element) => element.closest('[data-test="result-page"]') !== null)) {
+          // Not behind the bars: a few pixels of its ring at most (it was all of it, eleven times of 28)
+          expect((await focused.boundingBox())!.y, `step ${step}`).toBeGreaterThanOrEqual(await tabsBottom() - 4);
+        }
+      }
+    });
+
+    it('goes on at the results after the chip of a filter is removed, not at the top of the site', async ({ page }) => {
+      await page.goto('/search?q=batavia&date=1700:1710');
+      const remove = selectedFilters(page).getByRole('button', { name: /^Remove the filter/ });
+      await remove.focus();
+      await page.keyboard.press('Enter');
+      await expect(selectedFilters(page)).toHaveCount(0);
+
+      await page.keyboard.press('Tab');
+
+      expect(await page.locator(':focus').evaluate((element) => element.closest('[data-test="result-page"]') !== null)).toBe(true);
+    });
+  });
+
   it('says to a screen reader how many results a search has, that it has none, and why a tab is not searched', async ({ page }) => {
     // One status that is on the page before the search is done and gets its text then: a screen
     // reader says a text that changes, not what comes onto the page with its text

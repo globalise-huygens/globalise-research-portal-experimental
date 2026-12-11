@@ -90,6 +90,12 @@ export default function drawMap<P extends GeoJsonProperties = GeoJsonProperties>
   }
 
   function rotateTo([lon, lat]: [number, number]) {
+    // Without the turn for who asked for less motion: the globe is there at once
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      projection.rotate([-lon, -lat]);
+      renderLowScale();
+      return;
+    }
     transition()
       .duration(1000 * (projection.scale() / scale))
       .tween('rotate', () => {

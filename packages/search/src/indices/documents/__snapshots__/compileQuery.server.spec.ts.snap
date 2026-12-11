@@ -454,23 +454,52 @@ exports[`the queries of task 2 > compiles person:"Hendrick Swaardecroon" 1`] = `
   "intervals": {
     "annotatedText": {
       "all_of": {
-        "filter": {
-          "overlapping": {
-            "match": {
-              "analyzer": "keyword",
-              "query": "nerClass:per_name",
-            },
-          },
-        },
         "intervals": [
           {
-            "match": {
-              "max_gaps": 0,
-              "ordered": true,
-              "query": "Hendrick Swaardecroon",
+            "all_of": {
+              "filter": {
+                "overlapping": {
+                  "match": {
+                    "analyzer": "keyword",
+                    "query": "nerClass:per_name",
+                  },
+                },
+              },
+              "intervals": [
+                {
+                  "match": {
+                    "max_gaps": 0,
+                    "ordered": true,
+                    "query": "Hendrick",
+                  },
+                },
+              ],
+            },
+          },
+          {
+            "all_of": {
+              "filter": {
+                "overlapping": {
+                  "match": {
+                    "analyzer": "keyword",
+                    "query": "nerClass:per_name",
+                  },
+                },
+              },
+              "intervals": [
+                {
+                  "match": {
+                    "max_gaps": 0,
+                    "ordered": true,
+                    "query": "Swaardecroon",
+                  },
+                },
+              ],
             },
           },
         ],
+        "max_gaps": 0,
+        "ordered": true,
       },
     },
   },

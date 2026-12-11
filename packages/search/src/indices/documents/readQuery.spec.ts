@@ -52,9 +52,9 @@ describe(readQuery.name, () => {
       readQuery(getQuery(source, { fields: fieldRegistry }).query ?? undefined, { countVariants: (word) => counts[word.toLowerCase()] ?? 0 });
 
     expect(withVariants('peper nagelen kaneel'))
-      .toBe('Documents with “peper” (+30 spelling variants), “nagelen” (+1 spelling variant) and “kaneel”');
+      .toBe('Documents with “peper” (+30 variants), “nagelen” (+1 variant) and “kaneel”');
     expect(withVariants('(Peper banda)~5 NOT nagelen'))
-      .toBe('Documents with “Peper” (+30 spelling variants) within 5 words of “banda”, but not “nagelen” (+1 spelling variant)');
+      .toBe('Documents with “Peper” (+30 variants) within 5 words of “banda”, but not “nagelen” (+1 variant)');
     // As the search: no variants in quotes, in a field, with a wildcard or on either side of NOT IN
     expect(withVariants('"peper" place:batavia title:peper peper* batavia NOT IN place')).toBe(
       'Documents with the exact word “peper”, “batavia” (as a place), “peper” in the title, words starting with “peper”, and “batavia” (not as a place)',
@@ -170,7 +170,8 @@ describe(readQuery.name, () => {
     it('reads a picked record as a search by identity: the mentions that are linked to it', () => {
       expect(read('@{place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}'))
         .toBe('Documents with the place “Batavia” (linked mentions)');
-      expect(read('@{origin|place:GLOB2_1795|Java}')).toBe('Documents with the associated place “Java” (linked mentions)');
+      // Of the words that are derived from the name of a place, only those
+      expect(read('@{origin|place:GLOB2_1795|Java}')).toBe('Documents with the associated place “Java” (linked derived words)');
       expect(read('@{polity|polity:Polity_10|Siam}')).toBe('Documents with the polity “Siam” (linked mentions)');
       expect(read('(@{person|person:Person_1|Jan%20Coen} batavia)~5'))
         .toBe('Documents with the person “Jan Coen” (linked mentions) within 5 words of “batavia”');
@@ -212,9 +213,16 @@ describe(readQuery.name, () => {
         .toBe('Documents with the document type “letter” (with narrower ones), but not the document type “missive” (with narrower ones)');
     });
 
-    it('keeps the words in brackets together where they are searched inside one mention', () => {
-      expect(read('person:(jan pietersz)')).toBe('Documents with (“jan” and “pietersz”) (as a person)');
+    it('reads words of a mention that all have to be found as a mention each, and alternatives together', () => {
+      // The text has no ends of a mention: both words are tagged, wherever they are
+      expect(read('person:(jan pietersz)')).toBe('Documents with “jan” (as a person) and “pietersz” (as a person)');
       expect(read('place:(batavia OR jacatra)')).toBe('Documents with (“batavia” or “jacatra”) (as a place)');
+    });
+
+    it('reads a pill of a field whose values are no pills as the field with its label', () => {
+      expect(read('@{event|Arriving|Arriving}')).toBe('Documents with the event “Arriving”');
+      expect(read('@{title|x|Generale%20missive}')).toBe('Documents with “Generale missive” in the title');
+      expect(read('@{year|1700|1700}')).toBe('');
     });
 
     it('reads any of the values where the search takes any of them, whatever is between them', () => {
@@ -300,9 +308,9 @@ describe(readQuery.name, () => {
       expect(read('containing(foo, missive)')).toBe('');
     });
 
-    it('has no sentence for a pill as the value of a title, which is searched in the text', () => {
+    it('has no sentence for a pill as the value of a title, which the bar reports; a pill of the title itself is read as the title', () => {
       expect(read('title:@{place|p1|Jakarta}')).toBe('');
-      expect(read('@{title|t1|Generale%20missive}')).toBe('Documents with “Generale missive”');
+      expect(read('@{title|t1|Generale%20missive}')).toBe('Documents with “Generale missive” in the title');
     });
   });
 

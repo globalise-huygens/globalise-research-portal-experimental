@@ -3,11 +3,12 @@
 How to search with the search page of the portal, at `/search`: a guide to the query language,
 with examples, and to everything on the page that helps you write a query and read its results.
 
-Status: complete for tasks 1 to 12 of [TASKS.md](TASKS.md), 4 December 2026. The search runs on
-the documents index of 9 December 2026 (`annotated-documents.2026.12.09`), which has the English
-translations and a document type for most documents. The numbers of results under "Query
-language" are of that index, without spelling variants unless it says otherwise; the numbers in
-the other sections are of the index before it (2 December 2026) and differ a little. A test
+Status: complete for the tasks of [TASKS.md](TASKS.md), and checked against the code on 11
+December 2026 (task 12, second run). The search runs on the documents index of 10 December 2026
+(`annotated-documents.2026.12.10`), which was still being filled then: the numbers of results
+under "Query language" are those of the index of 9 December, without spelling variants unless
+it says otherwise, and "–" where the new index tags in another way; the numbers in the other
+sections are older still, unless a date says otherwise. A test
 (`packages/search/src/manual.spec.ts`) checks that every example under "Query language" is still
 read as this manual says. The search guide of the portal (the content page "Searching",
 glob-portal-infomodel#124) is made from this file.
@@ -243,8 +244,16 @@ How the fields are searched:
     on the object card of the record. The line reads "the person “Hendrick Swaardecroon” (linked
     mentions)". A picked **place** is every mention that is linked to it: its names, and the
     words that are derived from them (*Bataviase*).
+  - **More words by name.** The words of a phrase follow each other and are each tagged:
+    `place:"van batavia"` is not the untagged *van* before a place. Words in brackets are each
+    a tagged name, wherever they are in the document: `person:(jan pietersz)` reads "“jan” (as
+    a person) and “pietersz” (as a person)". The texts do not say where a name starts and
+    ends, so "both in one name" can't be asked; write `person:"jan pietersz"` for the words
+    next to each other. A value between the brackets is words: a field, a year or `NOT IN`
+    there is a mistake, and the bar says so.
   How much is linked differs: nearly every document has a linked place, three in four a linked
-  person, one in four a linked ship. A name that is not linked is found by name only. A place of
+  person, one in four a linked ship; of the organisations only two are linked (the Company and
+  the Heren XVII). A name that is not linked is found by name only. A place of
   GeoNames without a record in the gazetteer (from the Place filter of another tab) is linked
   to no text: the page says so, and offers its name as words.
 - **Associated places.** `origin:` finds the words that are derived from the name of a place: a
@@ -256,7 +265,8 @@ How the fields are searched:
 - **Occupations, statuses, ethno-religious appellations, person attributes, ship types,
   commodities, mentioned documents.** Each is a class of what is tagged, and most of its words
   are linked to a concept of the thesaurus. A value that you type is looked up in the thesaurus
-  by its labels, in any language, and is found where a word is linked to that concept or to a
+  by its labels, in any language, among the concepts of the kind of the field (`commodity:koopman`
+  is no merchant: that is an occupation), and is found where a word is linked to that concept or to a
   narrower one; a concept whose label is exactly the value goes first, so `profession:koopman`
   is the merchant, not every "koopman van …". It is also found as the word itself inside a
   mention of the class, linked or not: `commodity:witte` finds *witte* in a tagged commodity. A
@@ -299,7 +309,8 @@ How the fields are searched:
   `NOT IN`. `settlement:` and `inventory:` take the value as it is, regardless of capitals, or with
   a wildcard (`settlement:java*`). A wildcard of `settlement:` stands for letters of one
   settlement: `settlement:b*n` is Bengalen and Banjarmasin, also for a document that was sent
-  from one of them and another settlement. `archive:` finds its words anywhere in the description.
+  from one of them and another settlement. `archive:` finds its letters anywhere in the
+  description, also inside a word: `archive:dam` finds *Amsterdam*.
   `language:` takes the English name of a language (`language:Latin`, `language:"Literary
   Chinese"`) or its code (`language:lat`); the Language filter lists the languages there are. A
   wildcard fits the name or the code: `language:Fren*` is French, `language:p*` is Portuguese
@@ -484,8 +495,8 @@ as you meant it. It follows the bar: it changes a moment after you stop typing, 
 item that you click in the + menu, before you search.
 
 - **What you wrote is in quotes**; the other words say how it is searched.
-- **A word that is searched with spelling variants says how many**: "“peper” (+12 spelling
-  variants)", for the search that was run. The line next to it names the words and opens the
+- **A word that is searched with variants says how many**: "“peper” (+12 variants)", for the
+  search that was run. The line next to it names the words and opens the
   list of the variants ("Query expansion"). A word in quotes, in a field, with a wildcard or
   next to `NOT IN` has no variants, and the line shows none.
 - **A word that you typed after a field** is that word inside a tagged mention: `place:batavia`
@@ -713,8 +724,8 @@ the suggestions of that field are listed. Before you type a value the first line
 value for “person:”": Enter never writes something you did not choose. A field without suggestions,
 such as `year:`, has no list.
 
-**After `NOT IN`** the list is what a word can be tagged as: Person, Place, Origin, Ship,
-Organisation, Voyage, Event. Pick Place and `batavia NOT IN ` becomes `batavia NOT IN place`.
+**After `NOT IN`** the list is what a word can be tagged as: Person, Occupation, Place,
+Associated place, Ship, Organisation, Commodity, Event and the other fields of what is tagged. Pick Place and `batavia NOT IN ` becomes `batavia NOT IN place`.
 
 **Where there are no suggestions**: inside a phrase in quotes, in the middle of a word, and for a
 word with a wildcard or a `~`. After such a part of the query the suggestions go on:
@@ -772,8 +783,8 @@ Good to know:
   data knows most about, and of those the ones that are found most. A person who is often
   mentioned but has a bare record can be missing; type more of the name, or type `person:` first,
   which looks at more of them.
-- A record can be listed with "0 documents": it is in the reference data, and no document mentions
-  it by a name the search knows.
+- A record can be listed with "0 documents": it is in the reference data, and no word of a
+  document is linked to it. Its name may still be in the texts: that is a search by name.
 - Type accented letters as they are written: `perzië` finds *Perzië*, `perzie` does not.
 - Words in the text itself (not names) have no suggestions.
 
@@ -789,7 +800,7 @@ everything that belongs to the open one: its filters and its results.
 | Tab | What it lists | What the query searches there |
 | --- | --- | --- |
 | Documents | The documents of the archives, with snippets | The text and its annotations, as described under "Query language" |
-| Persons | The persons of the reference data | Their names; `person:`, `profession:`, `status:`, `identity:`, `concept:`, `place:` (the persons with that place or a place within it), `polity:` (its rulers and subjects), `year:` |
+| Persons | The persons of the reference data | Their names; `person:`, `profession:`, `status:`, `identity:`, `concept:`, `place:` (the persons with that place or a place within it), `polity:` (its rulers and subjects: a typed name is the name of the polity as the record of a person has it, a picked polity any of its names), `year:` |
 | Places | The places | Their names; `place:` (a picked place: that place and the places within it), `country:` (the places in that country of today), `polity:` (the places that the record of the polity names as its own; not the places that share its name), `concept:` (the places of that type) |
 | Ships | The ships | Their names; `ship:`, `place:` (the ships with that place or a place within it, also as a departure or an arrival), `person:` and `organisation:` (their owners), `concept:` (the ships of that type), `year:` |
 | Organisations | The organisations | Their names; `organisation:`, `place:`, `concept:` (the organisations of that type), `year:` |
@@ -844,22 +855,23 @@ everything that belongs to the open one: its filters and its results.
   two where the results have little room: on a phone, and on a small laptop screen next to the
   filters.
 
-Example queries (7 December 2026):
+Example queries (11 December 2026; the documents are those of the index as far as it was
+filled, 290,000 of 338,000):
 
 | Query | Documents | Other tabs |
 | --- | --- | --- |
-| `batavia` | 188,154 | Persons 300, Places 25, Ships 92, Organisations 17, Concepts 10 |
-| `person:"Hendrick Swaardecroon"` | 131 | Persons 1, Polities & rulers 1, Ships 0; the others a dash |
-| `place:Batavia` | 184,373 | Persons 359, Places 25, Ships 12,830, Organisations 22, Conversions 71; Concepts a dash |
-| `polity:Siam` | 11,170 | Persons 45, Places 7, Polities & rulers 2; the others a dash |
-| `organisation:"Dutch East India Company"` | 17 | Ships 198, Organisations 2; the others a dash |
-| `concept:fluyt` | 0 | Ships 368, Concepts 1 |
-| `concept:watercraft` | 0 | Ships 9,502 (every ship with a type), Concepts 143 |
-| `profession:"Military occupations"` | 208,875 | Persons 357,461, Concepts 308 |
+| `batavia` | 163,094 | Persons 300, Places 25, Ships 92, Organisations 17, Concepts 10 |
+| `person:"Hendrick Swaardecroon"` | 122 | Persons 1, Polities & rulers 1, Ships 0; the others a dash |
+| `place:Batavia` | 160,109 | Persons 359, Places 25, Ships 12,830, Organisations 22, Conversions 71; Concepts a dash |
+| `polity:Siam` | 6 | Persons 45, Places 2, Polities & rulers 2; the others a dash |
+| `organisation:"Dutch East India Company"` | 1 | Ships 198, Organisations 2; the others a dash |
+| `concept:fluyt` | 29,003 | Ships 368, Concepts 1 |
+| `concept:watercraft` | 220,724 | Ships 9,502 (every ship with a type), Concepts 143 |
+| `profession:"Military occupations"` | 183,136 | Persons 357,461, Concepts 308 |
 | `concept:binna` | 0 | Concepts 1 |
-| `polity:"Arung Palakka"` | 0 | Polities & rulers 1 (Bone, by the name of a ruler) |
-| `doctype:letter` | 181,542 | Concepts 3 (*letter* and the two concepts below it); the others a dash |
-| `jan year:1700-1710` | 9,961 | Persons 13,532, Ships 3, Polities & rulers 1; Places and Concepts a dash |
+| `polity:"Arung Palakka"` | 1 | Places 1, Polities & rulers 1 (Bone, by the name of a ruler) |
+| `doctype:letter` | 159,921 | Concepts 3 (*letter* and the two concepts below it); the others a dash |
+| `jan year:1700-1710` | 6,049 | Persons 13,532, Ships 3, Polities & rulers 1; Places and Concepts a dash |
 
 ## The result list
 
@@ -1039,6 +1051,9 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
 
 - **Tick a value** to keep only the results with that value. The number behind a value is how
   many results it has, for the query and the other filters.
+- **Status on the Persons tab is the index as it is**: the reference data gives every
+  occupation of a person as a status too (*active as*, the ranks), so most of its values are
+  occupations; the statuses themselves are under *status*.
 - **Two values of one filter are alternatives**: place *Semarang* and *Sumbawa* finds the ships
   with either. **Two filters narrow each other down**: place *Makassar* and an owner finds the
   ships of that owner with Makassar among their places.
@@ -1132,7 +1147,7 @@ Every value of every filter has a **+** behind its number. Hold the pointer on i
 a click adds, in the colour that the search bar will show it in ("Adds Utrecht to the search bar, as place:", or
 "Adds year:1700-1710 to the search bar"), the + turns white, and the search bar lights up,
 because that is where the term goes. It
-writes the value in the search bar as a pill, empties that filter, and searches again: you get as many results as the number behind the value says (a `concept:` pill can find more, see below). Use it to combine a value with the rest of the query
+writes the value in the search bar as a pill, empties that filter, and searches again: you get as many results as the number behind the value says (a `concept:` pill and the `polity:` of a dynasty can find more, see below). Use it to combine a value with the rest of the query
 language (`OR`, `NOT`, `( … )~5`), or to keep it when you go to another tab: a filter is only for
 its own tab, a pill is searched on every tab.
 
@@ -1166,9 +1181,9 @@ its own tab, a pill is searched on every tab.
   within it: as many as the row says.
 - **A place outside the gazetteer** (*Stockholm*, the birthplace of 7,244 persons) has a pill
   too. It has no record, so its pill holds its address at GeoNames, which is how the records
-  name it: the persons, ships and other records with that place are found. In the documents it
-  is searched by its name inside a tagged place, as a typed `place:Stockholm` is; the pill has
-  no card of a record.
+  name it: the persons, ships and other records with that place are found. No text is linked to
+  it, so the Documents tab finds nothing for it, and a line above the tabs says so and gives
+  its name as words (`place:Stockholm`); the pill has no card of a record.
 - **Country, Concept scheme and Collection** write a field that only their own tab searches
   (`country:`, `scheme:`, `collection:`). The other tabs, the documents too, then show a dash:
   a country is known of places, not of documents or persons.
@@ -1208,7 +1223,9 @@ Example filters (7 December 2026):
 ## Query expansion
 
 A plain word is also searched in its spelling variants: *paard* also finds *paerd*,
-*peerd* and *paart*. The line under the search bar says so, at its end: "Also searching variants of **paard** +29",
+*peerd* and *paart*. The variants are those of the expansion service (kweepeer), and now and
+then one is another word (*comen* for *koopman*): the line under the bar calls them variants,
+and the list shows each, to untick. The line under the search bar says so, at its end: "Also searching variants of **paard** +29",
 with for each word the number of variants that are searched.
 
 - **Show variants** opens a list of every word with its variants, per method, under that line,
@@ -1347,6 +1364,7 @@ longer than ten seconds without a message.
 | "This query has an error, so it is not searched. Correct it in the search bar and press Enter." | The address of the page has a query with an error | Correct it in the bar |
 | "This wildcard is too broad to search quickly; add more letters." or "This search takes too long. Make it more specific, for example with a year or an extra word." | The search server worked on the search for eight seconds and stopped | Change the search as the message says. "Try again" searches the same again |
 | "This search is too large for the search server. Pick a narrower concept, or search with fewer words or spelling variants." | The search holds more than the search server takes in one request (1 MB). No search is known to be that large since 11 December 2026; from 9 to 11 December the server took 10,000 bytes, and the largest groups of concepts did not fit | Pick a group or a concept below it, or use fewer words. The tabs with records search such a group as one value: they show their results, and the Documents tab has "?" as its count |
+| "“pieter” is the name of 46,373 records: more than the 300 that a search looks up. Write more of it, or pick one from the suggestions." | A name that you typed after a field is looked up in the reference data (the ships of the persons called Pieter; the polities called so), and more records have it than a search looks up: 300 records, 1,000 concepts. The tab does not show the results of a part of them | Write more of the name (`person:"Pieter Alexandersz"`), or pick the record |
 | "No answer within ten seconds." | The page asked, asked again, and after ten seconds stopped waiting: the network or the server is slow or down | "Try again", right behind the message |
 | "This search could not be run. Check the query, or try again." | The server answered with an error, or the request did not reach it three times in a row: also when your own connection is gone | "Try again", once the connection is back; when it keeps failing, try a simpler query |
 | "This filter could not be loaded.", "The number of results per tab could not be loaded.", "The snippets of this document could not be loaded." | That part of the page failed; the other parts are there | "Try again" in that part |
@@ -1389,7 +1407,8 @@ Collected from the sections above, with what causes it.
 | Find a mention of a person, ship or organisation that the data has not linked to its record, by picking the record | A picked record is the mentions that are linked to it, as on its object card. The name where it is not linked is a search by name: `person:"…"`, which the card of the pill offers | Fields |
 | Find a polity by its name as words with `polity:` | The texts have no class for polities and few words are linked to one. `polity:` is the linked words; the name as words is `organisation:` or `place:` | Fields |
 | Search by a quantity or a date that is tagged in the text | The texts tag quantities of commodities and dates as classes of their own; the search has no field for them yet | Fields |
-| Find a ship of the reference data that the text links to but that has no record (`leenstra_ship…`), or such a person (`GM_Femke_…`) | The text is linked to ids that the indexes of the ships and the persons don't have | Fields |
+| Find 481 of the ships of the Leenstra data by picking them (*Krab*, `leenstra_ship0989`) | Their records have a number of four digits (`0989`) and the texts are linked to the number without its zeros (`989`): the pill searches the id of the record, which no text has. Some 8,500 documents are linked so. `personId:leenstra_ship989` does not find them either; for the indexing | Fields |
+| Find a person that the text links to but that has no record (`GM_Femke_…`, `Madison_persons_…`) | The text is linked to ids that the index of the persons doesn't have | Fields |
 | Operators in small letters | `and`, `or` and `not` are words; the bar says so where one stands between two terms | The query language at a glance |
 | Suggest words of the text itself | The suggestions are the names of the reference data; `perzie` does not find *Perzië* | Suggestions |
 | Sort by name | The index does not hold the names in a way that can be sorted | The result list |

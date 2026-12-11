@@ -35,7 +35,16 @@ export default function SettlementPreview({ label }: SettlementPreviewProps) {
       opening="label"
       onOpenChange={(open) => open && setHasOpened(true)}
       trigger={(attributes) => (
-        <span role="button" tabIndex={0} className={classes.settlement} data-test="result-settlement" {...attributes}>
+        // A span is no button by itself: Enter opens the card as a click does, and Space, which
+        // the card opens on when the key comes up, does not scroll the page
+        <span role="button" tabIndex={0} className={classes.settlement} data-test="result-settlement" {...attributes}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.currentTarget.click();
+            } else if (event.key === ' ') {
+              event.preventDefault();
+            }
+          }}>
           <EntityTag type="place">{label}</EntityTag>
         </span>
       )}

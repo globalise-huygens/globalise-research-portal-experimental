@@ -93,7 +93,10 @@ function forValue(typing: Extract<Typing, { kind: 'value' }>, response?: Suggest
 
   // The first line is selected when the list opens, and Enter picks it: it is always the query as
   // it is typed, also when the value is still to come, so that Enter never writes something else
-  const ofRecords = field.suggest?.from === 'records';
+  // A field with the names of records, which a search by name looks for words of. Not the words
+  // that are derived from the name of a place (`origin:`): those are no names
+  const documents = field.search.documents;
+  const ofRecords = field.suggest?.from === 'records' && !(documents?.by === 'mention' && documents.linkedInClasses);
   const asTyped: Suggestion = text
     ? {
       // What Enter searches: for a name, the word as it is typed, which is a whole word

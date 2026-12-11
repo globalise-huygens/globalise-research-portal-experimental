@@ -44,6 +44,15 @@ export function toRecordId(id: string): { documentId: string; localId: string } 
 }
 
 /**
+ * The id of a picked record in its index, for a query by id. None for an id that has none (a
+ * hand-made pill whose id ends in `/`): Elasticsearch refuses an empty id.
+ */
+export function toDocumentIds(id: string): string[] {
+  const { documentId } = toRecordId(id);
+  return documentId ? [documentId] : [];
+}
+
+/**
  * Whether a picked record is one of ours. A place that the gazetteer does not have is picked by
  * its address elsewhere (`http://sws.geonames.org/2673730/`, from the filter of places): the
  * records name it by that address, and the texts by its name alone.

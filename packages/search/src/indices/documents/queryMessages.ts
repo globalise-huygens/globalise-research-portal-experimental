@@ -40,16 +40,23 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
   };
 
   // The values of a pill, through the brackets of `event:(Payment OR Purchase)`
-  const visitValues = (field: string, clause: TreeQuery) => {
+  const visitValues = (field: string, clause: TreeQuery, isOuter = true) => {
     const search = findField(field)?.search.documents;
+    // The value of a field of words is words: a field, a year or NOT IN between its brackets
+    // has no meaning there, and the compiler has no query for it
+    const foreign = isOuter && search && takesWords(search) ? findForeign(clause, search.by === 'text') : undefined;
+    if (foreign) {
+      error(foreign, `“${field}:( … )” takes words, not “${foreign.raw ?? foreign.type}”.`);
+      return;
+    }
     if (clause.type === 'and' || clause.type === 'or') {
-      clause.clauses.forEach((part) => visitValues(field, part));
+      clause.clauses.forEach((part) => visitValues(field, part, false));
     } else if (clause.type === 'not') {
       // These are found as one place in the text, where "not" has no meaning
       if (search && ['mention', 'link', 'annotationType', 'token'].includes(search.by)) {
         error(clause, `NOT can’t be used inside “${field}:( … )”. Put it outside the brackets, as in ${field}:a NOT ${field}:b.`);
       }
-      visitValues(field, clause.clause);
+      visitValues(field, clause.clause, false);
     } else {
       const value = toPillValue(clause);
       if (value) {
@@ -73,10 +80,17 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
         break;
       case 'not-in':
       case 'containing':
-      case 'notcontaining':
+      case 'notcontaining': {
+        // Both sides are places in the text. The parser says so for NOT IN; the earlier
+        // `containing(type:place, …)` is checked here
+        const whole = node.type === 'not-in' || node.container.type === 'term' ? undefined : findWhole(node.clause) ?? findWhole(node.container);
+        if (whole) {
+          error(whole, `“${whole.raw ?? whole.type}” is about a document as a whole, so it can’t be inside ${node.type}( … ).`);
+        }
         visit(node.clause);
         visit(node.container);
         break;
+      }
       case 'field':
         visitValues(node.field, node.clause);
         break;
@@ -103,6 +117,62 @@ export function getQueryMessages(query: TreeQuery | undefined): QueryMessages {
     visit(query);
   }
   return { errors: [...errors.values()], notices: [...notices] };
+}
+
+// The fields whose value is words in the text or in a text of the document
+function takesWords(search: DocumentsSearch): boolean {
+  return search.by === 'mention' || search.by === 'text';
+}
+
+// The parts of a value: what is combined in it, or near each other
+function partsOf(query: TreeQuery): TreeQuery[] {
+  switch (query.type) {
+    case 'and':
+    case 'or':
+    case 'proximity':
+    case 'near':
+      return query.clauses;
+    case 'not':
+      return [query.clause];
+    default:
+      return [];
+  }
+}
+
+// The first part of a value that is no word: a field, a year, NOT IN, and in a text of the
+// document (`noPills`) a picked suggestion, which is about the annotated text
+function findForeign(clause: TreeQuery, noPills: boolean): TreeQuery | undefined {
+  const isForeign = ['field', 'any', 'year', 'not-in', 'containing', 'notcontaining'].includes(clause.type)
+    || (noPills && clause.type === 'entity');
+  if (isForeign) {
+    return clause;
+  }
+  for (const part of partsOf(clause)) {
+    const found = findForeign(part, noPills);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
+// The first part that is about a document as a whole and has no place in the text: a year, a
+// NOT, a field of the metadata or of the translation
+function findWhole(clause: TreeQuery): TreeQuery | undefined {
+  const search = clause.type === 'field' || clause.type === 'any' ? findField(clause.field)?.search.documents : undefined;
+  const isOfDocument = search !== undefined && (['text', 'keyword', 'years', 'translation'].includes(search.by)
+    || (search.by === 'concept' && !search.inText));
+  if (clause.type === 'year' || clause.type === 'not' || isOfDocument) {
+    return clause;
+  }
+  const parts = clause.type === 'field' ? [clause.clause] : partsOf(clause);
+  for (const part of parts) {
+    const found = findWhole(part);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
 }
 
 // The fields whose value is looked up or compared as a whole, so a `~` or a regular expression has no meaning

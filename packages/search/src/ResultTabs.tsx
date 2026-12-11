@@ -72,13 +72,19 @@ export default function ResultTabs({ filters, children }: ResultTabsProps) {
             return (
               <AriaTab key={tab} id={tab} className={cn('toggle', classes.tab)} data-size="compact"
                 data-test={`result-tab-${tab}`} aria-describedby={reason ? `${reasonsId}-${tab}` : undefined}>
-                {/* The name and the count itself, or why the tab has none, when the pointer is on the tab */}
-                <Hint className={classes.content} label={reason ?? toTooltip(label, count)}>
-                  <EntityTag type={icon} className={classes.icon}/>
-                  <span className={classes.label}>{label}{' '}</span>
-                  <TabCountText count={count} reason={reason} isOpen={tab === activeTab} isCounting={isCounting}/>
-                </Hint>
-                {reason && <span id={`${reasonsId}-${tab}`} hidden>{reason}</span>}
+                {({ isFocusVisible }) => (
+                  <>
+                    {/* The name and the count itself, or why the tab has none, when the pointer is on
+                        the tab or the keyboard has brought the focus to it: a tab that is not open
+                        shows its icon and a rounded number only */}
+                    <Hint className={classes.content} label={reason ?? toTooltip(label, count)} isShown={isFocusVisible}>
+                      <EntityTag type={icon} className={classes.icon}/>
+                      <span className={classes.label}>{label}{' '}</span>
+                      <TabCountText count={count} reason={reason} isOpen={tab === activeTab} isCounting={isCounting}/>
+                    </Hint>
+                    {reason && <span id={`${reasonsId}-${tab}`} hidden>{reason}</span>}
+                  </>
+                )}
               </AriaTab>
             );
           })}

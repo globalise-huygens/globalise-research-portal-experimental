@@ -97,17 +97,48 @@ describe(resolveQuery.name, () => {
 
     expect(records['polity|text|matar*']).toEqual([{ id: 'polity:Polity_1', localId: 'Polity_1', identifiers: [] }]);
     expect(names).toEqual({});
+    // By a name of the polity or of one of its rulers, which the index has in a field of their own
+    const either = (...queries: object[]) => ({ bool: { should: queries, minimum_should_match: 1 } });
     expect(search.mock.calls.map(([request]) => request.query)).toEqual([
-      { wildcard: { title: { value: 'matar*' } } },
-      { match_phrase: { title: 'Mataram Sultanate' } },
+      either({ wildcard: { title: { value: 'matar*' } } }, { wildcard: { related: { value: 'matar*' } } }),
+      either({ match_phrase: { title: 'Mataram Sultanate' } }, { match_phrase: { related: 'Mataram Sultanate' } }),
     ]);
   });
 
-  it('finds the names of the polities with a name for the tabs that search by those names', async () => {
-    const { elastic } = elasticWith(() => ({ hits: [{ _id: 'polity:Polity_1', _source: { title: ['Mataram', 'Mataram Sultanate'] } }] }));
-    const query = getQuery('polity:Mataram', { fields: fieldRegistry }).query!;
+  it('looks up the names of a picked polity for the persons, and nothing for a name that is typed: that is the value itself', async () => {
+    const { elastic, search } = elasticWith(() => ({ hits: [{ _id: 'polity:Polity_1', _source: { title: ['Mataram', 'Mataram Sultanate'] } }] }));
+    const picked = getQuery('@{polity|polity:Polity_1|Mataram}', { fields: fieldRegistry }).query!;
 
-    expect((await resolveQuery(elastic, query, 'persons')).names['polity|text|mataram']).toEqual(['Mataram', 'Mataram Sultanate']);
+    expect(Object.values((await resolveQuery(elastic, picked, 'persons')).names)).toEqual([['Mataram', 'Mataram Sultanate']]);
+    search.mockClear();
+    const typed = getQuery('polity:Mataram', { fields: fieldRegistry }).query!;
+    expect(await resolveQuery(elastic, typed, 'persons')).toEqual({ concepts: {}, names: {}, records: {}, values: {} });
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it('fails with a message for the user when a name has more records than a search looks up, and does not search a part of them', async () => {
+    // 46,373 persons are called Pieter: the ships of the first 300 of them would look like all
+    const search = vi.fn(() => Promise.resolve({ hits: { total: { value: 46373 }, hits: [{ _id: 'person:Person_1', _source: {} }] } }));
+    const query = getQuery('person:pieter', { fields: fieldRegistry }).query!;
+
+    await expect(resolveQuery({ search } as unknown as Client, query, 'ships')).rejects.toThrow(
+      '“pieter” is the name of 46,373 records: more than the 300 that a search looks up. Write more of it, or pick one from the suggestions.',
+    );
+    expect(search.mock.calls[0]).toMatchObject([{ size: 300, track_total_hits: true }]);
+  });
+
+  it('looks up a label that is typed in a field of one kind of concepts below the tops of that kind, and one in concept: everywhere', async () => {
+    const { elastic, search } = elasticWith(() => ({ hits: [concept('pepper', 'peper')] }));
+
+    await resolve(elastic, 'commodity:peper');
+    await resolve(elastic, 'concept:peper');
+
+    const [ofKind, anywhere] = search.mock.calls.map(([request]) => request.query as { bool?: { filter: [{ terms: Record<string, string[]> }] } });
+    // commodities, and those of the two glossaries: `commodity:koopman` is no merchant
+    expect(ofKind.bool?.filter[0].terms['conceptPath.tree']).toEqual([
+      'thesaurus:c8075ed3-cc8d-4ff6-8a42-4ee9fc80ba22', 'thesaurus:567e9f31-167e-496b-b9b6-f5691023bb2a', 'thesaurus:5bba526a-726e-48e2-8cfe-a553433b435e',
+    ]);
+    expect(anywhere).toEqual({ match_phrase: { title: 'peper' } });
   });
 
   it('looks up how other records name a place, for the tabs whose records name places', async () => {
@@ -246,7 +277,7 @@ describe(resolveQuery.name, () => {
     const forPlaces = await resolveQuery(elastic, getQuery('polity:Ayutthaya', { fields: fieldRegistry }).query!, 'places');
     expect(forPlaces.values['polity|text|ayutthaya']).toEqual(['place:GLOB2_9_HUM_1', 'place:GLOB2_12']);
     expect(forPlaces.names).toEqual({});
-    expect(search.mock.calls[0][0]).toMatchObject({ index: 'polity-objects', _source: ['place'], query: { match_phrase: { title: 'Ayutthaya' } } });
+    expect(search.mock.calls[0][0]).toMatchObject({ index: 'polity-objects', _source: ['place'] });
 
     search.mockClear();
     const picked = getQuery('@{polity|polity:Polity_10|Siam}', { fields: fieldRegistry }).query!;

@@ -107,16 +107,26 @@ export function isValueOfField(before: string): boolean {
   return before.endsWith(':');
 }
 
-// What the pill itself finds: a search by identity. In the documents that is the mentions that
-// the index links to the record, which its object card lists too
+// What the pill itself finds: a search by identity, as the documents search it. For a person, a
+// place, a ship and an organisation that is the mentions that their object card lists too
 function explainSpecific(field: FieldDefinition): string {
-  switch (field.suggest?.from) {
-    case 'records':
-      return 'Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them.';
-    case 'concepts':
-      return 'This concept and every concept below it. In the documents: the mentions that are linked to them.';
+  const search = field.search.documents;
+  const onOtherTabs = Object.values(field.search).some((other) => other.by === 'record' && 'within' in other && other.within)
+    ? ' On the other tabs: with the places within it.'
+    : '';
+  switch (search?.by) {
+    case 'mention':
+      return search.linkedInClasses
+        ? 'Only this record. In the documents: the words derived from its name that are linked to it.'
+        : `Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them.${onOtherTabs}`;
+    case 'link':
+      return 'Only this record. In the documents: the mentions that are linked to it.';
+    case 'concept':
+      return search.inText
+        ? 'This concept and every concept below it. In the documents: the mentions that are linked to them.'
+        : 'This type and every type below it: the documents of such a type.';
     default:
-      return 'Only what was picked.';
+      return field.suggest?.from === 'records' ? 'Only this record.' : 'Only what was picked.';
   }
 }
 

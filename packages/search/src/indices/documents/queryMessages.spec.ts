@@ -62,6 +62,25 @@ describe(getQueryMessages.name, () => {
     expect(messages('settlement:(java* NOT Ternate)').errors).toEqual([]);
   });
 
+  it('says that the value of a field of words takes words: no field, year, NOT IN or, in a title, a pill', () => {
+    expect(messages('person:(year:1680)').errors).toEqual(['“person:( … )” takes words, not “year:1680”.']);
+    expect(messages('person:(title:missive)').errors).toHaveLength(1);
+    expect(messages('person:(jan translation:(x))').errors).toHaveLength(1);
+    expect(messages('batavia NOT IN person:(year:1680)').errors).toHaveLength(1);
+    expect(messages('title:(batavia NOT IN place:*)').errors).toEqual(['“title:( … )” takes words, not “batavia NOT IN place:*”.']);
+    expect(messages('title:(person:jan)').errors).toHaveLength(1);
+    expect(messages('title:@{person|person:Person_1|Jan%20Coen}').errors).toHaveLength(1);
+    // Words in every form, and a pill of a field of its own between the brackets of a mention
+    expect(messages('person:(jan OR "pieter both" OR coen* OR adriaen~1) title:(missive OR (generale brieven)~3)').errors).toEqual([]);
+    expect(messages('person:(@{person|person:Person_1|Jan%20Coen} OR coen)').errors).toEqual([]);
+  });
+
+  it('says that the earlier containing( … ) takes no year or NOT among what is in the text', () => {
+    expect(messages('containing(type:place, year:1680)').errors).toEqual(['“year:1680” is about a document as a whole, so it can’t be inside containing( … ).']);
+    expect(messages('notcontaining(type:place, NOT batavia)').errors).toHaveLength(1);
+    expect(messages('containing(type:place, batavia) containing(title, missive)').errors).toEqual([]);
+  });
+
   it('says where in the query an error is, once per message', () => {
     const source = 'peper event:feest OR event:feest';
     const [error, ...others] = allMessages(source).errors;

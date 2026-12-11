@@ -197,6 +197,10 @@ export default function createSuggestions({ autocomplete, fields, search, iconCl
     const icon = suggestion.type ? autocomplete.icon?.(suggestion.type)?.cloneNode(true) as SVGElement | undefined : undefined;
     if (icon) {
       icon.classList = `cm-entity-icon ${iconClassName ?? ''}`.trim();
+      // What kind of thing the suggestion is, which is in its icon alone: said in its name
+      icon.setAttribute('role', 'img');
+      icon.setAttribute('aria-label', suggestion.type!);
+      icon.removeAttribute('aria-hidden');
     }
     return icon ?? null;
   };

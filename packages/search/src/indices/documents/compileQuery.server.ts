@@ -110,7 +110,7 @@ class Compiler {
         return { intervals: { [annotatedText]: { ...this.interval(query, scope), boost: query.boost } } };
       default: {
         const unhandled: never = query;
-        throw new Error(`Unsupported query: ${JSON.stringify(unhandled)}`);
+        throw new Error(`Unsupported query type: ${String((unhandled as { type?: unknown }).type)}`);
       }
     }
   }
@@ -168,7 +168,7 @@ class Compiler {
         throw new Error(`'${query.type}' is not supported inside ( … )~N`);
       default: {
         const unhandled: never = query;
-        throw new Error(`Unsupported query: ${JSON.stringify(unhandled)}`);
+        throw new Error(`Unsupported query type: ${String((unhandled as { type?: unknown }).type)}`);
       }
     }
   }
@@ -182,7 +182,12 @@ class Compiler {
 
     const { clause } = query;
     switch (search.by) {
+      // Words that all have to be found are each a mention of their own: the text has no mark
+      // for where a mention starts and ends, so "in one mention" can't be asked
       case 'mention':
+        return clause.type === 'and'
+          ? { bool: { must: clause.clauses.filter(hasWords).map((part) => this.fieldQuery({ ...query, clause: part }, scope)) } }
+          : { intervals: { [annotatedText]: this.fieldInterval(query) } };
       case 'link':
       case 'annotationType':
       case 'token':
@@ -219,9 +224,7 @@ class Compiler {
     const search = this.searchOf(field);
     switch (search?.by) {
       case 'mention':
-        return clause.type === 'entity'
-          ? recordInterval(search, clause)
-          : inside(this.interval(clause, noVariants), classTokens(search.classes));
+        return clause.type === 'entity' ? recordInterval(search, clause) : this.mentionInterval(clause, search.classes);
       case 'link':
         return anyOf(leaves(clause).flatMap((value) => this.linkedRecords(field, search, value)));
       case 'concept':
@@ -259,6 +262,17 @@ class Compiler {
         ? { term: { [search.picked]: query.id } }
         : keywordQuery(search, toPillValue(query)!);
     }
+    // A pill of a field whose suggestions are no pills (an event, a title; from a link that was
+    // made by hand) is searched as the field with its label: `event:Arriving`, `title:"…"`
+    if (search.by === 'text' || search.by === 'translation') {
+      return { match_phrase: { [search.field]: { query: query.label } } };
+    }
+    if (search.by === 'years') {
+      return noMatch;
+    }
+    if (search.by === 'event') {
+      return this.fieldQuery({ type: 'field', field: query.field, clause: query, span: query.span }, { field: annotatedText, expand: true });
+    }
     return { intervals: { [annotatedText]: this.pickedInterval(query) } };
   }
 
@@ -271,9 +285,49 @@ class Compiler {
         return anyOf(this.linkedRecords(query.field!, search, toPillValue(query)!));
       case 'concept':
         return this.conceptInterval(query.field!, search, toPillValue(query)!);
+      // As the field with the pill as its value: the token of an event or of an id
+      case 'event':
+      case 'annotationType':
+      case 'token':
+        return this.fieldInterval({ type: 'field', field: query.field!, clause: query, span: query.span });
       // A pill of a type that is no field: its label as words (`pickedQuery`)
       default:
         return phrase(query.label);
+    }
+  }
+
+  /**
+   * The value of a field of mentions, as words that are each tagged as one of the classes. The
+   * words of a phrase follow each other and are each tagged: `place:"van batavia"` is not the
+   * untagged *van* before a place. Words that all have to be found (`person:(jan pietersz)`) are
+   * each tagged, wherever they are: the index has no mark for the start and the end of a mention.
+   */
+  private mentionInterval(clause: TreeQuery, classes: readonly EntityClass[]): Interval {
+    const tagged = (words: Interval) => inside(words, classTokens(classes));
+    switch (clause.type) {
+      case 'term':
+      case 'phrase': {
+        const words = clause.value.split(/\s+/).filter(Boolean).map((word) => tagged(phrase(word)));
+        const proximity = clause.type === 'phrase' ? clause.proximity : undefined;
+        return words.length === 1
+          ? words[0]
+          : { all_of: { intervals: words, max_gaps: proximity ?? 0, ordered: proximity === undefined } };
+      }
+      case 'or':
+        return anyOf(clause.clauses.map((part) => this.mentionInterval(part, classes)));
+      case 'and':
+        return { all_of: { intervals: clause.clauses.filter(hasWords).map((part) => this.mentionInterval(part, classes)), ordered: false } };
+      case 'proximity':
+      case 'near':
+        return {
+          all_of: { intervals: clause.clauses.filter(hasWords).map((part) => this.mentionInterval(part, classes)), max_gaps: clause.distance, ordered: false },
+        };
+      // A pill of a field of its own, between the brackets
+      case 'entity':
+        return this.pickedInterval(clause);
+      // A word with a wildcard or a `~`: one word
+      default:
+        return tagged(this.interval(clause, noVariants));
     }
   }
 

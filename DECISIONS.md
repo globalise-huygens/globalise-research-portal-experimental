@@ -8546,13 +8546,214 @@ not approximate them:
   hierarchy of #122, and the reading says "with narrower concepts".
 - **The persons of a polity** are named by the name of the polity, not by its id
   (`personPolity`): matched by its names (405).
-- **Links to ids without a record**: `ship:leenstra_…`, `person:GM_Femke_…` (decision 385).
-  Such a ship or person has no suggestion; `personId:<id>` finds the words.
+- **Ids in the text that are not the ids of the records** (corrected after review round 1,
+  decision 414): the texts are linked to `ship:leenstra_ship989`, the record is
+  `leenstra_ship0989`. 481 of the 891 ships of that data, in 8,515 documents: their pills find
+  nothing. And persons without a record at all (`GM_Femke_…`, `Madison_persons_…`).
 - **Polities**: 32 of 277 are linked in a text, and the texts have no class for them.
-- **Organisations**: one record is linked (`group:ORG_1`, the Company); the other mentions are
-  linked to the type of organisation, a concept.
+- **Organisations**: two records are linked (`group:ORG_1`, the Company, and `group:ORG_90`,
+  the Heren XVII), in some 8,900 documents; the other mentions are linked to the type of
+  organisation, a concept.
 - **The last years of about one ship in twenty** are in its records and not in the index (410).
 - **Classes without a field**: `cmty_quant` (quantities) and `date`. Not built: a new field is
   a new entry of the + menu, a question for Lodewijk (decision 386).
 - **`translation.tokenCount`** and the offsets of the translation are in the index and not
   used: the search needs neither.
+
+### 413. The criteria of task 12, again on all of it
+
+- **One end-to-end test per worked example of #122, section 4** (`workedExamples.e2e.ts`, six
+  tests; the two examples with a region are out of scope). "A specific person and everything
+  about him" now picks the person, as #122 means it ("pick it from the autocomplete"), and then
+  searches the name as it is written. The example with a payment is the event class *Arriving*
+  since decision 388.
+- **Ten seconds, and "Try again"** (`requests.e2e.ts`). The test of the one search that was too
+  large for the search server is replaced: that search is sent now (decision 409).
+- **Lighthouse accessibility**: 100 on a desktop and 100 with the phone emulation, on
+  `/search?q=batavia` (Lighthouse 12.8.2, 11 December). The criterion is 90
+  (`accessibility.e2e.ts`).
+- **390 px** (`phone.e2e.ts`, and the phone tests of each part). The line under the bar is
+  longer now: the longest that was tried ("“peper” (+12 spelling variants), the person … (linked
+  mentions) and the occupation … (as a word or a concept, with narrower concepts)") wraps over
+  four lines, and nothing scrolls sideways.
+- **MANUAL.md**: "Fields" has the two searches, by name and by identity, and what is searched
+  with a concept and a polity; "The query in a sentence", "The card of a pill", "Suggestions",
+  "The + menu", "Tabs", "The result list", "When something goes wrong" and "What the search does
+  not do yet" follow the code. `manual.spec.ts` reads it (128 checks). Its numbers are those of
+  the index of 9 December and "–" for what is tagged: `manual.live.spec.ts` counts them and
+  writes them with one command, once the index is complete (decision 416).
+- **Dead code, TODOs, ARCHITECTURE.md**: every export, file and CSS class of `packages/search`
+  and `packages/searchfield` was checked against its uses with a script: four names lost their
+  `export`, nothing else was unused. Removed with the shortcuts of this task: see decisions 404
+  and 410. The TODOs in the code are the dev team's, each older than the search tasks and each
+  left: `labels.server.ts` (the labels of the archive from SQLite), the route of the viewer
+  (render on the server), `pnpm-workspace.yaml` (three packages), `eslint.config.mjs` (five
+  rules to enable) and `facsimile/fetchPatchManifest.ts` (ranges with the same id).
+  ARCHITECTURE.md has the two searches, the registry as it is now, the request size, the years
+  of a record, and its status.
+- **Comments**: the new and changed functions say why they are as they are (`recordInterval`,
+  `readHow`, `anyTerm`, `requestLimit.ts`, `toNameSearch`).
+
+### 414. Review round 1: three independent agents, on the search logic, the code and the accessibility
+
+Lodewijk asked for two rounds of adversarial review, each by an independent agent with a fresh
+context, on everything that has had none since the rounds of 5 December (`git diff 686c4568`:
+tasks 13 to 28, the merges of upstream, the updates of Dependabot, and this task), and said that
+the scope of a task is no criterion. A round was three agents, one for each thing to look for,
+so that each could read all of it: the search logic (what is offered against what is sent,
+leftover shortcuts, unused data of the index), the code (edge cases, test coverage, complexity,
+duplication, architecture) and the accessibility. They read commit ef2c7e55 in a checkout of
+their own and only reported. Round 1: 45 findings (15, 14 and 16). Fixed unless it says "left".
+
+**The search logic** (compiled about 250 queries with the code of the search and counted each on
+the live index)
+
+1. **A name or label that is typed was looked up in the first 20 records or concepts, without a
+   word** (high). `polity:b*` found 14 documents where the 60 polities with a b find 1,051;
+   `person:pieter` on the Ships tab read "No ships found", with 46,373 persons of that name and
+   20 looked up. Now every match is looked up, up to 300 records or 1,000 concepts (every
+   polity fits), and a name that more records have fails with a message that says so and what
+   to do, in place of the results of a part: "“pieter” is the name of 46,373 records: more than
+   the 300 that a search looks up. Write more of it, or pick one from the suggestions."
+   `place:fort` on the Ships tab: 0 → 340 ships.
+2. **`person:(jan batavia)` read "(“jan” and “batavia”) (as a person)" and found the two words
+   anywhere, with any name between them** (high; 59,878 documents, against 60,964 for the two
+   words untagged). The index tags word by word and does not say where a mention starts and
+   ends. Words in the brackets of a field of mentions are now a mention each (`person:jan AND
+   person:batavia`), and the line reads so. A phrase needed one tagged word (`place:"van
+   batavia"`: 45,357, with the untagged *van* marked): its words now follow each other and are
+   each tagged (441).
+3. **A label that is typed in a field of one kind of concepts found concepts of any kind**:
+   `commodity:koopman` found the mentions of the merchant (130,719 documents), `identity:moor`
+   also a coin. The label is looked up among the concepts of the kind of the field, the tops
+   that its suggestions have (`commodity:koopman`: 662, the word in a tagged commodity).
+4. **481 ships of the Leenstra data can't be found by picking them**: their records have
+   `leenstra_ship0989`, the texts are linked to `leenstra_ship989` (8,515 documents). Decision
+   412 had this as ids without a record, which is wrong for these. **Left, as a gap of the
+   data**: searching the id without its zeros too is filling a gap in the app. For the
+   indexing; MANUAL.md and decision 412 are corrected (below).
+5. **The + of a value of the Polity filter of the persons found more than the value counted**
+   (Bone 23 → 54): the name went to every polity with that word among its names, and from
+   there to all their names. On the Persons tab a name that is typed is now the name as the
+   record of a person has it, which is what a row counts; a picked polity is still any of its
+   names. The + of a Dynasty on the Polities tab can still find more (5 of 400 rows): it writes
+   `polity:"…"`, the names of the polities. MANUAL.md says so.
+6. **A pill of `event`, `title`, `type` or `placeId`** (only from a link made by hand) read as
+   its field and searched its label as a word (`@{event|Arriving|Arriving}`: 7 documents). It
+   is searched as the field with its label now. A pill of `year` finds nothing and has no
+   sentence.
+7. **MANUAL.md said ten things that were no longer so** (the index of 9 December, `polity:Siam`
+   with 11,170 documents, a place outside the gazetteer searched by its name, the list after
+   `NOT IN`, "0 documents: no name the search knows"): each corrected, and the table of example
+   queries counted again on 11 December.
+8. **"Every polity, dynasty or ruler of that name" was not so for a ruler in the documents**:
+   the lookup read the names of the polities, not those of their rulers. It reads both, as the
+   Polities tab does (`polity:Agung`: 0 → 1,187 documents).
+9. **The Status filter of the persons is mostly occupations**: the index gives every occupation
+   as a status too. **Left**: the filter shows the field as the index has it (decision 88);
+   keeping only what is below *status* is a choice about the data. MANUAL.md says it under
+   "Filters". A typed `status:` on the Persons tab is now a concept below *status* (3).
+10. **A picked `origin:` read as a picked place.** It reads "(linked derived words)", its card
+    says "the words derived from its name that are linked to it", and after `origin:` the list
+    does not call the words names.
+11. **The card of a pill said "as its object card lists them" where that is not so.** The text
+    follows what the documents search: a polity has no such list, a document type is "the
+    documents of such a type", and a place adds "On the other tabs: with the places within it".
+12. **Two organisations are linked in the texts, and nothing said so** (the Company and the
+    Heren XVII). The line of the + menu and MANUAL.md say "which few are"; decision 412 said one.
+13. **The viewer marks every variant, also one that was unticked.** **Left**: MANUAL.md says
+    it, and the viewer is given the query alone.
+14. **"Spelling variants" has other words among them** (*comen* for *koopman*, the service's
+    data). The line under the bar says "(+12 variants)", as the line next to it does, and
+    MANUAL.md says what they can be.
+15. Smaller: `archive:` finds letters inside a word (`archive:dam` is *Amsterdam*): its line
+    said "words", now "these letters, anywhere in it". `polity:(a AND b)` is searched and read
+    as either: **left**, the line says "or". The tabs with records have no line of their own
+    that says how they searched: **left, a question for Lodewijk** (a new line on those tabs).
+
+**The code**
+
+16. The same as 2 (high).
+17. **A test that could not pass**: the search that was too large for the search server is sent
+    since decision 409. Replaced by a test that it finds documents; the tests next to it no
+    longer say "sent in parts".
+18. **Three checks of a query disagreed, so the compiler failed on what the bar took**:
+    `person:(year:1680)` gave "An error occurred: 'year' is not supported…" and six filters
+    that failed. A value of a field of words that is no word (a field, a year, `NOT IN`, and
+    in a title a pill) is an error in the bar now, and so is a year or a NOT in the earlier
+    `containing( … )`. A test goes through 180 ways of putting one thing inside another: each
+    is reported by the bar, or has a query.
+19. **`title:(batavia NOT IN place:*)` read "in the title" and searched the text**: an error in
+    the bar (18).
+20. **An answer that a part of the index did not give was kept as whole** outside the result
+    list and the snippets: the counts of the tabs and of the suggestions, the counts of the
+    thesaurus (for an hour), the filters, the globe, the hits of the viewer. Each fails for
+    such an answer now (`failIfNotWhole`, `toTotal`).
+21. **The browser loads the compilers and the lookups**, through the list of indexes that the
+    server functions validate with. **Left**: it is how the dev team's indexes are set up
+    (upstream #265), ARCHITECTURE.md has it as a rule ("nothing it imports may import the
+    client"), and moving the validation is a change of that setup. For the dev team.
+22. **A pill whose id ends in `/`** broke the tabs with records ("Ids can't be empty"), also
+    for a record of ours: an id without a record in it asks for no record (`toDocumentIds`).
+23. The same as 6.
+24. **The MCP log read a body of any length** when the request did not say its length. It
+    reads no further than its limit.
+25. **The server takes any object as a query.** **Left**, but for the error of a type that is
+    none, which sent the whole object back and now names the type. A schema of the sixteen
+    kinds of nodes, with the limits of the parser, is the next step; logged here.
+26. A path in `package.json` to a file that is not there: removed.
+27. Comments and ARCHITECTURE.md that no longer held (the years of the ships, "a small request",
+    what counts as 0): corrected.
+28. **Duplication.** Taken: the index of the thesaurus is named once in `resolveQuery`. **Left**:
+    one walk over the query tree in place of seven (they differ in what they do at a node, and
+    the two that had drifted are 18 and 19; a shared `childrenOf` is a refactor of the parser
+    package too), `countPersons` next to `countDocuments`, `cachePromise` with one user, and
+    what was built for the limit of 10,000 bytes, which is the safety of any limit.
+29. **Tests that were missing**: added for 1, 2, 3, 5, 6, 18, 20, 22 and 24, and for what the
+    globe asks of versor 1.0 (`handleDrag.spec.ts`: the place under the pointer stays under
+    it, over a pole too). Two tests of this task could hardly fail (the number of a suggestion
+    against a search while the index fills; a pattern that any short word fits): tightened.
+    **Left**: specs for the handlers of the filters, the globe and the hits of the viewer, which
+    the end-to-end tests cover.
+
+**The accessibility** (the page at 1400 and 390 px with the keyboard, the accessibility tree,
+Lighthouse: 100 and 100)
+
+30. **A result that was opened with Enter was not remembered** (high): no "Search results" in
+    the viewer and no way back to it. The link is followed when the key goes down, and what
+    was remembered on the press came when the key went up, on a link that was gone. The tests
+    passed because they press a key without holding it. It is remembered on the keydown too
+    (`whenOpened`), with a test that holds Enter for 120 ms.
+31. **Going back with Shift+Tab, what had the focus was behind the bars that stick to the top**
+    (high; 11 of 28 stops wholly). What takes the focus in the results comes into view under
+    them (`scroll-margin-top`).
+32. **The focus fell to the body** after the chip of a filter was removed, "Clear filters",
+    "Show fewer", "Try again" and the + in the Archive tree; the next Tab started at the top
+    of the site. Before that Tab the focus goes to the status right before the results
+    (`useFocusFallback`), so Tab goes on in the results.
+33. **The settlement of a result did nothing on Enter, and Space scrolled the page.** Enter
+    opens its card; Space does not scroll.
+34. **The name of a tab was in a tooltip of the pointer alone**: a tab that is not open is an
+    icon and a rounded number. The tooltip opens for a tab that the keyboard has brought the
+    focus to.
+35. **The number of a value of a filter was not in its row for a screen reader** (a label on a
+    span). The number is text again, with " results" for a screen reader. **Left**: the number
+    in the name of the row itself, which the tree announces while arrowing: the name is what
+    its tests and its typeahead find a row by.
+36. **The globe gave a screen reader nothing.** It is a picture with a name that says what it
+    shows and where the same choice is: "Globe with the 25 places of these results. The filter
+    next to it lists them." **Left**: using the globe with the keyboard (decision 286).
+37. The lines above the tabs came onto the page with their role: the part that is always
+    there is the status now.
+38. A suggestion did not say what kind of thing it is: its icon has a name.
+39. The box of a value that is not ticked had 2.1 to 1 against the panel: 3 to 1.
+40. **Tooltips that the keyboard does not get.** The hint of the number of hits is text for a
+    screen reader. **Left**: the tooltip of the + when it is reached with the arrow keys, and
+    the order that a button will take when pressed again (its name says the order it has).
+41. The line about the + in the filters had no subject for a screen reader: "The plus of a value".
+42. The globe turned for a second also for who asked for less motion: not any more.
+43. **Left**: the status keeps the number of the search before when a search fails; the error
+    is an alert of its own.
+44. The number of a variant in its list had 4.24 to 1: 5 to 1.
+45. **Left**: "Search results" is late in the order of the viewer's page, after the list of
+    the documents. The order of that page is the viewer's.

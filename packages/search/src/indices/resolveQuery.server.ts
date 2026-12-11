@@ -1,28 +1,33 @@
 import type { TreeQuery } from '@knaw-huc/searchfield';
 import type { Client } from '@elastic/elasticsearch';
 import type {
-  AggregationsStringTermsAggregate, AggregationsStringTermsBucket, QueryDslQueryContainer,
+  AggregationsStringTermsAggregate, AggregationsStringTermsBucket, QueryDslQueryContainer, SearchHit,
 } from '@elastic/elasticsearch/lib/api/types';
 import { findSchemeLabels } from '../elasticsearch/describeValues';
 import { hasText, isFilterText } from '../elasticsearch/facetItems';
+import { toTooManyMessage } from '../elasticsearch/searchMessages';
 import { findTaggedWithBelow, getThesaurus } from '../elasticsearch/thesaurus.server';
 import { createTimedCache, oneHour } from '../elasticsearch/timedCache';
 import { toLastLevel } from '../hierarchy/paths';
 import { type DocumentsSearch, findField, findSearch, type RecordIndex, type RecordsSearch } from '../fields/fieldRegistry';
 import { defaultTab, isRecordsTab, tabDefinitions, type Tab } from '../fields/tabs';
-import { isOwnRecord, toLookupKey, toPillValue, toRecordId, type PillValue } from './pills';
+import { isOwnRecord, toDocumentIds, toLookupKey, toPillValue, toRecordId, type PillValue } from './pills';
 import type { RecordReference, ResolvedConcepts, ResolvedQuery } from './resolvedQuery';
 
-// Enough to find every concept or record that a user means, and few enough for one query
-const maxConcepts = 20;
-const maxRecords = 20;
+// As many concepts or records as a name that is typed is looked up for. A name that more of them
+// have is not searched with a part of them: the search says so (`toTooManyMessage`). Every
+// polity fits (277), and the places of most names; a first name of a person does not
+const maxConcepts = 1000;
+const maxRecords = 300;
 const maxNames = 200;
 // More pills than anyone writes; a request with more is not a search
 const maxLookups = 50;
 // The thesaurus has some twenty schemes and collections
 const maxLabelledValues = 100;
 
-const thesaurus = 'thesaurus-objects';
+const thesaurus = tabDefinitions.concepts.index;
+// The field of the thesaurus with the ways to a concept
+const conceptWays = 'conceptPath';
 
 /**
  * Looks up what the pills of a query refer to in the reference data, for the search of a tab: the
@@ -37,8 +42,8 @@ export default async function resolveQuery(elastic: Client, query: TreeQuery, ta
     throw new Error(`A query can have at most ${maxLookups} pills that are looked up`);
   }
   const [concepts, names, records, values, named] = await Promise.all([
-    Promise.all(lookups.concepts.map(async ({ key, narrower, value }) =>
-      [key, await cached(`concept|${tab}|${key}`, () => findConcepts(elastic, narrower, value))] as const)),
+    Promise.all(lookups.concepts.map(async ({ key, narrower, roots, value }) =>
+      [key, await cached(`concept|${tab}|${key}`, () => findConcepts(elastic, narrower, roots, key, value))] as const)),
     Promise.all(lookups.names.map(async ({ key, records, value }) =>
       [key, await cached(`names|${key}`, () => findNames(elastic, records, value))] as const)),
     Promise.all(lookups.records.map(async ({ key, records, value }) =>
@@ -57,8 +62,9 @@ export default async function resolveQuery(elastic: Client, query: TreeQuery, ta
 }
 
 type Lookups = {
-  // `narrower`: with the concepts below a concept that the texts are tagged with
-  concepts: { key: string; narrower: boolean; value: PillValue }[];
+  // `narrower`: with the concepts below a concept that the texts are tagged with. `roots`: the
+  // concepts at the top of what the field is about, which a label that is typed is looked up below
+  concepts: { key: string; narrower: boolean; roots?: readonly string[]; value: PillValue }[];
   names: { key: string; records: RecordIndex; value: PillValue }[];
   // The records themselves, for the records that name them
   records: { key: string; records: RecordIndex; value: PillValue }[];
@@ -70,16 +76,20 @@ type Lookups = {
 
 // What a tab needs to know of a pill before it can search it
 type Lookup =
-  | { narrower: boolean }
+  | { narrower: boolean; roots?: readonly string[] }
   | { records: RecordIndex; as: 'names' | 'records' }
   | { labelled: string; text: string }
   | { namedIn: string; records: RecordIndex }
   | undefined;
 
 function toLookup(field: string, value: PillValue, tab: Tab): Lookup {
-  return isRecordsTab(tab)
+  const lookup = isRecordsTab(tab)
     ? toRecordsLookup(findSearch(field, tab), value)
     : toDocumentsLookup(findField(field)?.search.documents, value);
+  // A label that is typed in a field of one kind of concepts is a concept of that kind:
+  // `commodity:koopman` is no merchant. The kinds are those of the suggestions of the field
+  const suggest = findField(field)?.suggest;
+  return lookup && 'narrower' in lookup && suggest?.from === 'concepts' ? { ...lookup, roots: suggest.roots } : lookup;
 }
 
 function toDocumentsLookup(search: DocumentsSearch | undefined, value: PillValue): Lookup {
@@ -113,8 +123,9 @@ function toRecordsLookup(search: RecordsSearch | undefined, value: PillValue): L
     case 'concept':
     case 'conceptRecord':
       return { narrower: false };
+    // The names of a picked record. A name that is typed is the value of the field itself
     case 'names':
-      return { records: search.records, as: 'names' };
+      return value.kind === 'record' ? { records: search.records, as: 'names' } : undefined;
     case 'namedBy':
       return { namedIn: search.field, records: search.records };
     case 'link':
@@ -135,7 +146,7 @@ function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concept
     }
     const key = toLookupKey(field, value);
     if ('narrower' in lookup) {
-      lookups.concepts.push({ key, narrower: lookup.narrower, value });
+      lookups.concepts.push({ key, narrower: lookup.narrower, roots: lookup.roots, value });
     } else if ('labelled' in lookup) {
       lookups.values.push({ key, index: tabDefinitions[tab].index, field: lookup.labelled, text: lookup.text });
     } else if ('namedIn' in lookup) {
@@ -190,41 +201,56 @@ function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concept
  * token per concept. The ways of a document or record have every concept above its own, so they
  * are searched by the concept alone.
  */
-async function findConcepts(elastic: Client, narrower: boolean, value: PillValue): Promise<ResolvedConcepts> {
+async function findConcepts(
+  elastic: Client, narrower: boolean, roots: readonly string[] | undefined, key: string, value: PillValue,
+): Promise<ResolvedConcepts> {
   const ids = value.kind === 'record'
     ? [toRecordId(value.id).localId]
-    : await cached(`conceptIds|${toLookupKey('', value)}`, () => findConceptIds(elastic, value));
+    : await cached(`conceptIds|${key}`, () => findConceptIds(elastic, roots, value));
   return { ids, withNarrower: narrower && ids.length > 0 ? findTaggedWithBelow(await getThesaurus(elastic), ids) : ids };
 }
 
-// The concepts with this label. A concept whose label is exactly the text goes before concepts that
-// only have the text in a longer label: `koopman` is the merchant, not also every "koopman van …"
-async function findConceptIds(elastic: Client, value: Extract<PillValue, { kind: 'text' }>): Promise<string[]> {
-  const result = await elastic.search<{ title?: string[] }>({
+// The concepts with this label, at or below the roots of the field. A concept whose label is
+// exactly the text goes before concepts that only have the text in a longer label: `koopman` is
+// the merchant, not also every "koopman van …"
+async function findConceptIds(elastic: Client, roots: readonly string[] | undefined, value: Extract<PillValue, { kind: 'text' }>): Promise<string[]> {
+  const named = toNameQuery(thesaurus, value);
+  const hits = await findAll<{ title?: string[] }>(elastic, {
     index: thesaurus,
-    size: 100,
     _source: ['title'],
-    query: toTitleQuery(value),
-  });
-  const concepts = result.hits.hits.map((hit) => ({
+    query: roots ? { bool: { must: [named], filter: [{ terms: { [`${conceptWays}.tree`]: roots.map((root) => `thesaurus:${root}`) } }] } } : named,
+  }, maxConcepts, value);
+  const concepts = hits.map((hit) => ({
     id: toRecordId(hit._id!).localId,
     labels: (hit._source?.title ?? []).map(normalize),
   }));
   const exact = concepts.filter(({ labels }) => labels.includes(normalize(value.text)));
-  return (exact.length > 0 && !value.pattern ? exact : concepts).slice(0, maxConcepts).map(({ id }) => id);
+  return (exact.length > 0 && !value.pattern ? exact : concepts).map(({ id }) => id);
 }
 
-// Every spelling of a picked record, or of the records with a name
+// The records of a picked record or of a name: the record itself by its id, or every record with
+// the name. More records with the name than a search looks up is a failure with a message for
+// the user, and not a search with the first of them
+function findRecords<Source>(elastic: Client, index: RecordIndex, source: string[], value: PillValue): Promise<SearchHit<Source>[]> {
+  const query = value.kind === 'record' ? { ids: { values: toDocumentIds(value.id) } } : toNameQuery(index, value);
+  return findAll<Source>(elastic, { index, _source: source, query }, maxRecords, value);
+}
+
+async function findAll<Source>(
+  elastic: Client, request: { index: string; _source: string[]; query: QueryDslQueryContainer }, most: number, value: PillValue,
+): Promise<SearchHit<Source>[]> {
+  const { hits } = await elastic.search<Source>({ ...request, size: most, track_total_hits: true });
+  const total = typeof hits.total === 'number' ? hits.total : hits.total?.value ?? hits.hits.length;
+  if (total > most && value.kind === 'text') {
+    throw new Error(toTooManyMessage(value.pattern ?? value.text, total, most));
+  }
+  return hits.hits;
+}
+
+// Every spelling of a picked record
 async function findNames(elastic: Client, index: RecordIndex, value: PillValue): Promise<string[]> {
-  const result = await elastic.search<{ title?: string[]; label?: string }>({
-    index,
-    size: maxRecords,
-    _source: ['title', 'label'],
-    query: value.kind === 'record'
-      ? { ids: { values: [toRecordId(value.id).documentId] } }
-      : toTitleQuery(value),
-  });
-  const names = result.hits.hits.flatMap((hit) => hit._source?.title ?? []);
+  const hits = await findRecords<{ title?: string[] }>(elastic, index, ['title'], value);
+  const names = hits.flatMap((hit) => hit._source?.title ?? []);
   // A record that is not in the index is searched by the name it was picked or written with
   const fallback = value.kind === 'record' ? value.label : value.text;
   return names.length > 0 ? [...new Set(names)].slice(0, maxNames) : [fallback];
@@ -236,22 +262,14 @@ async function findReferences(elastic: Client, index: RecordIndex, value: PillVa
   if (value.kind === 'record' && !isOwnRecord(value.id)) {
     return [{ id: value.id, localId: value.id, identifiers: [] }];
   }
-  const result = await elastic.search<{ identifier?: string[] }>({
-    index,
-    size: maxRecords,
-    _source: ['identifier'],
-    query: value.kind === 'record'
-      ? { ids: { values: [toRecordId(value.id).documentId] } }
-      : toTitleQuery(value),
-  });
-  const references = result.hits.hits.map((hit): RecordReference => {
+  const hits = await findRecords<{ identifier?: string[] }>(elastic, index, ['identifier'], value);
+  const references = hits.map((hit): RecordReference => {
     const { documentId, localId } = toRecordId(hit._id!);
     return { id: documentId, localId, identifiers: (hit._source?.identifier ?? []).filter((identifier) => identifier !== localId) };
   });
-  // A picked record that is not in the index is still named by its id
+  // A picked record that is not in the index is still named by its id, when it has one
   if (references.length === 0 && value.kind === 'record') {
-    const { documentId, localId } = toRecordId(value.id);
-    return [{ id: documentId, localId, identifiers: [] }];
+    return toDocumentIds(value.id).map((documentId) => ({ id: documentId, localId: toRecordId(value.id).localId, identifiers: [] }));
   }
   return references;
 }
@@ -259,15 +277,8 @@ async function findReferences(elastic: Client, index: RecordIndex, value: PillVa
 // The records that the picked record, or the records with a name, name in a field: the places of
 // a polity, by their id in their index. The field holds ways, of which the last level is the record
 async function findNamed(elastic: Client, index: RecordIndex, field: string, value: PillValue): Promise<string[]> {
-  const result = await elastic.search<Record<string, string[] | undefined>>({
-    index,
-    size: maxRecords,
-    _source: [field],
-    query: value.kind === 'record'
-      ? { ids: { values: [toRecordId(value.id).documentId] } }
-      : toTitleQuery(value),
-  });
-  return [...new Set(result.hits.hits.flatMap((hit) => hit._source?.[field] ?? []).map(toLastLevel))];
+  const hits = await findRecords<Record<string, string[] | undefined>>(elastic, index, [field], value);
+  return [...new Set(hits.flatMap((hit) => hit._source?.[field] ?? []).map(toLastLevel))];
 }
 
 // The values of a field whose label has the text. The field holds the ids of records of the
@@ -284,11 +295,15 @@ async function findLabelledValues(elastic: Client, index: string, field: string,
   return values.filter((value) => hasText(labels.get(value) ?? '', text));
 }
 
-// The records or concepts with the text in a label, or with a label that fits the wildcard pattern
-function toTitleQuery(value: Extract<PillValue, { kind: 'text' }>): QueryDslQueryContainer {
-  return value.pattern
-    ? { wildcard: { title: { value: value.pattern.toLowerCase() } } }
-    : { match_phrase: { title: value.text } };
+// The records or concepts of an index with the text in a name, or with a name that fits the
+// wildcard pattern. A name is a label or spelling (`title`), and for an index with other names
+// by which its records are found (the rulers of a polity) one of those
+function toNameQuery(index: string, value: Extract<PillValue, { kind: 'text' }>): QueryDslQueryContainer {
+  const alsoNamed = Object.values(tabDefinitions).find((tab) => tab.index === index)?.alsoNamed;
+  const queries = ['title', ...(alsoNamed ? [alsoNamed] : [])].map((field): QueryDslQueryContainer => (value.pattern
+    ? { wildcard: { [field]: { value: value.pattern.toLowerCase() } } }
+    : { match_phrase: { [field]: value.text } }));
+  return queries.length === 1 ? queries[0] : { bool: { should: queries, minimum_should_match: 1 } };
 }
 
 const normalize = (text: string) => text.trim().toLowerCase();

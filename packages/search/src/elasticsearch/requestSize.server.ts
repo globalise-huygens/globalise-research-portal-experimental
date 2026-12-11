@@ -78,12 +78,15 @@ export class RequestTooLargeError extends Error {
 /**
  * The number of hits of one search of an `_msearch`. Elasticsearch answers a search that failed
  * with an error in its place; that is a failure here, so that it is not shown, and not kept, as
- * "nothing found". A search that was not sent (`searchTogether`) has no answer, and no hits.
+ * "nothing found". So is an answer that a part of the index did not give: its number is that of
+ * the other parts. A search that was not sent (`searchTogether`) has no answer, and no hits.
  */
 export function toTotal(response: unknown): number {
-  const { error, hits } = (response ?? {}) as { error?: { reason?: string }; hits?: { total?: number | { value: number } } };
-  if (error) {
-    throw new Error(`A count failed: ${error.reason ?? 'unknown reason'}`);
+  const { error, hits, _shards: shards } = (response ?? {}) as {
+    error?: { reason?: string }; hits?: { total?: number | { value: number } }; _shards?: { failed?: number };
+  };
+  if (error || (shards?.failed ?? 0) > 0) {
+    throw new Error(`A count failed: ${error?.reason ?? 'a part of the index did not answer'}`);
   }
   return typeof hits?.total === 'number' ? hits.total : hits?.total?.value ?? 0;
 }

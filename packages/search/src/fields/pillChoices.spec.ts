@@ -67,6 +67,15 @@ describe(toPillChoices.name, () => {
 
     expect(toPillChoices({ type: 'polity', id: 'polity:Polity_96', label: 'Tidore' }).any?.explanation)
       .toBe('Every polity with this name. In the documents: the mentions that are linked to one of them.');
+    // What a pill finds is said as the documents search it: not every record has a list of mentions
+    expect(toPillChoices({ type: 'polity', id: 'polity:Polity_96', label: 'Tidore' }).specific.explanation)
+      .toBe('Only this record. In the documents: the mentions that are linked to it.');
+    expect(toPillChoices({ type: 'origin', id: 'place:GLOB2_1795', label: 'Java' }).specific.explanation)
+      .toBe('Only this record. In the documents: the words derived from its name that are linked to it.');
+    expect(toPillChoices({ type: 'place', id: 'place:GLOB2_894', label: 'Batavia' }).specific.explanation)
+      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them. On the other tabs: with the places within it.');
+    expect(toPillChoices({ type: 'doctype', id: 'thesaurus:abc', label: 'letter' }).specific.explanation)
+      .toBe('This type and every type below it: the documents of such a type.');
     expect(toPillChoices({ type: 'concept', id: 'thesaurus:abc', label: 'weduwe' }).any?.explanation)
       .toBe('Every concept with this label, and every concept below it.');
   });

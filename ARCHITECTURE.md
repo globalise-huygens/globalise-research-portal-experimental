@@ -544,8 +544,19 @@ packages/search/src/
 - **Two steps.** The text holds ids and words, not the labels and names a user writes. So
   `resolveQuery` first looks up the concepts and the polities with a label or name that is typed
   (`thesaurus-objects`, `polity-objects`; for the tabs with records also the records of the
-  other indexes), and keeps the answers while the server runs. A picked record needs no lookup
-  in the documents: its id is in the text. `compileQuery` then needs no
+  other indexes), and keeps the answers for an hour. A picked record needs no lookup in the
+  documents: its id is in the text. A name is looked up whole: every polity or concept that has
+  it (300 records, 1,000 concepts at most), and a label that is typed in a field of one kind of
+  concepts among the concepts of that kind (the `roots` of its suggestions). A name that more
+  records have than that is not searched with a part of them: the lookup fails with a message
+  for the user (`toTooManyMessage`), which the tab shows.
+- **Words in a mention are each tagged.** The index tags word by word and has no mark for where
+  a mention starts and ends. So the words of a phrase in a field of mentions follow each other
+  and are each inside the class (`mentionInterval`), and words that all have to be found
+  (`person:(jan pietersz)`) are a mention each, anywhere in the document. What is no word
+  between the brackets of such a field, or of `title:( … )`, is an error in the bar
+  (`queryMessages.ts`): the compiler has a query for everything that the bar lets through, which
+  `compileQuery.server.spec.ts` checks for every way of nesting. `compileQuery` then needs no
   requests, which makes it testable with snapshots.
 - **A concept is searched with the concepts below it that the texts are tagged with.** The text
   has a token for a concept itself and none for what is above it, so a search for a group names
@@ -1116,8 +1127,8 @@ packages/search/src/
   each retry would start its own time. And it sends them also when the browser says that it is
   offline (`networkMode: 'always'`): it would wait for the network without a word, where a
   request that fails says so. Both are `askedWithinTimeLimit`, which goes in the options of
-  every query that asks with `withinTimeLimit`. A query that can be cancelled (the suggestions, the
-  years of the ships) hands its own signal in, and is not asked again once that is stopped.
+  every query that asks with `withinTimeLimit`. A query that can be cancelled (the suggestions) hands its
+  own signal in, and is not asked again once that is stopped.
 - **What a request can ask for.** Every search request passes `GlobaliseSearchStateSchema`
   (`elastic.server.ts`): a query tree of 200 kB and 200 levels at most, with no part that asks
   the index for every word it has. That is a wildcard of `*` and `?` alone, a regular

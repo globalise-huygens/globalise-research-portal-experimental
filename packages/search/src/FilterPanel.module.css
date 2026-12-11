@@ -74,7 +74,7 @@
     }
 
     .box {
-        background: var(--color-neutral-600, #666);
+        background: #808080;
     }
 
     .plus {

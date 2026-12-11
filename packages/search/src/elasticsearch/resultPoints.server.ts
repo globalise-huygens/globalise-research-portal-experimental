@@ -5,7 +5,7 @@ import elastic from './client.server';
 import { locateValues } from './describeValues';
 import { countParts } from './joinedValues';
 import { validateFacets, getSearchQuery, GlobaliseSearchStateSchema } from './elastic.server';
-import { searchTimeout, toTimeoutMessage } from './searchMessages';
+import { failIfNotWhole, searchTimeout, toTimeoutMessage } from './searchMessages';
 import { findFacet } from '../fields/facets';
 import { tabDefinitions } from '../fields/tabs';
 import { maxLevels } from '../hierarchy/pathQueries';
@@ -57,6 +57,7 @@ const resultPoints = createServerFn({ method: 'POST' })
     if (result.timed_out) {
       throw new Error(toTimeoutMessage(data.query));
     }
+    failIfNotWhole(result);
 
     const buckets = (result.aggregations?.places as AggregationsStringTermsAggregate).buckets as AggregationsStringTermsBucket[];
     if (facet.type === 'terms' && facet.separator !== undefined) {

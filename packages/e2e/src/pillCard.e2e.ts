@@ -81,14 +81,14 @@ describe('card of a pill', () => {
     await expect(page.getByTestId('pill-way')).toHaveText('By name. In the documents: these words inside a tagged person, linked to a record or not.');
     await expect(pills(page)).toHaveCount(0);
     await expect(searchField(page)).toContainText('person:"Hendrick Swaardecroon"');
-    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N spelling variants) and “Hendrick Swaardecroon” (as a person)'));
+    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N variants) and “Hendrick Swaardecroon” (as a person)'));
 
     await pillWay(page, 'This person').click();
 
     await expect(pillWay(page, 'This person')).toBeChecked();
     await expect(pills(page)).toHaveText(['Hendrick Swaardecroon✕']);
     await expect(queryReading(page))
-      .toHaveText(toReadingPattern('Documents with “peper” (+N spelling variants) and the person “Hendrick Swaardecroon” (linked mentions)'));
+      .toHaveText(toReadingPattern('Documents with “peper” (+N variants) and the person “Hendrick Swaardecroon” (linked mentions)'));
     await page.keyboard.press('Escape');
     expect(await textOf(page)).toBe(`peper ${swaardecroon}`);
   });
@@ -178,7 +178,7 @@ describe('card of a pill', () => {
     await pillWay(page, /^Any place/).click();
 
     await expect(queryReading(page))
-      .toHaveText(toReadingPattern('Documents with “peper” (+N spelling variants), “Batavia” (as a place) and “nagelen” (+N spelling variants)'));
+      .toHaveText(toReadingPattern('Documents with “peper” (+N variants), “Batavia” (as a place) and “nagelen” (+N variants)'));
     await pillWay(page, 'This place').click();
     await expect(pills(page)).toHaveCount(1);
     await pillWay(page, /^Any place/).click();

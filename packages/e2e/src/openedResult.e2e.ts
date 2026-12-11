@@ -90,6 +90,30 @@ describe('the result that was opened', () => {
     await expectInMiddle(opened(page));
   });
 
+  // As a hand presses it: the key stays down for a moment. The link is followed when the key
+  // goes down; what was remembered on the press, when the key came up, was then never remembered
+  it('comes back to a snippet and to a title that were followed with Enter held down for a moment', async ({ page }) => {
+    await openSearch(page);
+    const snippet = await snippetFarDown(page);
+    const text = await textOf(snippet);
+    await snippet.focus();
+    await page.keyboard.press('Enter', { delay: 120 });
+    await expectViewer(page);
+    await expect(page.getByRole('button', { name: 'Back to search results' })).toBeVisible();
+
+    await page.goBack();
+    await expect(opened(page)).toHaveText(text);
+
+    // Another result by its title: the one that is marked on the way back is that one
+    const title = results(page).nth(2).getByTestId('result-title').getByRole('link');
+    const name = await title.innerText();
+    await title.focus();
+    await page.keyboard.press('Enter', { delay: 120 });
+    await expectViewer(page);
+    await page.goBack();
+    await expect(opened(page)).toHaveText(name);
+  });
+
   it('lists the snippets again that "Show all" listed', async ({ page }) => {
     await openSearch(page);
     // The first document that has more snippets; by its place, as its button goes when all are listed

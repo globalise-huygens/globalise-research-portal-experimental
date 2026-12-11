@@ -8,6 +8,8 @@ import type { GeoJsonProperties, Feature, FeatureCollection, Point, LineString }
 export type WorldMapProps<P extends GeoJsonProperties = GeoJsonProperties> = {
   className?: string;
   style?: CSSProperties;
+  // What the map shows, for a screen reader: the map is a picture, which only a pointer can use
+  label?: string;
   places?: FeatureCollection<Point, P>;
   voyages?: FeatureCollection<LineString, P>;
   // The radius of the dot of a place, in pixels; 5 without it. As a function: of each place, for
@@ -27,6 +29,7 @@ export type WorldMapHandler = {
 export default function WorldMap<P extends GeoJsonProperties = GeoJsonProperties>({
   className,
   style,
+  label = 'World map',
   places,
   voyages,
   placeRadius,
@@ -119,7 +122,7 @@ export default function WorldMap<P extends GeoJsonProperties = GeoJsonProperties
 
   return (
     <div className={cn(classes.worldMap, className)} style={style}>
-      <canvas ref={canvasRef} aria-label="World map"
+      <canvas ref={canvasRef} role="img" aria-label={label}
         onMouseMove={handleHover} onMouseLeave={handleLeave} onClick={handleClick}/>
 
       <span ref={setPopoverAnchor} className={classes.anchor} aria-hidden="true"

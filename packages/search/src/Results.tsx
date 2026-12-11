@@ -25,6 +25,7 @@ import ResultsBar from './ResultsBar';
 import RequestErrorBoundary from './RequestErrorBoundary';
 import SettlementPreview from './SettlementPreview';
 import classes from './Results.module.css';
+import { focusFallbackAttribute } from './utils/useFocusFallback';
 
 const route = getRouteApi('/search');
 
@@ -52,7 +53,9 @@ export default function Results() {
   const [said, setSaid] = useState('');
   return (
     <SayContext value={setSaid}>
-      <VisuallyHidden role="status" data-test="results-status">{said}</VisuallyHidden>
+      {/* Also where the focus goes when what had it is gone (useFocusFallback): always on the
+          page, and right before the results */}
+      <VisuallyHidden role="status" data-test="results-status" tabIndex={-1} {...{ [focusFallbackAttribute]: '' }}>{said}</VisuallyHidden>
       <ResultsOfTab/>
     </SayContext>
   );

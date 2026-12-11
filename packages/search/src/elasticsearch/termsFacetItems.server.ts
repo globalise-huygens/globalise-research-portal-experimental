@@ -8,7 +8,7 @@ import {
 } from './elastic.server';
 import { type FacetItemList, listValues } from './facetItems';
 import { countParts } from './joinedValues';
-import { searchTimeout, toTimeoutMessage } from './searchMessages';
+import { failIfNotWhole, searchTimeout, toTimeoutMessage } from './searchMessages';
 import { findFacet, type TermsFacet } from '../fields/facets';
 import { indexKeys, indices } from '../indices';
 
@@ -49,6 +49,7 @@ const termsFacetItems = createServerFn({ method: 'POST' })
     if (result.timed_out) {
       throw new Error(toTimeoutMessage(data.query));
     }
+    failIfNotWhole(result);
 
     const buckets = (result.aggregations?.values as AggregationsStringTermsAggregate).buckets as AggregationsStringTermsBucket[];
     const values = buckets.map((bucket) => ({ value: bucket.key as string, count: bucket.doc_count }));

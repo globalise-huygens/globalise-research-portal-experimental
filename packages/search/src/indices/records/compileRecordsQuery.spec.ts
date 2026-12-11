@@ -141,13 +141,21 @@ describe('fields', () => {
     expect(compile('polity:Mataram', 'places')).toEqual({ match_none: {} });
   });
 
-  it('finds the persons with a name of a polity as a whole value, whatever its capitals', () => {
-    expect(compile('polity:Siam', 'persons')).toEqual({
+  it('finds the persons of a polity by its name as a whole value: a typed name as it is, a picked polity by every name of its record', () => {
+    // What a row of the Polity filter counts, and so what its + finds
+    expect(compile('polity:Siam', 'persons')).toEqual({ term: { 'personPolity.tree': { value: 'Siam', case_insensitive: true } } });
+    expect(compile('polity:Si*', 'persons')).toEqual({ wildcard: { 'personPolity.tree': { value: 'Si*', case_insensitive: true } } });
+    expect(compile(`@{polity|${siam}|Siam}`, 'persons')).toEqual({
       bool: {
-        should: ['Ayutthaya', 'Siam'].map((name) => ({ term: { 'personPolity.tree': { value: name, case_insensitive: true } } })),
+        should: ['Ayutthaya', 'Siam', 'Thonburi'].map((name) => ({ term: { 'personPolity.tree': { value: name, case_insensitive: true } } })),
         minimum_should_match: 1,
       },
     });
+  });
+
+  it('finds no record for a picked record whose id has no id of a record in it, and asks Elasticsearch for no empty id', () => {
+    // A hand-made pill: `foo/` has nothing after its last slash
+    expect(compile('@{person|foo/|x}', 'persons')).toEqual({ ids: { values: [] } });
   });
 
   it('finds the records with a picked place in a way to their places: the place, or a place within it, also by its address elsewhere', () => {

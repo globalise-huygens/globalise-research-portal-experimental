@@ -58,9 +58,9 @@ type ConceptSource = { label?: string; [pathsField]?: string[] };
  * Reads the thesaurus, and counts for each of its concepts the documents that are tagged with it.
  *
  * The text of a document has a token for a concept itself, not for what is above it, so a search
- * for a group of concepts names every concept of the group. The search server takes small requests
- * (requestSize.server.ts), and a group of the thesaurus has up to thousands of concepts; the ones
- * that the texts are tagged with are far fewer. The index can't list its tokens, so each concept
+ * for a group of concepts names every concept of the group. A group of the thesaurus has up to
+ * thousands of concepts; the ones that the texts are tagged with are far fewer, and a search
+ * names only those. The index can't list its tokens, so each concept
  * is counted: some 9,000 small searches, sent together, in about a second.
  */
 async function readThesaurus(elastic: Client): Promise<Thesaurus> {

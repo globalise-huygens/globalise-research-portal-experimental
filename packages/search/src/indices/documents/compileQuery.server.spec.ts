@@ -3,6 +3,7 @@ import { getQuery } from '@knaw-huc/searchfield';
 import { fieldRegistry } from '../../fields/fieldRegistry';
 import { hasPart } from '../../elasticsearch/joinedValues';
 import compileQuery, { type CompileOptions } from './compileQuery.server';
+import { getQueryMessages } from './queryMessages';
 import type { ResolvedQuery } from '../resolvedQuery';
 
 const koopman = 'c0000000-0000-0000-0000-000000000001';
@@ -210,8 +211,37 @@ describe('pills', () => {
   });
 
   it('finds a name that is written as words inside a mention of the class, linked or not', () => {
-    expect(compile('person:"Hendrick Swaardecroon"')).toEqual(inText(inside([words('Hendrick Swaardecroon')], tagged('per_name'))));
+    expect(compile('person:"Hendrick Swaardecroon"')).toEqual(inText({
+      all_of: { intervals: ['Hendrick', 'Swaardecroon'].map((word) => inside([words(word)], tagged('per_name'))), max_gaps: 0, ordered: true },
+    }));
     expect(compile('ship:batavia')).toEqual(inText(inside([words('batavia')], tagged('ship'))));
+  });
+
+  it('finds the words of a phrase in a mention next to each other and each tagged, not a phrase with one tagged word', () => {
+    const each = (...parts: string[]) => parts.map((part) => inside([words(part)], tagged('loc_name')));
+
+    expect(compile('place:"van batavia"')).toEqual(inText({ all_of: { intervals: each('van', 'batavia'), max_gaps: 0, ordered: true } }));
+    expect(compile('place:"batavia casteel"~2')).toEqual(inText({ all_of: { intervals: each('batavia', 'casteel'), max_gaps: 2, ordered: false } }));
+    // A word that the index splits (at its hyphen) is one word of the value
+    expect(compile('place:nova-zembla')).toEqual(inText(each('nova-zembla')[0]));
+  });
+
+  it('finds words of a mention that all have to be found as a mention each: the text has no ends of a mention', () => {
+    // Was: the smallest stretch of text with both words, with any name of a person in it
+    expect(compile('person:(jan pietersz)')).toEqual({ bool: { must: [compile('person:jan'), compile('person:pietersz')] } });
+    expect(compile('person:(jan (pietersz OR pieters))')).toEqual({ bool: { must: [compile('person:jan'), compile('person:(pietersz OR pieters)')] } });
+    // Either of them is one place in the text
+    expect(compile('person:(jan OR pieter)')).toEqual(inText({
+      any_of: { intervals: [inside([words('jan')], tagged('per_name')), inside([words('pieter')], tagged('per_name'))] },
+    }));
+  });
+
+  it('searches a pill of a field whose values are no pills as the field with its label', () => {
+    expect(compile('@{event|Arriving|Arriving}')).toEqual(compile('event:Arriving'));
+    expect(compile('(@{event|Arriving|Arriving} batavia)~5')).toEqual(compile('(event:Arriving batavia)~5'));
+    expect(compile('@{title|x|Generale%20missive}')).toEqual({ match_phrase: { title: { query: 'Generale missive' } } });
+    expect(compile('@{placeId|GLOB2_894|Batavia}')).toEqual(compile('placeId:GLOB2_894'));
+    expect(compile('@{year|1700|1700}')).toEqual({ match_none: {} });
   });
 
   it('finds a picked record near a word by its link', () => {
@@ -403,6 +433,27 @@ describe('pills', () => {
 
   it('finds nothing for an event that is no event class or category', () => {
     expect(compile('event:feest')).toEqual({ match_none: {} });
+  });
+});
+
+describe('what the bar lets through', () => {
+  // Every way of putting one thing inside another: the bar reports what can't be searched
+  // (the parser and getQueryMessages), and what it lets through the compiler has a query for
+  const inner = ['jan', '"jan coen"', 'co*', 'year:1680', 'title:missive', 'person:jan', 'ship:*', 'event:Arriving', 'NOT jan',
+    'jan NOT IN place', '(jan coen)~3', '@{person|person:Person_1|Jan%20Coen}', '@{event|Arriving|Arriving}', 'translation:(x)', 'concept:koopman'];
+  const outer = [
+    (part: string) => `person:(${part})`, (part: string) => `title:(${part})`, (part: string) => `(${part} batavia)~5`,
+    (part: string) => `${part} NOT IN place`, (part: string) => `batavia NOT IN person:(${part})`, (part: string) => `profession:(${part})`,
+    (part: string) => `event:(${part})`, (part: string) => `polity:(${part})`, (part: string) => `containing(type:place, ${part})`,
+    (part: string) => `translation:(${part})`, (part: string) => `settlement:(${part})`, (part: string) => `NOT ${part}`,
+  ];
+
+  it.each(outer.flatMap((wrap) => inner.map((part) => wrap(part))))('reports %s, or compiles it', (source) => {
+    const { query, diagnostics } = getQuery(source, { fields: fieldRegistry });
+    const errors = [...diagnostics.filter(({ severity }) => severity === 'error'), ...getQueryMessages(query ?? undefined).errors];
+    if (errors.length === 0) {
+      expect(() => compileQuery(query!, { resolved })).not.toThrow();
+    }
   });
 });
 

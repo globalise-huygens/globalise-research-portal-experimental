@@ -64,7 +64,7 @@ describe('reading of the query', () => {
 
   it('goes with an emptied bar', async ({ page }) => {
     await page.goto('/search?q=peper');
-    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N spelling variants)'));
+    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N variants)'));
 
     await page.getByRole('button', { name: 'Clear search' }).click();
 
@@ -78,7 +78,7 @@ describe('reading of the query', () => {
 
     await page.goBack();
 
-    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N spelling variants)'));
+    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N variants)'));
   });
 
   it('is for the documents: another tab has no reading, and the page stays where it is', async ({ page }) => {
@@ -102,7 +102,7 @@ describe('reading of the query', () => {
   it('is what the search bar is described by', async ({ page }) => {
     await page.goto('/search?q=peper');
 
-    await expect(searchField(page)).toHaveAccessibleDescription(toReadingPattern('Documents with “peper” (+N spelling variants)'));
+    await expect(searchField(page)).toHaveAccessibleDescription(toReadingPattern('Documents with “peper” (+N variants)'));
   });
 
   describe('on a phone', () => {

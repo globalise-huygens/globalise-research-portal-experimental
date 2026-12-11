@@ -16,6 +16,16 @@ export const searchTooLargeMessage = 'This search is too large for the search se
 
 const searchMessages = [wildcardTooBroadMessage, searchTooSlowMessage, noAnswerMessage, searchTooLargeMessage];
 
+const tooManyEnd = 'Write more of it, or pick one from the suggestions.';
+
+/**
+ * For a name or label that is typed after a field and that more records or concepts have than a
+ * search looks up: the search is not run with a part of them, which would look like all.
+ */
+export function toTooManyMessage(written: string, total: number, most: number): string {
+  return `“${written}” is the name of ${total.toLocaleString('en-US')} records: more than the ${most.toLocaleString('en-US')} that a search looks up. ${tooManyEnd}`;
+}
+
 /** The message for a search that Elasticsearch stopped because it took longer than `searchTimeout` */
 export function toTimeoutMessage(query: TreeQuery | undefined): string {
   // The types of the nodes are the only place in a query tree where these texts can be
@@ -38,5 +48,5 @@ export function failIfNotWhole({ _shards: shards }: { _shards: { failed: number;
  * message reaches the browser, so the message itself is what tells them apart from other errors.
  */
 export function isSearchMessage(error: unknown): error is Error {
-  return error instanceof Error && searchMessages.includes(error.message);
+  return error instanceof Error && (searchMessages.includes(error.message) || error.message.endsWith(tooManyEnd));
 }

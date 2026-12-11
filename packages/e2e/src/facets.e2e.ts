@@ -76,7 +76,7 @@ describe('facets', () => {
         await expect(facetHeadings(page)).toHaveText(labels);
         for (const label of labels.filter(hasValues)) {
           await expect(facetValues(page, label).first(), label).toBeVisible();
-          await expect(facetValues(page, label).first().getByLabel('Amount of results'), label).toHaveText(/\d/);
+          await expect(facetValues(page, label).first().getByTestId('facet-count'), label).toHaveText(/\d/);
         }
       });
     }

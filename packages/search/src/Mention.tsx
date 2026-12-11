@@ -1,4 +1,5 @@
 import { Link } from 'react-aria-components';
+import { whenOpened } from './openedResult/whenOpened';
 import { useSearch } from '@globalise/router';
 import { cn, MarkedText } from '@globalise/design';
 import classes from './Mention.module.css';
@@ -27,7 +28,7 @@ export default function Mention({ document, snippet, namesText, isOpened, onOpen
       <Link
         ref={linkRef}
         href={toSnippetHref(document.name, snippet, urlParams)}
-        onPress={onOpen}
+        {...whenOpened(onOpen)}
         aria-current={isOpened || undefined}
         data-test="snippet"
         className={cn(classes.link, namesText && classes.named)}

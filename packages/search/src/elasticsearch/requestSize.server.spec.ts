@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from '@elastic/elasticsearch';
 import {
-  type JoinedSearch, maxRequestBytes, RequestTooLargeError, searchTogether, toRequestBatches, toRequestBytes,
+  type JoinedSearch, maxRequestBytes, RequestTooLargeError, searchTogether, toRequestBatches, toRequestBytes, toTotal,
 } from './requestSize.server';
 
 // The limit of 9 December, so that a request of a test is soon too large (requestLimit.ts)
@@ -127,5 +127,18 @@ describe(searchTogether.name, () => {
 
     expect(await searchTogether(elastic, [])).toEqual([]);
     expect(msearch).not.toHaveBeenCalled();
+  });
+});
+
+describe(toTotal.name, () => {
+  it('is the number of hits of a search, however the answer writes it', () => {
+    expect(toTotal({ hits: { total: { value: 7 } } })).toBe(7);
+    expect(toTotal({ hits: { total: 7 } })).toBe(7);
+    expect(toTotal(null)).toBe(0);
+  });
+
+  it('fails for a search that failed, and for one that a part of the index did not answer: neither is kept as a number', () => {
+    expect(() => toTotal({ error: { reason: 'too many clauses' } })).toThrow('A count failed: too many clauses');
+    expect(() => toTotal({ hits: { total: { value: 3 } }, _shards: { failed: 1 } })).toThrow('a part of the index did not answer');
   });
 });

@@ -13,6 +13,7 @@ import SearchField from './SearchField';
 import Results from './Results';
 import ResultsHeader from './ResultsHeader';
 import ResultTabs from './ResultTabs';
+import { useFocusFallback } from './utils/useFocusFallback';
 import { useStickyHeights } from './utils/useStickyHeights';
 import classes from './Layout.module.css';
 
@@ -32,6 +33,7 @@ const suggestionsGap = 18;
 export default function Layout({ autoFocus = false }: { autoFocus?: boolean }) {
   const isMobile = useIsMobile();
   const { pageRef, barRef, showBar } = useStickyHeights();
+  useFocusFallback();
   const problemsId = useId();
   const [problems, setProblems] = useState<QueryDiagnostic[]>([]);
   // The line under the bar reads what is in the bar. It keeps that text itself, so that the page
