@@ -31,8 +31,16 @@ describe('snippets', () => {
     it('marks every word of a query', async ({ page }) => {
       await searchFor(page, 'peper nagelen');
 
-      await expect(marks(page).filter({ hasText: /peper/i }).first()).toBeVisible();
-      await expect(marks(page).filter({ hasText: /nagelen/i }).first()).toBeVisible();
+      // The snippets of a result come when it is in view, and are its first passages: a word of
+      // the query can be marked in a result further down only
+      const marked = new Set<string>();
+      for (const result of await results(page).all()) {
+        await result.scrollIntoViewIfNeeded();
+        await expect(result.locator('ul[aria-busy="true"]')).toHaveCount(0);
+        (await result.locator('mark').allInnerTexts()).forEach((word) => marked.add(word.toLowerCase()));
+      }
+      expect([...marked].some((word) => word.includes('peper'))).toBe(true);
+      expect([...marked].some((word) => word.includes('nagelen'))).toBe(true);
     });
 
     it('marks the words that a wildcard finds', async ({ page }) => {
