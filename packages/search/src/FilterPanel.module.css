@@ -89,6 +89,14 @@
     }
 }
 
+/* Forced colours take the ground of the box of the legend away: it gets a line around it */
+@media (forced-colors: active) {
+    .legend .box {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+    }
+}
+
 /* A low screen, such as a phone on its side: the head of the panel is its heading and its search
    field, so that the filters have what room there is */
 @media (height < 34rem) {

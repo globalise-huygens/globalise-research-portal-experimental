@@ -1,27 +1,8 @@
 import { expect, test as it, type Locator, type Page } from '@playwright/test';
 import {
-  addToSearch,
-  expectResultsLoaded,
-  expectTabsCounted,
-  expectUrlParams,
-  facet,
-  facetCount,
-  facetHeadings,
-  facetSearch,
-  facetValue,
-  facetValueLabels,
-  facetValues,
-  isServerFunction,
-  pills,
-  pressAddToSearch,
-  resultRange,
-  resultTab,
-  results,
-  searchField,
-  selectedFilters,
-  tabCount,
-  tick,
-  tooltip,
+  addToSearch, expectResultsLoaded, expectTabsCounted, expectUrlParams, facet, facetCount, facetHeadings, facetSearch, facetValue,
+  facetValueLabels, facetValues, isServerFunction, pills, pressAddToSearch, resultRange, results, resultTab, rowNamed, searchField,
+  selectedFilters, tabCount, tick, tooltip,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -123,7 +104,7 @@ describe('facets', () => {
 
       await open(page, '/search?tab=polities&q=Bone');
       await facetSearch(page).fill('palakka');
-      await expect(facet(page, 'Ruler').getByRole('row', { name: 'Arung Palakka', exact: true })).toBeVisible();
+      await expect(facet(page, 'Ruler').getByRole('row', { name: rowNamed('Arung Palakka') })).toBeVisible();
     });
 
     // The design colleague, 7 December: no "Show more", a list that scrolls in a frame of its own
@@ -203,7 +184,7 @@ describe('facets', () => {
     it('shows the occupations of the persons under the concepts above them, each level with its number of persons', async ({ page }) => {
       await open(page, '/search?tab=persons');
       const rows = facetValues(page, 'Occupation');
-      const top = facet(page, 'Occupation').getByRole('row', { name: 'occupations by activity group', exact: true });
+      const top = facet(page, 'Occupation').getByRole('row', { name: rowNamed('occupations by activity group') });
       await expect(top).toHaveAttribute('aria-level', '1');
       await expect(top).toHaveAttribute('aria-expanded', 'false');
       const below = await facetCount(top);
@@ -217,7 +198,7 @@ describe('facets', () => {
 
     it('filters by a level with everything below it, and adds it to the search as that concept', async ({ page }) => {
       await open(page, '/search?tab=persons');
-      const rank = facet(page, 'Occupation').getByRole('row', { name: 'rank', exact: true });
+      const rank = facet(page, 'Occupation').getByRole('row', { name: rowNamed('rank') });
       const ranked = await facetCount(rank);
 
       await tick(rank);
@@ -235,7 +216,7 @@ describe('facets', () => {
 
       await facetSearch(page).fill('soldaat');
 
-      const soldier = facet(page, 'Occupation').getByRole('row', { name: 'soldier', exact: true }).first();
+      const soldier = facet(page, 'Occupation').getByRole('row', { name: rowNamed('soldier') }).first();
       await expect(soldier).toBeVisible();
       await expect(soldier.getByTestId('also-named')).toContainText('soldaat');
       expect(Number(await soldier.getAttribute('aria-level'))).toBeGreaterThan(1);
@@ -243,7 +224,7 @@ describe('facets', () => {
 
     it('starts the statuses at the top concepts of the index, which are concepts: each has a "+"', async ({ page }) => {
       await open(page, '/search?tab=persons');
-      const activeAs = facet(page, 'Status').getByRole('row', { name: 'active as', exact: true });
+      const activeAs = facet(page, 'Status').getByRole('row', { name: rowNamed('active as') });
 
       await expect(activeAs).toHaveAttribute('aria-level', '1');
       await expect(addToSearch(activeAs)).toHaveCount(1);
@@ -254,14 +235,14 @@ describe('facets', () => {
     it('shows the thesaurus as one tree on the Concepts tab: a scheme, its top concepts, and the concepts with concepts below them', async ({ page }) => {
       await open(page, '/search?tab=concepts');
       const tree = facet(page, 'Concept scheme');
-      const occupations = tree.getByRole('row', { name: 'Occupations', exact: true });
+      const occupations = tree.getByRole('row', { name: rowNamed('Occupations') });
       await expect(occupations).toHaveAttribute('aria-level', '1');
 
       // A scheme opens to its top concepts
       await occupations.locator('button[slot="chevron"]').click();
-      const rank = tree.getByRole('row', { name: 'rank', exact: true });
+      const rank = tree.getByRole('row', { name: rowNamed('rank') });
       await expect(rank).toHaveAttribute('aria-level', '2');
-      await expect(tree.getByRole('row', { name: 'occupations by activity group', exact: true })).toHaveAttribute('aria-level', '2');
+      await expect(tree.getByRole('row', { name: rowNamed('occupations by activity group') })).toHaveAttribute('aria-level', '2');
       const ranks = await facetCount(rank);
       expect(ranks).toBeLessThan(await facetCount(occupations));
 
@@ -269,7 +250,7 @@ describe('facets', () => {
       const below = facetValues(page, 'Concept scheme').nth((await facetValueLabels(page, 'Concept scheme')).indexOf('rank') + 1);
       await expect(below).toHaveAttribute('aria-level', '3');
       // The concepts themselves are the results: a level has no row for itself
-      await expect(tree.getByRole('row', { name: 'not further specified', exact: true })).toHaveCount(0);
+      await expect(tree.getByRole('row', { name: rowNamed('not further specified') })).toHaveCount(0);
       const inLevel = await facetCount(below);
       expect(inLevel).toBeLessThan(ranks);
 
@@ -285,12 +266,12 @@ describe('facets', () => {
     it('opens a scheme with one top concept to what is below that concept: Commodities has no row "commodities"', async ({ page }) => {
       await open(page, '/search?tab=concepts');
       const tree = facet(page, 'Concept scheme');
-      const commodities = tree.getByRole('row', { name: 'Commodities', exact: true });
+      const commodities = tree.getByRole('row', { name: rowNamed('Commodities') });
 
       await commodities.locator('button[slot="chevron"]').click();
 
-      await expect(tree.getByRole('row', { name: 'food and live animals', exact: true })).toHaveAttribute('aria-level', '2');
-      await expect(tree.getByRole('row', { name: 'commodities', exact: true })).toHaveCount(0);
+      await expect(tree.getByRole('row', { name: rowNamed('food and live animals') })).toHaveAttribute('aria-level', '2');
+      await expect(tree.getByRole('row', { name: rowNamed('commodities') })).toHaveCount(0);
     });
 
     it('still filters by an address of the filter "Broader concept", which the tree took the place of', async ({ page }) => {
@@ -301,9 +282,9 @@ describe('facets', () => {
       const ranks = await resultTotal(page);
       expect(ranks).toBeGreaterThan(100);
       // Its row is ticked where it is in the tree: under its scheme
-      const occupations = facet(page, 'Concept scheme').getByRole('row', { name: 'Occupations', exact: true });
+      const occupations = facet(page, 'Concept scheme').getByRole('row', { name: rowNamed('Occupations') });
       await occupations.locator('button[slot="chevron"]').click();
-      const row = facet(page, 'Concept scheme').getByRole('row', { name: 'rank', exact: true });
+      const row = facet(page, 'Concept scheme').getByRole('row', { name: rowNamed('rank') });
       await expect(row).toHaveAttribute('aria-selected', 'true');
       expect(await facetCount(row)).toBe(ranks);
 
@@ -319,7 +300,7 @@ describe('facets', () => {
     // way to the level, and the concept in a way
     it('keeps the other facets and the counts of the tabs when a broad level is ticked or added to the search', async ({ page }) => {
       await open(page, '/search?tab=persons');
-      const broad = facet(page, 'Occupation').getByRole('row', { name: 'occupations by activity group', exact: true });
+      const broad = facet(page, 'Occupation').getByRole('row', { name: rowNamed('occupations by activity group') });
       const below = await facetCount(broad);
 
       await tick(broad);
@@ -339,8 +320,8 @@ describe('facets', () => {
 
     it('filters the concepts by two large schemes at once', async ({ page }) => {
       await open(page, '/search?tab=concepts');
-      const commodities = facet(page, 'Concept scheme').getByRole('row', { name: 'Commodities', exact: true });
-      const occupations = facet(page, 'Concept scheme').getByRole('row', { name: 'Occupations', exact: true });
+      const commodities = facet(page, 'Concept scheme').getByRole('row', { name: rowNamed('Commodities') });
+      const occupations = facet(page, 'Concept scheme').getByRole('row', { name: rowNamed('Occupations') });
       const [inCommodities, inOccupations] = [await facetCount(commodities), await facetCount(occupations)];
 
       await tick(commodities);
@@ -357,7 +338,7 @@ describe('facets', () => {
 
     it('counts a scheme by every concept that is in it, also those that hang below the top of another scheme', async ({ page }) => {
       await open(page, '/search?tab=concepts');
-      const scheme = facet(page, 'Concept scheme').getByRole('row', { name: 'Not otherwise classified in this thesaurus', exact: true });
+      const scheme = facet(page, 'Concept scheme').getByRole('row', { name: rowNamed('Not otherwise classified in this thesaurus') });
       const inScheme = await facetCount(scheme);
 
       await tick(scheme);
@@ -370,13 +351,13 @@ describe('facets', () => {
     it('gives a level that is an occupation itself a row of its own, and filters by exactly what is ticked', async ({ page }) => {
       await open(page, '/search?tab=persons');
       await facetSearch(page).fill('steward');
-      const steward = facet(page, 'Occupation').getByRole('row', { name: 'steward', exact: true }).first();
+      const steward = facet(page, 'Occupation').getByRole('row', { name: rowNamed('steward') }).first();
       const all = await facetCount(steward);
       await steward.locator('button[slot="chevron"]').click();
       // The first of the rows below it: "not further specified", and not the name again (DECISIONS.md 273)
-      const itself = facet(page, 'Occupation').getByRole('row', { name: 'not further specified', exact: true }).first();
+      const itself = facet(page, 'Occupation').getByRole('row', { name: rowNamed('not further specified') }).first();
       await expect(itself).toHaveAttribute('aria-level', String(Number(await steward.getAttribute('aria-level')) + 1));
-      const mate = facet(page, 'Occupation').getByRole('row', { name: "steward's mate", exact: true }).first();
+      const mate = facet(page, 'Occupation').getByRole('row', { name: rowNamed("steward's mate") }).first();
       const [plain, mates] = [await facetCount(itself), await facetCount(mate)];
       expect(plain).toBeLessThan(all);
       // The row of the level itself is no concept with everything below it: no "+"
@@ -402,7 +383,7 @@ describe('facets', () => {
     it('ticks a concept with two broader concepts in both places, and shows it in the levels above each', async ({ page }) => {
       await open(page, '/search?tab=persons');
       await facetSearch(page).fill("steward's mate");
-      const places = facet(page, 'Occupation').getByRole('row', { name: "steward's mate", exact: true });
+      const places = facet(page, 'Occupation').getByRole('row', { name: rowNamed("steward's mate") });
       await expect(places).toHaveCount(2);
       const mates = await facetCount(places.first());
 
@@ -410,7 +391,7 @@ describe('facets', () => {
 
       await expect(places.nth(1).getByRole('checkbox')).toBeChecked();
       for (const above of ['steward', 'mate']) {
-        const level = facet(page, 'Occupation').getByRole('row', { name: above, exact: true });
+        const level = facet(page, 'Occupation').getByRole('row', { name: rowNamed(above) });
         await expect(level.locator('label'), above).toHaveAttribute('data-indeterminate', 'true');
       }
       // One filter, whichever place was ticked
@@ -433,12 +414,12 @@ describe('facets', () => {
     // The places of the records are in their hierarchy too (DECISIONS.md 263)
     it('shows the places of the ships under the places that they are part of, and filters by a level with what is below it', async ({ page }) => {
       await open(page, '/search?tab=ships');
-      const java = facet(page, 'Place').getByRole('row', { name: 'Central Java', exact: true });
+      const java = facet(page, 'Place').getByRole('row', { name: rowNamed('Central Java') });
       await expect(java).toHaveAttribute('aria-level', '1');
       const inJava = await facetCount(java);
 
       await java.locator('button[slot="chevron"]').click();
-      const semarang = facet(page, 'Place').getByRole('row', { name: 'Semarang', exact: true });
+      const semarang = facet(page, 'Place').getByRole('row', { name: rowNamed('Semarang') });
       await expect(semarang).toHaveAttribute('aria-level', '2');
       const inSemarang = await facetCount(semarang);
       expect(inSemarang).toBeLessThanOrEqual(inJava);
@@ -459,14 +440,14 @@ describe('facets', () => {
 
       await facetSearch(page).fill('semarang');
 
-      const semarang = facet(page, 'Place').getByRole('row', { name: 'Semarang', exact: true });
+      const semarang = facet(page, 'Place').getByRole('row', { name: rowNamed('Semarang') });
       await expect(semarang).toHaveAttribute('aria-level', '2');
-      await expect(facet(page, 'Place').getByRole('row', { name: 'Central Java', exact: true })).toHaveAttribute('aria-expanded', 'true');
+      await expect(facet(page, 'Place').getByRole('row', { name: rowNamed('Central Java') })).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('shows what the places are part of as a tree, on the Places tab: its Place filter', async ({ page }) => {
       await open(page, '/search?tab=places');
-      const maluku = facet(page, 'Place').getByRole('row', { name: 'Maluku', exact: true });
+      const maluku = facet(page, 'Place').getByRole('row', { name: rowNamed('Maluku') });
       const inMaluku = await facetCount(maluku);
 
       await tick(maluku);
@@ -510,7 +491,7 @@ describe('facets', () => {
     it('shows the card of a concept when the pointer is on its name: its definition, and what is above it', async ({ page }) => {
       await open(page, '/search?tab=persons');
       await facetSearch(page).fill('soldier');
-      const soldier = facet(page, 'Occupation').getByRole('row', { name: 'soldier', exact: true }).first();
+      const soldier = facet(page, 'Occupation').getByRole('row', { name: rowNamed('soldier') }).first();
 
       // Again when the list was drawn anew while the page settled: the card goes with its row
       await expect(async () => {
@@ -536,7 +517,7 @@ describe('facets', () => {
     it('opens the full card of a value with the title of its small card', async ({ page }) => {
       await open(page, '/search?tab=persons');
       await facetSearch(page).fill('soldier');
-      const soldier = facet(page, 'Occupation').getByRole('row', { name: 'soldier', exact: true }).first();
+      const soldier = facet(page, 'Occupation').getByRole('row', { name: rowNamed('soldier') }).first();
       const title = card(page).getByRole('link', { name: 'soldier', exact: true });
 
       // The card goes with its row when the list is drawn anew while the page settles
@@ -558,7 +539,7 @@ describe('facets', () => {
       await expect(card(page)).toContainText('Batavia');
 
       await open(page, '/search?tab=concepts');
-      await pointAt(facet(page, 'Concept scheme').getByRole('row', { name: 'Occupations', exact: true }));
+      await pointAt(facet(page, 'Concept scheme').getByRole('row', { name: rowNamed('Occupations') }));
       await expect(card(page).getByRole('link', { name: /Occupations/ }).first()).toBeVisible();
     });
 
@@ -786,7 +767,7 @@ describe('facets', () => {
       await facetSearch(page).fill(type);
 
       expect(forQuery).toBeGreaterThan(0);
-      expect(await facetCount(facet(page, 'Ship type').getByRole('row', { name: type, exact: true }))).toBeGreaterThan(forQuery);
+      expect(await facetCount(facet(page, 'Ship type').getByRole('row', { name: rowNamed(type) }))).toBeGreaterThan(forQuery);
     });
 
     it('ticks a value with the keyboard: Space on its row, which then says that it is selected', async ({ page }) => {
@@ -1087,10 +1068,10 @@ describe('facets', () => {
     // The regions of the place hierarchy have no names in the index: a pill finds them by their id
     it('adds a level of the tree of places, and finds the records of the places within it too', async ({ page }) => {
       await open(page, '/search?tab=ships');
-      const java = facet(page, 'Place').getByRole('row', { name: 'Central Java', exact: true });
+      const java = facet(page, 'Place').getByRole('row', { name: rowNamed('Central Java') });
       const inJava = await facetCount(java);
       await java.locator('button[slot="chevron"]').click();
-      const inSemarang = await facetCount(facet(page, 'Place').getByRole('row', { name: 'Semarang', exact: true }));
+      const inSemarang = await facetCount(facet(page, 'Place').getByRole('row', { name: rowNamed('Semarang') }));
 
       await addToSearch(java).click();
 
@@ -1105,7 +1086,7 @@ describe('facets', () => {
     // Lodewijk, 8 December: "I don't see + icons in all the filters; add those everywhere"
     it('adds a place of the Places tab as the place with the places within it: what its row counts', async ({ page }) => {
       await open(page, '/search?tab=places');
-      const maluku = facet(page, 'Place').getByRole('row', { name: 'Maluku', exact: true });
+      const maluku = facet(page, 'Place').getByRole('row', { name: rowNamed('Maluku') });
       const inMaluku = await facetCount(maluku);
 
       await page.mouse.move(0, 0);
@@ -1161,7 +1142,7 @@ describe('facets', () => {
       await open(page, '/search?tab=persons&q=jan');
       // The occupations are a tree; searching the filters opens it down to the soldier
       await facetSearch(page).fill('soldier');
-      const soldier = facet(page, 'Occupation').getByRole('row', { name: 'soldier', exact: true }).first();
+      const soldier = facet(page, 'Occupation').getByRole('row', { name: rowNamed('soldier') }).first();
       const soldiers = await facetCount(soldier);
 
       await addToSearch(soldier).click();
@@ -1182,7 +1163,7 @@ describe('facets', () => {
 
       await open(page, '/search?tab=persons');
       await facetSearch(page).fill('free person');
-      await addToSearch(facet(page, 'Status').getByRole('row', { name: 'free person', exact: true }).first()).click();
+      await addToSearch(facet(page, 'Status').getByRole('row', { name: rowNamed('free person') }).first()).click();
       await expect.poll(query).toMatch(/^@\{status\|/);
 
       await open(page, '/search');
@@ -1232,7 +1213,7 @@ describe('facets', () => {
 
       await open(page, '/search?tab=ships');
       await facetSearch(page).fill('todalima');
-      const person = facet(page, 'Owner').getByRole('row', { name: 'Todalima', exact: true });
+      const person = facet(page, 'Owner').getByRole('row', { name: rowNamed('Todalima') });
       const ownedByPerson = await facetCount(person);
       await addToSearch(person).click();
       await expect.poll(query).toMatch(/^@\{person\|/);
@@ -1242,7 +1223,7 @@ describe('facets', () => {
       await open(page, '/search?tab=polities&q=Bone');
       const all = await resultTotal(page);
       await facetSearch(page).fill('palakka');
-      const ruler = facet(page, 'Ruler').getByRole('row', { name: 'Arung Palakka', exact: true });
+      const ruler = facet(page, 'Ruler').getByRole('row', { name: rowNamed('Arung Palakka') });
       const ruled = await facetCount(ruler);
       await addToSearch(ruler).click();
       await expect.poll(query).toMatch(/^Bone @\{person\|/);
@@ -1331,7 +1312,7 @@ describe('facets', () => {
       await expect(facetValue(page, 'Occupation', 'bookkeeper')).toHaveCount(0);
 
       await facetSearch(page).fill('bookkeeper');
-      const bookkeeper = facet(page, 'Occupation').getByRole('row', { name: 'bookkeeper', exact: true }).first();
+      const bookkeeper = facet(page, 'Occupation').getByRole('row', { name: rowNamed('bookkeeper') }).first();
       await expect(bookkeeper).toBeVisible();
       const bookkeepers = await facetCount(bookkeeper);
       await tick(bookkeeper);

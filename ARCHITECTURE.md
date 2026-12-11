@@ -1077,6 +1077,14 @@ packages/search/src/
   tab is not searched. It gets its text when the search is done; a status that comes onto the
   page with its text in it is often not said. On another page of results the focus goes to the
   top of the list.
+- **Where the keyboard goes on.** What takes the focus under the bar and the tabs comes into
+  view under them: the results, the chips and the variants have a `scroll-margin-top` of
+  `--under-sticky` (Layout.module.css), which is 0 in a view lower than 20rem, where the bar
+  and the tabs do not stick (a page at 400%). When what had the focus is taken off the page
+  (the chip of a filter, "Show fewer"), `utils/useFocusFallback.ts` gives the focus, at the
+  next Tab, to the nearest part around it that is still there, or to the status before the
+  results; a click on the page makes it forget. A result that is opened with Enter is
+  remembered at the key, not at the press that follows (`openedResult/whenOpened.ts`).
 - **The number of results** comes with the page (`track_total_hits`), and gives the last page:
   no further than the 10,000th result, which is as far as Elasticsearch pages.
 - **The snippets of a document** come after the list. The search of the list only says how many
@@ -1306,6 +1314,7 @@ packages/search/src/openedResult/
   OpenedResultProvider.tsx  reads it when the page opens (around `Layout`, in Search.tsx)
   useOpenedResult.ts        `useRememberOpened` (a link is followed), `useOpenedResult` (is it
                             this document?) and `useShowOpened` (bring its link into view)
+  whenOpened.ts             the press and the Enter key that follow a link, for what remembers it
 ```
 
 - **What is remembered.** Following a snippet of a document or the title of a result writes one
@@ -1598,7 +1607,10 @@ packages/app/src/server.ts  sends /api/mcp-log to it, before the router
     These tests let the requests hang or fail in the browser; four of them wait the ten seconds.
   - `accessibility`: the Lighthouse accessibility score of `/search?q=batavia` (90 or more, for
     a desktop and for a phone), and the names of the bars of the date histogram. Lighthouse is
-    run with `pnpm dlx` at a fixed version: the first run downloads it.
+    run with `pnpm dlx` at a fixed version: the first run downloads it. And the search with the
+    keyboard alone, which Lighthouse does not see: where the focus goes and whether it is in
+    view (under the bars, on a phone, at 320 by 256), the pages, the slider, the tooltip of a
+    tab, the + menu while it is folded.
   - `phone`: the way through the search on a phone of 390 px, by touch: the bar, the tabs, the
     filters in their panel, a document in the viewer; and the globe of the filters with two
     fingers (touches sent through the DevTools protocol of Chromium). And the panel of the

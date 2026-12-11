@@ -179,3 +179,10 @@
 [data-bar-hidden] .result-tabs .tabs-row {
     top: calc(0px - var(--tabs-height, 6rem));
 }
+
+/* In a view that is lower than the bar and the tabs together, neither sticks (Layout.module.css) */
+@media (height < 20rem) {
+    .result-tabs .tabs-row {
+        position: static;
+    }
+}

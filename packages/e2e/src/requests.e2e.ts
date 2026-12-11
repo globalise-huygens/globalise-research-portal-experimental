@@ -1,7 +1,7 @@
 import { expect, test as it, type Locator, type Page, type Route } from '@playwright/test';
 import {
-  addToSearch, expectTabsCounted, facet, facetLabels, facetValue, facetValues, isServerFunction, pills, resultTab, resultTabs, results,
-  search, searchField, shownTabCount, snippets, suggestionList,
+  addToSearch, expectTabsCounted, facet, facetLabels, facetValue, facetValues, isServerFunction, pills, results, resultTab, resultTabs,
+  rowNamed, search, searchField, shownTabCount, snippets, suggestionList,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -225,7 +225,7 @@ describe('requests', () => {
       // 10,000 bytes this search was not sent, and the Documents tab had "?" as its count
       await page.goto('/search?tab=persons');
       await expectTabsCounted(page);
-      await addToSearch(facet(page, 'Occupation').getByRole('row', { name: 'occupations by activity group', exact: true })).click();
+      await addToSearch(facet(page, 'Occupation').getByRole('row', { name: rowNamed('occupations by activity group') })).click();
       await expect(pills(page)).toHaveText([/occupations by activity group/]);
       await expectTabsCounted(page);
 
@@ -241,9 +241,9 @@ describe('requests', () => {
     it('find the documents of a group of occupations below the top', async ({ page }) => {
       await page.goto('/search?tab=persons');
       await expectTabsCounted(page);
-      const top = facet(page, 'Occupation').getByRole('row', { name: 'occupations by activity group', exact: true });
+      const top = facet(page, 'Occupation').getByRole('row', { name: rowNamed('occupations by activity group') });
       await top.locator('button[slot="chevron"]').click();
-      await addToSearch(facet(page, 'Occupation').getByRole('row', { name: 'commerce and finance', exact: true })).click();
+      await addToSearch(facet(page, 'Occupation').getByRole('row', { name: rowNamed('commerce and finance') })).click();
       await expect(pills(page)).toHaveText([/commerce and finance/]);
       await expectTabsCounted(page);
 

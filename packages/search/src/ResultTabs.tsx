@@ -76,8 +76,10 @@ export default function ResultTabs({ filters, children }: ResultTabsProps) {
                   <>
                     {/* The name and the count itself, or why the tab has none, when the pointer is on
                         the tab or the keyboard has brought the focus to it: a tab that is not open
-                        shows its icon and a rounded number only */}
-                    <Hint className={classes.content} label={reason ?? toTooltip(label, count)} isShown={isFocusVisible}>
+                        shows its icon and a rounded number only. Not for the open tab, which shows
+                        both: the tooltip would stay over its results */}
+                    <Hint className={classes.content} label={reason ?? toTooltip(label, count)}
+                      isShown={isFocusVisible && tab !== activeTab}>
                       <EntityTag type={icon} className={classes.icon}/>
                       <span className={classes.label}>{label}{' '}</span>
                       <TabCountText count={count} reason={reason} isOpen={tab === activeTab} isCounting={isCounting}/>

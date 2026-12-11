@@ -20,8 +20,10 @@ import classes from './QueryBuilder.module.css';
  * tagged with (occupations, commodities), and what is picked below a kind is written with the
  * field of that kind.
  */
-export default function ValueTree({ field, onPick }: {
+export default function ValueTree({ field, takesTab = false, onPick }: {
   field: string;
+  // Whether its first value is the stop of the menu for Tab: the values are reached with the arrows
+  takesTab?: boolean;
   // Writes a value in the bar
   onPick: (edit: QueryEdit) => void;
 }) {
@@ -35,16 +37,17 @@ export default function ValueTree({ field, onPick }: {
     onPick({ do: 'term', field: ofValue, text: value === undefined ? toPill(ofValue, id, label) : toFieldText(ofValue, value) });
 
   return [undefined, ...opened].map((parent, level) => (
-    <TreeLevel key={parent?.id ?? 'top'} field={field} parent={parent} opened={opened[level]}
+    <TreeLevel key={parent?.id ?? 'top'} field={field} parent={parent} opened={opened[level]} takesTab={takesTab && level === 0}
       onPick={pick} onToggle={(value) => toggle(value, level)}/>
   ));
 }
 
-function TreeLevel({ field, parent, opened, onPick, onToggle }: {
+function TreeLevel({ field, parent, opened, takesTab, onPick, onToggle }: {
   field: string;
   // The value whose narrower values these are; none at the top
   parent?: FoundSuggestion;
   opened?: FoundSuggestion;
+  takesTab: boolean;
   onPick: (value: FoundSuggestion) => void;
   onToggle: (value: FoundSuggestion) => void;
 }) {
@@ -55,9 +58,11 @@ function TreeLevel({ field, parent, opened, onPick, onToggle }: {
   // situations that they lead to
   const hasKinds = values?.some(({ isState }) => isState !== undefined) ?? false;
   const states = values?.filter(({ isState }) => isState) ?? [];
+  const others = values?.filter(({ isState }) => !isState) ?? [];
+  const first = others[0] ?? states[0];
   const toButton = (value: FoundSuggestion) => {
     const button = (
-      <Button key={value.id} className={classes.item} excludeFromTabOrder data-test="query-builder-value"
+      <Button key={value.id} className={classes.item} excludeFromTabOrder={!takesTab || value !== first} data-test="query-builder-value"
         aria-expanded={value.hasNarrower ? value.id === opened?.id : undefined}
         onPress={() => (value.hasNarrower ? onToggle(value) : onPick(value))}>
         {value.label}
@@ -81,7 +86,7 @@ function TreeLevel({ field, parent, opened, onPick, onToggle }: {
           <Button className={classes.item} excludeFromTabOrder data-test="query-builder-all" onPress={() => onPick(parent)}>All of “{parent.label}”</Button>
         )}
         {hasKinds && <Hint className={classes.kind} label={kinds.dynamic}>dynamic</Hint>}
-        {values?.filter(({ isState }) => !isState).map(toButton)}
+        {others.map(toButton)}
         {states.length > 0 && <Hint className={cn(classes.kind, classes.divided)} label={kinds.static}>static</Hint>}
         {states.map(toButton)}
       </div>

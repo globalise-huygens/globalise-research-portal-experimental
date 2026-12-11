@@ -8757,3 +8757,144 @@ Lighthouse: 100 and 100)
 44. The number of a variant in its list had 4.24 to 1: 5 to 1.
 45. **Left**: "Search results" is late in the order of the viewer's page, after the list of
     the documents. The order of that page is the viewer's.
+
+### 415. Review round 2: the fixes of round 1, and what round 1 did not read
+
+Three new agents, each with a fresh context, on commit 8cacc433: first whether each fix of
+round 1 holds and whether a "left" is justified, then what round 1 did not get to. 10 findings
+on the search logic, 10 on the code and 14 on the accessibility. Most fixes of round
+1 held; four of them had broken or left something. Fixed unless it says "left".
+
+**The search logic** (about 330 queries compiled and counted on the live index; 408 rows of 28
+filters against what their + finds; 43 documents for the number of hits)
+
+1. **A picked organisation finds a fraction of what its object card lists** (high). The Company
+   (`group:ORG_1`): 5,100 documents with the link, 2,389,174 mentions on its card; of its first
+   656 scans with a mention, 4 are in a document with the link. The Heren XVII: 4,855 documents,
+   102,985 mentions. For a ship, a place, a person and a concept the same check agrees (Witte
+   Beer 55 of 55 scans, Texel 1,488 of 1,492). The card of the pill and MANUAL.md said that
+   the search finds what the card lists, for an organisation too, and decision 403 said that an
+   organisation has no such list: both wrong. The card of the pill now says "the few mentions
+   that the index links to it; its object card lists more. For its name, use the other way",
+   and MANUAL.md says it under "Fields". **The gap is the index's, and it is not a small one:
+   for the indexing** (decision 412).
+2. **Inside `( … )~N` the words of a name were still one stretch** (the fix of round 1 was for
+   the top of a query): `(person:(jan pietersz) batavia)~10` found 5,038 documents, 132 when
+   each word is near the rest. Each is near the rest now, and the line reads "“jan” (as a
+   person), “pietersz” (as a person) and “batavia” within 10 words of each other". Next to
+   `NOT IN` such a value is an error in the bar: it is no one place in the text.
+3. **"Any person with “hendrick swaa” in the name" found nothing**: a phrase of whole words, of
+   which the last was still being typed (decision 408 had it as meant). No such line for more
+   than one word: the names are listed above it.
+4. **The + of a row finds more than the row counted in seven filters** (Voyage departure place:
+   Enkhuizen 1 → 120; Unit: commodities 569 → 1,210; Place on the Places tab 8 of 18 rows by a
+   few): the pill is a field, which is about more than the filter is (`place:` on the ships
+   is a place in any role). MANUAL.md explained it for the voyages and for `concept:`, and had
+   two sentences that said otherwise: corrected. The tooltip of every + now says "It then
+   searches every tab, which can find more than this value counts." The other 20 filters find
+   what their row counts. **A question for Lodewijk**: should Voyage departure place, Voyage
+   arrival place, Unit and Commodity keep their +, while no field asks for that one role?
+5. **"N hits" is not always the number of the viewer**: the same in 33 of 43 documents; the
+   viewer counts a hit that runs over the end of a line twice (58 against 65), and it has no
+   hits of the translation, which the number under the snippets includes (145 against 77).
+   **Left as it counts**; the hint next to the number and MANUAL.md say where the two differ.
+6. **The message of a name with too many records is on the page eight times**, each with "Try
+   again", which can't help, and the other tabs have "?" without the reason. **Left**: it is
+   how every failure of a search shows (the list, each filter, the globe); one line above the
+   results for a failure of the query itself is a change of that, logged here.
+7. **A typed polity read "a polity named “Agung”"** while it is found by the names of its
+   rulers and dynasties too: "a polity with “Agung” among its names or rulers".
+8. **A label that no concept has exactly is every concept with the word in a label**
+   (`concept:van`: 168 concepts). **Left**: MANUAL.md says that a concept with exactly the label
+   goes first; the line under the bar can't know what the lookup found.
+9. **A word with a hyphen in a field of names needed one tagged part** (`person:jan-pietersz`):
+   the value is split as the index splits it, and each part is tagged.
+10. **A pill of another field between the brackets of a field of names** was searched in two
+    ways: an error in the bar.
+
+**The code**
+
+11. **A typed place on the Places tab failed with "too many records"** for a lookup that the tab
+    does not use (`place:ba*`: 704), new with fix 1 of round 1. Only a picked place is looked up.
+12. **The thesaurus was read with one concept missing** (9,335 of 9,336): it was read in pages
+    in the order of the index, and a page ended inside the documents of one number, which each
+    of the three parts of the index has. Which concept was lost would change with every
+    reindex. It is read in the order of the addresses of the concepts, and fails when it has
+    not read them all.
+13. **A lookup that is kept for an hour took an answer of a part of the index as whole** (the
+    fix of round 1 was for the counts and the filters): the names of a pill, the thesaurus, the
+    tops of a tree, the suggestions of concepts. Each fails now, with a test for the lookups.
+    **Left**: a test per handler of the filters (no index of the tests can fail in part).
+14. **`person:(- -)` found every document**, new with fix 2 of round 1: nothing, as for the
+    same words without a field; a part without a letter is not read either.
+15. **A concept pill whose id has no id in it found half of the persons** (`@{profession|/|x}`,
+    a link made by hand): no concept.
+16. **The spec next to `handleDrag.ts` could not fail when that file is wrong**: it checks what
+    the drag asks of versor. It is named for that (`versor.spec.ts`); the drag has its tests in
+    the browser.
+17. **A pill of `type:` was read by its label and searched by its id**: by its label. **Left**:
+    a pill of `placeId:` reads its label and searches its id (a link made by hand).
+18. **A test of round 1 that was called tightened was not**: that what is marked for a picked
+    person is linked to him. In the browser the test now asks for a marked word that the name
+    of the pill does not have; that every marked word is linked is checked on the index
+    (`documentsQuery.live.spec.ts`).
+19. **The Archive tree was asked for 10,000 levels** (it has 8,451): for all of them.
+20. **Duplication**: the filter for the kind of a concept is one function for the suggestions
+    and the search, and the thesaurus index is named once (round 1 said so, and it was not).
+
+**The accessibility** (everything measured in the browser with the keyboard, at 1400 and 390
+px wide and at 320 by 256; Lighthouse 100 on a desktop and on a phone, which sees none of the
+below; 14 findings)
+
+21. **Leaving the field of the page number sent the list to its top** (high): the page browser
+    of the viewer selects its page whenever the focus leaves the field, and the search then
+    went to the top of the list. "Next page", "Last page" and "Results per page" were not
+    reached with Tab, and a click on "Next page" from the field was lost. The page that is
+    shown is not opened again.
+22. **Fix 31 of round 1 was for the result list only**: the chips of the filters, and on a
+    phone "Show variants" and "Expand words", still took the focus behind the bars. One
+    measure for all of them (`--under-sticky`): the results, the chips and the variants.
+23. **At 400% (320 by 256) the bar and the tabs filled the view**, and the margin of fix 31
+    pushed what had the focus to the bottom edge. In a view lower than 20rem they are at the
+    top of the page and do not stick.
+24. **In the viewer "Search results" is not reached with Tab going forward**: it is after the
+    217 word polygons of the scan, on which the focus falls to the body (the viewer's).
+    Shift+Tab reaches it in 18 presses, and the Back of the browser returns to the marked
+    result with the focus on it. Decision 414 (45) called it "late in the order", which
+    understates it. **Left, with a question for Lodewijk**: a link at the start of the viewer
+    that shows on focus ("Back to search results") would be a new control, so it waits for his
+    yes. **For the dev team**: the focus that is lost on the word polygons.
+25. **The two ends of the date slider showed no focus**: the ring of the bars of the histogram.
+26. **After "Show fewer", Tab went to the first result**, and after one of two chips was
+    removed it passed over the other (fix 32 of round 1 sent the focus to one place). The
+    focus now goes to the nearest part of the page around what had it that is still there: the
+    row of the chips, the line under the snippets. Tab goes on from where the reader was.
+27. **The tooltip of a tab stayed over the results of the tab that was opened**, and Escape
+    did not close it (new with fix 34). None on the open tab, which shows its name and number;
+    Escape closes it.
+28. **The second level of the + menu had no stop for Tab while the menu was folded**: its
+    first button is the stop then.
+29. **The fallback of fix 32 overruled a click**: after a click on the page, Tab goes on from
+    the click.
+30. **After the card of a settlement, Tab can land just outside the view** (the card's focus
+    code in the design package keeps the page from scrolling). **Left, for the dev team.**
+31. **The status said "391 of 25 places" for a page beyond the last**: "There is no page 40 of
+    these results."
+32. **Texts for a screen reader**: what a hit is was read with every result, up to ten times a
+    page; it is said once, before the list. "1 results" is "1 result". The icon of a
+    suggestion is named as its field is ("Document type", not "doctype"). **Left**: a
+    suggestion of a document title has no icon and so no kind.
+33. **The explanation in the card of a pill changed without being said**: it is said.
+34. **In forced colours the fields of the years, the line of the slider and the box of the
+    legend had no outline**: each has a line.
+
+And one "left" of round 1 that the reviewer did not accept: **the number of a filter value is
+in the name of its row** (35 of decision 414 left it out "for typeahead", which goes by the
+label, not by the name). A row is "Dutch, 92,780 results", so arrowing through a filter says
+the numbers. **Left**: the bar is not marked invalid while its query has an error; the message
+under it is read out and is its description.
+
+A note of the code reviewer: `pnpm exec vitest run` in the checkout that was reviewed made pnpm
+take 26 packages out of its `node_modules` (ones that the lock file does not name). The dev
+server kept answering; the end-to-end run that shared the checkout finished with the same
+results as the run before it. `pnpm install` put them back.

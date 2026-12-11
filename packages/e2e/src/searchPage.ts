@@ -121,6 +121,11 @@ export function facetHeadings(page: Page): Locator {
   return page.getByTestId('facet').locator('> button[slot="trigger"]');
 }
 
+// The name of the row of a value with this label: the label and its number ("soldier, 1,204 results")
+export function rowNamed(label: string): RegExp {
+  return new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, [\\d,]+ results?$`);
+}
+
 export function facetValue(page: Page, facetLabel: string, value: string): Locator {
   return facet(page, facetLabel).getByRole('row', { name: value });
 }
@@ -133,8 +138,9 @@ export function facetValues(page: Page, facetLabel: string): Locator {
 // The label of each value that a facet lists
 export async function facetValueLabels(page: Page, facetLabel: string): Promise<string[]> {
   await expect(facetValues(page, facetLabel).first()).toBeVisible();
-  // A row is named by the label of its value
-  return facetValues(page, facetLabel).evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label') ?? ''));
+  // A row is named by the label of its value and its number ("soldier, 1,204 results")
+  return facetValues(page, facetLabel).evaluateAll((rows) =>
+    rows.map((row) => (row.getAttribute('aria-label') ?? '').replace(/, [\d,]+ results?$/, '')));
 }
 
 // How many results a value of a facet has, with the query and the other filters

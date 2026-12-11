@@ -1,33 +1,59 @@
 import { useEffect } from 'react';
 
-/** Marks the place where the focus goes when what had it is gone: right before the results */
+/** Marks the place where the focus goes when nothing around what had it is left: right before the results */
 export const focusFallbackAttribute = 'data-focus-fallback';
 
 /**
- * Keeps the keyboard on the page when what had the focus is taken off it: the chip of a filter
- * that is removed, "Show fewer", "Try again", a row of a tree that is drawn anew. The focus then
- * falls to the body, and the next Tab would start at the top of the site. Before that Tab, the
- * focus goes to the status right before the results (`focusFallbackAttribute`), which is always
- * on the page, so that Tab goes on into the results.
+ * Keeps the keyboard where it was when what had the focus is taken off the page: the chip of a
+ * filter that is removed, "Show fewer", "Try again", a row of a tree that is drawn anew. The
+ * focus then falls to the body, and the next Tab would start at the top of the site. Before that
+ * Tab, the focus goes to the nearest part of the page around what had it that is still there (the
+ * row of the chips, the line under the snippets), so that Tab goes on from there. Where nothing
+ * of it is left, it goes to the status right before the results (`focusFallbackAttribute`).
+ *
+ * A click on the page gives the keyboard a new place to go on from: the old one is forgotten.
  */
 export function useFocusFallback() {
   useEffect(() => {
-    let last: Element | null = null;
+    // What is around the element that had the focus last, from near to far
+    let around: HTMLElement[] = [];
     const remember = (event: FocusEvent) => {
-      last = event.target as Element;
+      around = [];
+      for (let above = (event.target as Element).parentElement; above && above !== document.body; above = above.parentElement) {
+        around.push(above);
+      }
+    };
+    const forget = () => {
+      around = [];
     };
     const restore = (event: KeyboardEvent) => {
-      const isLost = event.key === 'Tab' && document.activeElement === document.body && last !== null && !last.isConnected;
+      const isLost = event.key === 'Tab' && document.activeElement === document.body
+        && around.length > 0 && !around[0].isConnected;
       if (isLost) {
-        document.querySelector<HTMLElement>(`[${focusFallbackAttribute}]`)?.focus({ preventScroll: true });
-        last = null;
+        const left = around.find((part) => part.isConnected)
+          ?? document.querySelector<HTMLElement>(`[${focusFallbackAttribute}]`);
+        forget();
+        if (left) {
+          focusForNow(left);
+        }
       }
     };
     document.addEventListener('focusin', remember);
+    document.addEventListener('pointerdown', forget, true);
     document.addEventListener('keydown', restore, true);
     return () => {
       document.removeEventListener('focusin', remember);
+      document.removeEventListener('pointerdown', forget, true);
       document.removeEventListener('keydown', restore, true);
     };
   }, []);
+}
+
+/** Gives the focus to a part of the page that is no control, until the focus goes on */
+function focusForNow(part: HTMLElement) {
+  if (!part.hasAttribute('tabindex')) {
+    part.setAttribute('tabindex', '-1');
+    part.addEventListener('blur', () => part.removeAttribute('tabindex'), { once: true });
+  }
+  part.focus({ preventScroll: true });
 }

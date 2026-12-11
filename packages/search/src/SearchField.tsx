@@ -15,7 +15,7 @@ import type { OpenedEntity, SuggestionRequest, Suggestions } from '@knaw-huc/sea
 import { default as SF, SearchFieldRef } from '@knaw-huc/searchfield/react';
 import { fieldRegistry } from './fields/fieldRegistry';
 import { isValueOfField, toSeparateTerm } from './fields/pillChoices';
-import { getPillColor, getPillIcon } from './fields/pillPresentation';
+import { getPillColor, getPillIcon, getSuggestionIcon } from './fields/pillPresentation';
 import { getQueryMessages } from './indices/documents/queryMessages';
 import PillCard from './PillCard';
 import suggestQueryOptions from './queries/suggestQueryOptions';
@@ -187,7 +187,7 @@ export default function SearchField({
 
   const autocomplete: AutocompleteConfig = {
     suggest,
-    icon: getPillIcon,
+    icon: getSuggestionIcon,
     token: {
       color: (token) => getPillColor(token.type),
       icon: (token) => getPillIcon(token.type),

@@ -1,7 +1,7 @@
 import { expect, test as it, type Locator, type Page } from '@playwright/test';
 import {
-  expectResultsLoaded, expectTabsCounted, facet, facetSearch, pageSize, queryReading, resultOrder, resultRange, results, resultTab, resultTabs,
-  selectedFilters, tabLabels,
+  expectResultsLoaded, expectTabsCounted, facet, facetSearch, pageSize, queryReading, resultOrder, resultRange, results, resultTab,
+  resultTabs, rowNamed, selectedFilters, tabLabels,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -403,7 +403,7 @@ describe('search layout', () => {
 
       await expect(facetSearch(page)).toBeFocused();
       await page.keyboard.type('texel');
-      await expect(facet(page, 'Place').getByRole('row', { name: 'Texel', exact: true })).toBeVisible();
+      await expect(facet(page, 'Place').getByRole('row', { name: rowNamed('Texel') })).toBeVisible();
       // The field under the tabs has what was typed, when the panel is closed
       await page.getByRole('button', { name: 'Close filters' }).click();
       await expect(page.getByTestId('open-facet-search')).toHaveText('texel');

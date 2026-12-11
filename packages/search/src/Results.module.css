@@ -47,23 +47,19 @@
 }
 
 /* What takes the focus in the results comes into view under the search bar and the row of the
-   tabs, which stick to the top: going back with Shift+Tab it was behind them */
-.results :is(a, button, [tabindex]) {
-    scroll-margin-top: calc(var(--bar-height, 6rem) + var(--tabs-height, 3rem) + var(--s16, 16px));
+   tabs, which stick to the top (`--under-sticky`, Layout.module.css); on a phone also under the
+   row of the filters, which sticks under those */
+.results :is(a, button, input, [tabindex]),
+.top {
+    scroll-margin-top: calc(var(--under-sticky, 9rem) + var(--s16, 16px));
 
     @media (width < 48rem) {
-        scroll-margin-top: calc(var(--bar-height, 6rem) + var(--tabs-height, 3rem) + 3.25rem);
+        scroll-margin-top: calc(var(--under-sticky, 9rem) + 3.25rem);
     }
 }
 
 /* Where the focus and the view go on another page of the results: the top of the list, which is
-   no control. Under the search bar and the row of the tabs, which stick to the top; on a phone
-   also under the row of the filters, which sticks under those */
+   no control */
 .top {
     outline: none;
-    scroll-margin-top: calc(var(--bar-height, 6rem) + var(--tabs-height, 3rem) + var(--s16, 16px));
-
-    @media (width < 48rem) {
-        scroll-margin-top: calc(var(--bar-height, 6rem) + var(--tabs-height, 3rem) + 3.25rem);
-    }
 }

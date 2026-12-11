@@ -89,6 +89,11 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
   const openRow = open && menu.find(({ items }) => items.includes(open.thing ?? open.field));
   // The items are one stop for Tab: the item that had the focus last, and at first the first
   const [tabStop, setTabStop] = useState(menu[0].items[0]);
+  // While the menu is folded the groups are not drawn. Where the stop was in them, the first
+  // button of the second level takes Tab, so that what is on screen is within reach of the keyboard
+  const openFields = open?.thing?.fields && open.thing.fields.length > 1 ? open.thing.fields : undefined;
+  const hasStop = !isFolded || (openFields?.includes(tabStop) ?? false);
+  const firstStop = hasStop ? undefined : openFields ? 'field' : open?.field.ways ? 'way' : 'value';
   const itemsRef = useRef<HTMLDivElement>(null);
   const secondLevelRef = useRef<HTMLDivElement>(null);
   const hoverTimer = useRef<number>(undefined);
@@ -164,7 +169,7 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
       aria-pressed={!thing && !item.fields && (item.ways || item.hasTree) ? item === open?.field : undefined}
       data-shown={item === shown || undefined}
       data-open={item === open?.thing || (thing !== undefined && item === open?.field) || undefined}
-      excludeFromTabOrder={item !== tabStop}
+      excludeFromTabOrder={item !== tabStop && !(firstStop === 'field' && item === openFields?.[0])}
       onPress={() => choose(item, thing)}
       onFocus={() => {
         setTabStop(item);
@@ -219,18 +224,19 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
 
         {open && (
           <div ref={secondLevelRef} className={classes.secondLevel} data-test="query-builder-second-level">
-            {open.thing?.fields && open.thing.fields.length > 1 && (
+            {open.thing && openFields && (
               <Group className={classes.row} aria-label={`The fields of ${open.thing.label.toLowerCase()}`}>
                 <div className={classes.label}>{open.thing.label}</div>
-                <div className={classes.items}>{open.thing.fields.map((field) => toButton(field, open.thing))}</div>
+                <div className={classes.items}>{openFields.map((field) => toButton(field, open.thing))}</div>
               </Group>
             )}
             {open.field.ways && (
               <Group className={classes.row} aria-label="Ways to search">
                 <div className={classes.label}>Search for</div>
                 <div className={classes.items}>
-                  {open.field.ways.map((way) => (
-                    <Button key={way.code} className={classes.item} excludeFromTabOrder onPress={() => onEdit(way.edit)}>
+                  {open.field.ways.map((way, at) => (
+                    <Button key={way.code} className={classes.item} excludeFromTabOrder={firstStop !== 'way' || at > 0}
+                      onPress={() => onEdit(way.edit)}>
                       <span className={classes.way}>{way.label}</span>
                       {way.code}
                     </Button>
@@ -238,7 +244,9 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
                 </div>
               </Group>
             )}
-            {open.field.hasTree && <ValueTree key={open.field.field} field={open.field.field!} onPick={onEdit}/>}
+            {open.field.hasTree && (
+              <ValueTree key={open.field.field} field={open.field.field!} takesTab={firstStop === 'value'} onPick={onEdit}/>
+            )}
           </div>
         )}
       </div>

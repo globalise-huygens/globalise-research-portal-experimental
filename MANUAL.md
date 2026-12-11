@@ -1333,9 +1333,9 @@ inside a part the arrow keys move.
 | The search bar | See the keys under "The search bar" | The text box "Search the archives", described by the sentence under it; the messages about the query are read out when they appear |
 | The + menu | See the keys under "The + menu" | A toolbar; the line under the items is the description of the item that has the focus |
 | Suggestions | ↓ ↑, Enter or Tab, → ←, Escape | A list of options in groups; a line of a tree says its level |
-| Tabs | ← →, Enter | A list of tabs, each named with its name and its count, also where the screen shows only an icon; a tab that can't search the query is described by the reason |
+| Tabs | ← →, Enter. A tab that is not open shows its name and count in a tooltip while it has the focus; Escape closes it | A list of tabs, each named with its name and its count, also where the screen shows only an icon; a tab that can't search the query is described by the reason |
 | Results | Tab, Enter. Back from the viewer or an object card, the focus is on the snippet or the title that you opened | A list; each title is a heading and a link. How many results a search has ("1–10 of 92 ships"), that it has none, and why a tab is not searched are read out when they appear. The snippet or title that you come back to is the current one of the list |
-| Filters | Tab to the heading of a filter (Enter or Space opens and closes it) and on to its values. ↓ ↑ go through the values, and Space ticks the one that has the focus. → opens a level, and → again goes to the checkbox of the value and on to its +; ← goes back, and closes the level | Each filter is a button that opens a group of checkboxes; a row says whether it is ticked. A bar of the date histogram is named by its years and its number of results, the two ends of the slider are "From year" and "To year", and the × of a chip says which filter it removes |
+| Filters | Tab to the heading of a filter (Enter or Space opens and closes it) and on to its values. ↓ ↑ go through the values, and Space ticks the one that has the focus. → opens a level, and → again goes to the checkbox of the value and on to its +; ← goes back, and closes the level | Each filter is a button that opens a group of checkboxes; a row says its value, its number of results ("Dutch, 92,780 results") and whether it is ticked. A bar of the date histogram is named by its years and its number of results, the two ends of the slider are "From year" and "To year", and the × of a chip says which filter it removes |
 | Pages and order | Tab, ← →, Enter; in the number of the page: type a number and Enter. On another page the focus is at the top of the list | "Pages of results" with "First page", "Previous page", "Current page number, 1 to 9", "Next page" and "Last page"; "Order of the results", "Results per page" |
 | The date | Tab to a bar, Enter or Space | Each bar is a button named by its years and its number of results; pressing it selects its years |
 
@@ -1348,12 +1348,17 @@ inside a part the arrow keys move.
   control finds it by what it shows ("NL-HaNA 1.04.02", or the volume).
 - In the high contrast of the system (forced colours) the open tab, the chosen order, a ticked
   filter and a pill keep a mark that shows.
-- With the page zoomed in to 200% nothing is cut off. At 400% the card of a pill scrolls, and the
-  orders above the results go on two lines.
+- With the page zoomed in to 200% nothing is cut off. At 400% the card of a pill scrolls, the
+  orders above the results go on two lines, and the search bar and the tabs scroll away with the
+  page: they would fill the view.
+- When a button goes away as you press it (the × of a chip, "Show fewer", "Try again"), the next
+  Tab goes on from where it was.
 - The search bar has a ring around it while the cursor is in it, as every other control has.
 - Not there yet: a screen reader is not told that a pill can be opened (Alt+↓ next to it), the
   cards of the values of a filter need a pointer, the nine bars of the date histogram are nine
-  stops for Tab, and after "Try again" the focus has to be brought back with Tab. Escape clears
+  stops for Tab, and in the viewer the "Search results" button comes after every word of the
+  scan (Shift+Tab reaches it sooner, and the Back of the browser also returns to the result
+  that you opened). Escape clears
   the bar when no list of suggestions is open, also when the list is still on its way; undo
   brings the query back.
 

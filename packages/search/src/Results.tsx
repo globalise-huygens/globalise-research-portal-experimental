@@ -17,7 +17,7 @@ import { useOpenedResult, useRememberOpened } from './openedResult/useOpenedResu
 import { tabDefinitions } from './fields/tabs';
 import type { DocumentIndexModel } from './indices/indexTypes';
 import type { DocumentSearchResult } from './indices/documents/documentsTypes';
-import { DocumentResultContent } from './indices/documents/DocumentResultContent';
+import { DocumentResultContent, hitsHint } from './indices/documents/DocumentResultContent';
 import whyNotSearched from './indices/whyNotSearched';
 import Pagination from './Pagination';
 import Result from './Result';
@@ -131,9 +131,7 @@ function ResultList({ searchState }: { searchState: GlobaliseSearchState }) {
 
   // Once the page of results is there, not while the page before it is still shown
   const { results: named } = tabDefinitions[activeIndex];
-  useSay(data && !isPlaceholderData
-    ? data.total === 0 ? `No ${named} found.` : `${toRangeText(data.offset, data.results.length, data.total)} ${named}`
-    : undefined);
+  useSay(data && !isPlaceholderData ? toStatus(data, page, named) : undefined);
 
   if (!canBeAsked) {
     return <NoSuchPage page={page} onFirstPage={() => openPage(1)}/>;
@@ -150,6 +148,9 @@ function ResultList({ searchState }: { searchState: GlobaliseSearchState }) {
       <div ref={topRef} tabIndex={-1} className={classes.top}>
         <ResultsBar offset={offset} shown={results.length} total={total}/>
       </div>
+
+      {/* What the tooltip on the number of hits of a document says, once, for who has no pointer */}
+      {results.some(isDocument) && <VisuallyHidden>{hitsHint}</VisuallyHidden>}
 
       {results.length > 0 && (
         <ul>
@@ -174,10 +175,21 @@ function ResultList({ searchState }: { searchState: GlobaliseSearchState }) {
   );
 }
 
+// What the status says of a page of results: which of how many it shows, or that it has none
+function toStatus({ offset, results, total }: { offset: number; results: unknown[]; total: number }, page: number, named: string) {
+  if (total === 0) {
+    return `No ${named} found.`;
+  }
+  return results.length === 0 ? toNoSuchPage(page) : `${toRangeText(offset, results.length, total)} ${named}`;
+}
+
+const toNoSuchPage = (page: number) => `There is no page ${toNumberText(page)} of these results.`;
+
 function NoSuchPage({ page, onFirstPage }: { page: number; onFirstPage: () => void }) {
+  useSay(toNoSuchPage(page));
   return (
     <p className={classes.noResults} data-test="no-such-page">
-      There is no page {toNumberText(page)} of these results.
+      {toNoSuchPage(page)}
       {' '}
       <Button className={classes.firstPage} onPress={onFirstPage}>Go to the first page</Button>
     </p>
