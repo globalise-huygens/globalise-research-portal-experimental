@@ -10,6 +10,7 @@ export const focusFallbackAttribute = 'data-focus-fallback';
  * Tab, the focus goes to the nearest part of the page around what had it that is still there (the
  * row of the chips, the line under the snippets), so that Tab goes on from there. Where nothing
  * of it is left, it goes to the status right before the results (`focusFallbackAttribute`).
+ * While that part has nothing to go on to (the results are on their way), the focus waits there.
  *
  * A click on the page gives the keyboard a new place to go on from: the old one is forgotten.
  */
@@ -35,6 +36,10 @@ export function useFocusFallback() {
         forget();
         if (left) {
           focusForNow(left);
+          // Tab would pass by a part with nothing in it yet, on to the footer of the site
+          if (!event.shiftKey && !left.querySelector(takesTab)) {
+            event.preventDefault();
+          }
         }
       }
     };
@@ -49,11 +54,18 @@ export function useFocusFallback() {
   }, []);
 }
 
-/** Gives the focus to a part of the page that is no control, until the focus goes on */
+// What Tab stops at
+const takesTab = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Gives the focus to a part of the page that is no control, without a ring, until the focus goes on */
 function focusForNow(part: HTMLElement) {
   if (!part.hasAttribute('tabindex')) {
     part.setAttribute('tabindex', '-1');
-    part.addEventListener('blur', () => part.removeAttribute('tabindex'), { once: true });
+    part.style.outline = 'none';
+    part.addEventListener('blur', () => {
+      part.removeAttribute('tabindex');
+      part.style.removeProperty('outline');
+    }, { once: true });
   }
   part.focus({ preventScroll: true });
 }

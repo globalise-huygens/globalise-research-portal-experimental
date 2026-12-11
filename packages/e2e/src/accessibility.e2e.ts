@@ -121,16 +121,23 @@ describe('accessibility', () => {
     it('does not stick the bar and the tabs in a view of 320 by 256, where they would cover what has the focus', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 256 });
       await page.goto('/search?q=batavia');
-      await expect(page.getByTestId('snippet').first()).toBeVisible();
-      await page.getByTestId('result').nth(2).getByTestId('result-title').getByRole('link').focus();
+      await expect(page.getByTestId('result-tabs')).toHaveCSS('position', 'static');
+      // The first results with their snippets, which come when a result is in view: nothing moves under the focus
+      for (const at of [0, 1, 2, 3]) {
+        await page.getByTestId('result').nth(at).scrollIntoViewIfNeeded();
+        await expect(page.getByTestId('result').nth(at).locator('ul[aria-busy="true"]')).toHaveCount(0);
+      }
 
+      // What takes the focus is in the part of the view under the header of the site, both ways:
+      // going back it was behind the bars, going on at the bottom edge
+      await page.getByTestId('result').nth(2).getByTestId('result-title').getByRole('link').focus();
+      const top = await page.evaluate(() => document.querySelector('.site-content')?.getBoundingClientRect().top ?? 0);
       for (const key of ['Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab']) {
         await page.keyboard.press(key);
-        expect(await page.locator(':focus').evaluate((element) => {
-          const { x, y } = element.getBoundingClientRect();
-          const top = document.elementFromPoint(x + 4, y + 4);
-          return top !== null && (element.contains(top) || top.contains(element));
-        }), key).toBe(true);
+        const { y, height } = (await page.locator(':focus').boundingBox())!;
+        expect(y, key).toBeGreaterThanOrEqual(top - 1);
+        // With a line of it in view at least
+        expect(y + Math.min(height, 24), key).toBeLessThanOrEqual(256);
       }
     });
 
@@ -183,11 +190,18 @@ describe('accessibility', () => {
 
       await page.keyboard.press('Tab');
 
-      // In the part of the page with the results, whether the list is there yet or still loading:
-      // not at "Globalise home", the first link of the site
+      // In the part of the page with the results: on a result, or waiting at that part while the
+      // list is on its way. Not at "Globalise home", the first link of the site, nor past the
+      // results at its footer
       const focused = page.locator(':focus');
       expect(await focused.evaluate((element) => element.closest('[data-test="results-of-tab"]') !== null)).toBe(true);
-      await expect(focused).not.toHaveAccessibleName(/Globalise/);
+
+      // And from there on into the list, once it is there
+      await expect(page.getByTestId('result').first()).toBeVisible();
+      if (await focused.evaluate((element) => element.closest('[data-test="result"]') === null)) {
+        await page.keyboard.press('Tab');
+      }
+      expect(await focused.evaluate((element) => element.closest('[data-test="result"]') !== null)).toBe(true);
     });
 
     // Review round 2: from where the reader was, not from the first result

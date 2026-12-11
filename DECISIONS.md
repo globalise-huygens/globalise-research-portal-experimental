@@ -8869,6 +8869,8 @@ below; 14 findings)
     removed it passed over the other (fix 32 of round 1 sent the focus to one place). The
     focus now goes to the nearest part of the page around what had it that is still there: the
     row of the chips, the line under the snippets. Tab goes on from where the reader was.
+    While that part has nothing to go on to (the results of the search without the filter
+    are on their way), the focus waits there: Tab went past it to the footer of the site.
 27. **The tooltip of a tab stayed over the results of the tab that was opened**, and Escape
     did not close it (new with fix 34). None on the open tab, which shows its name and number;
     Escape closes it.
