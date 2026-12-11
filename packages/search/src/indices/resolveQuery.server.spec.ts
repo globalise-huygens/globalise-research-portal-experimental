@@ -234,11 +234,24 @@ describe(resolveQuery.name, () => {
     expect(search.mock.calls.map(([request]) => request.index)).toEqual(['thesaurus-objects']);
   });
 
-  it('looks up the names of a polity for the places, and nothing for a field that a tab searches in its own names', async () => {
-    const { elastic, search } = elasticWith(() => ({ hits: [{ _id: 'polity:Polity_10', _source: { title: ['Ayutthaya', 'Siam'] } }] }));
+  it('looks up the places that a polity names for the places, and nothing for a field that a tab searches in its own names', async () => {
+    // Two polities with the name: each names its place by the way to it, of which the last level is the place
+    const { elastic, search } = elasticWith(() => ({
+      hits: [
+        { _id: 'polity:Polity_10', _source: { place: ['place:GLOB2_9|place:GLOB2_9_HUM_1'] } },
+        { _id: 'polity:Polity_11', _source: { place: ['place:GLOB2_9_HUM_1', 'place:GLOB2_12'] } },
+      ],
+    }));
 
     const forPlaces = await resolveQuery(elastic, getQuery('polity:Ayutthaya', { fields: fieldRegistry }).query!, 'places');
-    expect(forPlaces.names['polity|text|ayutthaya']).toEqual(['Ayutthaya', 'Siam']);
+    expect(forPlaces.values['polity|text|ayutthaya']).toEqual(['place:GLOB2_9_HUM_1', 'place:GLOB2_12']);
+    expect(forPlaces.names).toEqual({});
+    expect(search.mock.calls[0][0]).toMatchObject({ index: 'polity-objects', _source: ['place'], query: { match_phrase: { title: 'Ayutthaya' } } });
+
+    search.mockClear();
+    const picked = getQuery('@{polity|polity:Polity_10|Siam}', { fields: fieldRegistry }).query!;
+    expect(Object.values((await resolveQuery(elastic, picked, 'places')).values)).toEqual([['place:GLOB2_9_HUM_1', 'place:GLOB2_12']]);
+    expect(search.mock.calls[0][0]).toMatchObject({ query: { ids: { values: ['polity:Polity_10'] } } });
 
     search.mockClear();
     const forPolities = await resolveQuery(elastic, getQuery('polity:Pegu', { fields: fieldRegistry }).query!, 'polities');

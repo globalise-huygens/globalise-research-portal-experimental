@@ -66,9 +66,12 @@ export type RecordsSearch =
   | { by: 'record'; within?: { records: RecordIndex; paths: readonly string[] } }
   // The value in the names of the records, as plain words are: `title:`
   | { by: 'name' }
-  // The records with a name of the records of another index: the places with a name of a polity.
-  // With `field`: the records that have such a name as a whole value in that field
-  | { by: 'names'; records: RecordIndex; field?: string }
+  // The records that name a record of another index by one of its names, as a whole value of
+  // `field`: the persons of a polity. The index has no id of the polity there
+  | { by: 'names'; records: RecordIndex; field: string }
+  // The records of the tab that a record of another index names in `field`, by their id: the
+  // places of a polity. A value is a name of such records; a picked record is the record itself
+  | { by: 'namedBy'; records: RecordIndex; field: string }
   // The records that name a record of another index: the ships with a place, or with an owner. A
   // value is a name of such records; a picked record is the record itself. `fields` hold the id of
   // the record as a whole value. `paths` hold the way to it (hierarchy/paths.ts): they also find
@@ -342,10 +345,12 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     search: {
       documents: { by: 'link', link: 'polity', records: 'polity-objects' },
       polities: ownRecord,
-      // The places with a name of the polity, as in the documents
-      places: { by: 'names', records: 'polity-objects' },
+      // The places that the record of the polity names as its own: not the places that share a
+      // name with it
+      places: { by: 'namedBy', records: 'polity-objects', field: 'place' },
       // The persons who ruled the polity or were its subjects: their records name it by a name,
-      // which the index has as a way of one level
+      // which the index has as a way of one level. The index has no id of the polity there, so
+      // this is the one field that is searched by the names of a record
       persons: { by: 'names', records: 'polity-objects', field: 'personPolity.tree' },
     },
     suggest: { heading: 'Polities', from: 'records', index: 'polity-objects' },

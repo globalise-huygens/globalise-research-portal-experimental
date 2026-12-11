@@ -7,6 +7,7 @@ import { findSchemeLabels } from '../elasticsearch/describeValues';
 import { hasText, isFilterText } from '../elasticsearch/facetItems';
 import { findTaggedWithBelow, getThesaurus } from '../elasticsearch/thesaurus.server';
 import { createTimedCache, oneHour } from '../elasticsearch/timedCache';
+import { toLastLevel } from '../hierarchy/paths';
 import { type DocumentsSearch, findField, findSearch, type RecordIndex, type RecordsSearch } from '../fields/fieldRegistry';
 import { defaultTab, isRecordsTab, tabDefinitions, type Tab } from '../fields/tabs';
 import { isOwnRecord, toLookupKey, toPillValue, toRecordId, type PillValue } from './pills';
@@ -31,10 +32,11 @@ const thesaurus = 'thesaurus-objects';
  */
 export default async function resolveQuery(elastic: Client, query: TreeQuery, tab: Tab = defaultTab): Promise<ResolvedQuery> {
   const lookups = collectLookups(query, tab);
-  if (lookups.concepts.length + lookups.names.length + lookups.records.length + lookups.values.length > maxLookups) {
+  const count = lookups.concepts.length + lookups.names.length + lookups.records.length + lookups.values.length + lookups.named.length;
+  if (count > maxLookups) {
     throw new Error(`A query can have at most ${maxLookups} pills that are looked up`);
   }
-  const [concepts, names, records, values] = await Promise.all([
+  const [concepts, names, records, values, named] = await Promise.all([
     Promise.all(lookups.concepts.map(async ({ key, narrower, value }) =>
       [key, await cached(`concept|${tab}|${key}`, () => findConcepts(elastic, narrower, value))] as const)),
     Promise.all(lookups.names.map(async ({ key, records, value }) =>
@@ -43,12 +45,14 @@ export default async function resolveQuery(elastic: Client, query: TreeQuery, ta
       [key, await cached(`records|${records}|${key}`, () => findReferences(elastic, records, value))] as const)),
     Promise.all(lookups.values.map(async ({ key, index, field, text }) =>
       [key, await cached(`values|${index}|${key}`, () => findLabelledValues(elastic, index, field, text))] as const)),
+    Promise.all(lookups.named.map(async ({ key, records, field, value }) =>
+      [key, await cached(`named|${records}|${field}|${key}`, () => findNamed(elastic, records, field, value))] as const)),
   ]);
   return {
     concepts: Object.fromEntries(concepts),
     names: Object.fromEntries(names),
     records: Object.fromEntries(records),
-    values: Object.fromEntries(values),
+    values: Object.fromEntries([...values, ...named]),
   };
 }
 
@@ -60,6 +64,8 @@ type Lookups = {
   records: { key: string; records: RecordIndex; value: PillValue }[];
   // The values of a field of the tab with the text in their label
   values: { key: string; index: string; field: string; text: string }[];
+  // The records that a record of another index names in a field
+  named: { key: string; records: RecordIndex; field: string; value: PillValue }[];
 };
 
 // What a tab needs to know of a pill before it can search it
@@ -67,6 +73,7 @@ type Lookup =
   | { narrower: boolean }
   | { records: RecordIndex; as: 'names' | 'records' }
   | { labelled: string; text: string }
+  | { namedIn: string; records: RecordIndex }
   | undefined;
 
 function toLookup(field: string, value: PillValue, tab: Tab): Lookup {
@@ -108,6 +115,8 @@ function toRecordsLookup(search: RecordsSearch | undefined, value: PillValue): L
       return { narrower: false };
     case 'names':
       return { records: search.records, as: 'names' };
+    case 'namedBy':
+      return { namedIn: search.field, records: search.records };
     case 'link':
       return { records: search.records, as: 'records' };
     // A record of the tab itself, with the records that are within it
@@ -118,7 +127,7 @@ function toRecordsLookup(search: RecordsSearch | undefined, value: PillValue): L
   }
 }
 
-function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concepts: [], names: [], records: [], values: [] }): Lookups {
+function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concepts: [], names: [], records: [], values: [], named: [] }): Lookups {
   const addPill = (field: string | undefined, value: PillValue | undefined) => {
     const lookup = field && value ? toLookup(field, value, tab) : undefined;
     if (!field || !value || !lookup) {
@@ -129,6 +138,8 @@ function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concept
       lookups.concepts.push({ key, narrower: lookup.narrower, value });
     } else if ('labelled' in lookup) {
       lookups.values.push({ key, index: tabDefinitions[tab].index, field: lookup.labelled, text: lookup.text });
+    } else if ('namedIn' in lookup) {
+      lookups.named.push({ key, records: lookup.records, field: lookup.namedIn, value });
     } else {
       lookups[lookup.as].push({ key, records: lookup.records, value });
     }
@@ -243,6 +254,20 @@ async function findReferences(elastic: Client, index: RecordIndex, value: PillVa
     return [{ id: documentId, localId, identifiers: [] }];
   }
   return references;
+}
+
+// The records that the picked record, or the records with a name, name in a field: the places of
+// a polity, by their id in their index. The field holds ways, of which the last level is the record
+async function findNamed(elastic: Client, index: RecordIndex, field: string, value: PillValue): Promise<string[]> {
+  const result = await elastic.search<Record<string, string[] | undefined>>({
+    index,
+    size: maxRecords,
+    _source: [field],
+    query: value.kind === 'record'
+      ? { ids: { values: [toRecordId(value.id).documentId] } }
+      : toTitleQuery(value),
+  });
+  return [...new Set(result.hits.hits.flatMap((hit) => hit._source?.[field] ?? []).map(toLastLevel))];
 }
 
 // The values of a field whose label has the text. The field holds the ids of records of the

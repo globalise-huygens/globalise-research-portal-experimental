@@ -127,6 +127,7 @@ class RecordsCompiler {
       case 'name':
         return this.inNames(clause, false);
       case 'names':
+      case 'namedBy':
       case 'link':
       case 'concept':
       case 'conceptRecord':
@@ -145,6 +146,7 @@ class RecordsCompiler {
       case 'record':
         return this.recordQuery(query.field!, search, query);
       case 'names':
+      case 'namedBy':
       case 'link':
       case 'concept':
       case 'conceptRecord':
@@ -172,17 +174,21 @@ class RecordsCompiler {
 
   private valueQuery(
     field: string,
-    search: Extract<RecordsSearch, { by: 'names' | 'link' | 'concept' | 'conceptRecord' | 'value' }>,
+    search: Extract<RecordsSearch, { by: 'names' | 'namedBy' | 'link' | 'concept' | 'conceptRecord' | 'value' }>,
     value: PillValue,
   ): Query {
     const key = toLookupKey(field, value);
     switch (search.by) {
+      // The index has the name of the other record in the field, and no id: any of its names, as
+      // a whole value
       case 'names': {
         const known = this.resolved.names[key] ?? [value.kind === 'record' ? value.label : value.text];
-        const { field: wholeNames } = search;
-        return oneOf(known.map((name): Query => (wholeNames
-          ? { term: { [wholeNames]: { value: name, case_insensitive: true } } }
-          : { match_phrase: { [names]: { query: name } } })));
+        return oneOf(known.map((name): Query => ({ term: { [search.field]: { value: name, case_insensitive: true } } })));
+      }
+      // The records that the other record names, which were looked up: by their id
+      case 'namedBy': {
+        const ids = this.resolved.values[key] ?? [];
+        return ids.length > 0 ? { ids: { values: ids } } : noMatch;
       }
       case 'link':
         return oneOf((this.resolved.records[key] ?? []).flatMap((record) => [

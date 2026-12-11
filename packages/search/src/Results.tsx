@@ -5,7 +5,6 @@ import { useSearchFacet } from '@knaw-huc/faceted-search-react';
 import { getRouteApi, toDocumentHref } from '@globalise/router';
 import { createObjectCardPath } from '@globalise/common/uri';
 import { cn } from '@globalise/design';
-import activeYearsQueryOptions from './queries/activeYearsQueryOptions';
 import searchQueryOptions from './queries/searchQueryOptions';
 import type { GlobaliseSearchState } from './utils/getSearchState';
 import { useGlobaliseSearchState } from './utils/useGlobaliseSearchState';
@@ -16,7 +15,6 @@ import { useResultPage } from './utils/useResultPage';
 import { useLogSearchQuery } from './queryLog/useLogSearchQuery';
 import { useOpenedResult, useRememberOpened } from './openedResult/useOpenedResult';
 import { tabDefinitions } from './fields/tabs';
-import type { Period } from './indices/dateText';
 import type { DocumentIndexModel } from './indices/indexTypes';
 import type { DocumentSearchResult } from './indices/documents/documentsTypes';
 import { DocumentResultContent } from './indices/documents/DocumentResultContent';
@@ -119,12 +117,7 @@ function ResultList({ searchState }: { searchState: GlobaliseSearchState }) {
     topRef.current?.focus({ preventScroll: true });
   };
 
-  // The years of the ships of the page come after the page, from their records
-  const { datesLabel, yearsFromRecords = false } = tabDefinitions[activeIndex];
-  const recordYears = useQuery({
-    ...activeYearsQueryOptions(data?.results.map(({ id }) => id) ?? []),
-    enabled: yearsFromRecords && data !== undefined && data.results.length > 0,
-  });
+  const { datesLabel } = tabDefinitions[activeIndex];
 
   // A new query is kept in the query log, with its number of results, once these are there. The
   // query of the search state, which these results are of: the url is a render ahead of it after
@@ -146,8 +139,6 @@ function ResultList({ searchState }: { searchState: GlobaliseSearchState }) {
     return <ResultsLoading/>;
   }
   const { results, total, offset } = data;
-  // Until they are read, and when they can't be read, a ship has the years of the index
-  const toPeriod = (result: DocumentIndexModel): Period => recordYears.data?.[result.id] ?? result.period;
 
   return (
     // While another page loads, the page before it stays, dimmed
@@ -160,7 +151,7 @@ function ResultList({ searchState }: { searchState: GlobaliseSearchState }) {
       {results.length > 0 && (
         <ul>
           {results.map((result) => (
-            <ResultItem key={result.id} result={result} datesLabel={datesLabel} period={toPeriod(result)} keepsRoomForYears={yearsFromRecords}/>
+            <ResultItem key={result.id} result={result} datesLabel={datesLabel}/>
           ))}
         </ul>
       )}
@@ -193,9 +184,6 @@ function NoSuchPage({ page, onFirstPage }: { page: number; onFirstPage: () => vo
 type ResultItemProps = {
   result: DocumentIndexModel;
   datesLabel?: string;
-  // The years of a record: those of the index, or those that were read from the record itself
-  period: Period;
-  keepsRoomForYears: boolean;
 };
 
 function ResultItem(props: ResultItemProps) {
@@ -203,11 +191,11 @@ function ResultItem(props: ResultItemProps) {
 }
 
 // The title of a record opens its object card. The way back from the card leads to the record again
-function RecordResult({ result, datesLabel, period, keepsRoomForYears }: ResultItemProps) {
+function RecordResult({ result, datesLabel }: ResultItemProps) {
   const opened = useOpenedResult(result.id);
   const rememberOpened = useRememberOpened(result.id);
   return (
-    <Result type={result.type} period={period} periodLabel={datesLabel} keepsRoomForPeriod={keepsRoomForYears}
+    <Result type={result.type} period={result.period} periodLabel={datesLabel}
       title={result.title} subline={result.subline} href={createObjectCardPath(result.id) ?? undefined}
       onOpen={() => rememberOpened()} isOpened={opened !== undefined}/>
   );

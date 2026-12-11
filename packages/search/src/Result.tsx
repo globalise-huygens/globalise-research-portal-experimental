@@ -1,7 +1,7 @@
 import { JSX, ReactNode } from 'react';
 import { Link } from 'react-aria-components';
 import type { LinkedArtEntityType } from '@globalise/common';
-import { cn, EntityBadge, EntityIcon, type EntityTagType } from '@globalise/design';
+import { EntityBadge, EntityIcon, type EntityTagType } from '@globalise/design';
 import { EntityTypeBadge } from '@globalise/object-card';
 import type { Period } from './indices/dateText';
 import { useShowOpened } from './openedResult/useOpenedResult';
@@ -13,8 +13,6 @@ export type ResultProps = {
   period: Period;
   // What the dates are, said above them: "active" for a person
   periodLabel?: string;
-  // The dates come after the list: the row is as high without them as with them
-  keepsRoomForPeriod?: boolean;
   title: string;
   // Where the title leads: the object card of a record, the viewer for a document
   href?: string;
@@ -51,13 +49,13 @@ function TypeBadge({ type }: { type: EntityTagType }) {
  * with its dates under it, then the title and one more line. Every tab has the same.
  */
 export default function Result({
-  type, period, periodLabel, keepsRoomForPeriod = false, title, href, onOpen, isOpened = false, subline = [], children,
+  type, period, periodLabel, title, href, onOpen, isOpened = false, subline = [], children,
 }: ResultProps): JSX.Element {
   const [begin, end] = period;
   const titleRef = useShowOpened<HTMLAnchorElement>(isOpened);
   return (
     <li className={classes.resultCard} data-test="result">
-      <div className={cn(classes.aside, keepsRoomForPeriod && classes.roomForPeriod)}>
+      <div className={classes.aside}>
         <span className={classes.badge} data-test="result-type"><TypeBadge type={type}/></span>
 
         {begin && periodLabel && <span className={classes.periodLabel} data-test="result-date-label">{periodLabel}</span>}

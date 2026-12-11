@@ -44,6 +44,9 @@ const resolved: ResolvedQuery = {
   values: {
     'scheme|text|occupations': ['thesaurus:scheme-1'],
     'scheme|text|nothing': [],
+    // The places that the records of the polities name as their own
+    'polity|text|siam': ['place:GLOB2_1_HUM_1', 'place:GLOB2_2'],
+    [`polity|record|${siam}`]: ['place:GLOB2_1_HUM_1'],
   },
 };
 
@@ -131,14 +134,11 @@ describe('fields', () => {
     expect(compile(`person:@{person|${swaardecroon}|Hendrick Swaardecroon}`, 'persons')).toEqual({ ids: { values: ['person:Person_26454'] } });
   });
 
-  it('finds the places with a name of a polity', () => {
-    const places = (...names: string[]) => ({
-      bool: { should: names.map((name) => ({ match_phrase: { title: { query: name } } })), minimum_should_match: 1 },
-    });
-    expect(compile('polity:Siam', 'places')).toEqual(places('Ayutthaya', 'Siam'));
-    expect(compile(`@{polity|${siam}|Siam}`, 'places')).toEqual(places('Ayutthaya', 'Siam', 'Thonburi'));
-    // A polity that was not looked up is searched by the name it was written with
-    expect(compile('polity:Mataram', 'places')).toEqual({ match_phrase: { title: { query: 'Mataram' } } });
+  it('finds the places that the record of a polity names, by their id, and not the places with a name of the polity', () => {
+    expect(compile('polity:Siam', 'places')).toEqual({ ids: { values: ['place:GLOB2_1_HUM_1', 'place:GLOB2_2'] } });
+    expect(compile(`@{polity|${siam}|Siam}`, 'places')).toEqual({ ids: { values: ['place:GLOB2_1_HUM_1'] } });
+    // A polity whose record names no place, or that no polity is called: no places
+    expect(compile('polity:Mataram', 'places')).toEqual({ match_none: {} });
   });
 
   it('finds the persons with a name of a polity as a whole value, whatever its capitals', () => {

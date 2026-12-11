@@ -348,10 +348,15 @@ describe('result tabs', () => {
 
   // The worked examples of #122 are in workedExamples.e2e.ts
   describe('a polity', () => {
-    it('finds a polity by the name of a ruler, and the places with the names of a polity', async ({ page }) => {
+    it('finds a polity by the name of a ruler, and the place that the record of a polity names as its own', async ({ page }) => {
       await page.goto('/search?q=polity:"Arung Palakka"&tab=polities');
 
       await expect(resultTitles(page)).toHaveText('Bone');
+
+      // The place that the polity is, by the link of its record: not the island and the town that
+      // share its name (until 11 December: every place with a name of the polity)
+      await page.goto('/search?q=polity:Tidore&tab=places');
+      await expect(resultTitles(page)).toHaveText(['Sultanate of Tidore']);
 
       await page.goto('/search?q=polity:Siam&tab=places');
       await expectTabsCounted(page);

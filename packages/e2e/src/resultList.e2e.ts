@@ -245,66 +245,42 @@ describe('result list', () => {
       }
     });
 
-    // Lodewijk, 4 December: the index has few of the dates of a ship, its record and its voyages have
-    // them. Since 6 December the index has the dates of the voyages; some last years it still lacks
+    // The index has the dates of a ship and of its voyages since 6 December. Until 11 December the
+    // list read the years from the records, which could be other years than its Date filter and
+    // its order went by (DECISIONS.md)
     describe('the years of a ship', () => {
       const ship = (page: Page, name: string) => results(page).filter({ has: page.getByRole('link', { name, exact: true }) }).first();
-      const meerhuizen = (page: Page) => ship(page, 'Meerhuizen');
-      // The index has 1680–1681 of it, its record and voyages 1680–1688
-      const naaldwijk = (page: Page) => ship(page, 'Naaldwijk');
 
-      it('are the first and the last year of its record and its voyages, under "active"', async ({ page }) => {
-        // Built in 1714 and wrecked in 1730
-        await page.goto('/search?q=Meerhuizen&tab=ships');
-        await expect(meerhuizen(page).getByTestId('result-date-label')).toHaveText('active');
-        await expect(meerhuizen(page).getByTestId('result-date')).toHaveText('1714–1730');
-
+      it('are the first and the last year that the index has of it, under "active"', async ({ page }) => {
         // Bought in 1675 by its record, with voyages from 1652 on
         await page.goto('/search?q=Muiden&tab=ships');
         await expect(resultDates(page).filter({ hasText: '1652–1675' })).toHaveCount(1);
+        await expect(ship(page, 'Muiden').getByTestId('result-date-label')).toHaveText('active');
       });
 
-      it('come after the list, in one request for the page', async ({ page }) => {
-        const requests: string[] = [];
-        page.on('request', (request) => isServerFunction(request.url(), 'activeYears') && requests.push(request.url()));
+      it('are the years that the Date filter finds it by: a ship is found in every year that its row shows, and in no other', async ({ page }) => {
+        const naaldwijk = (years: string) => `/search?q=Naaldwijk&tab=ships&date=${years}`;
+
+        await page.goto('/search?q=Naaldwijk&tab=ships');
+        await expect(ship(page, 'Naaldwijk').getByTestId('result-date')).toHaveText('1680–1681');
+
+        await page.goto(naaldwijk('1681:1681'));
+        await expect(ship(page, 'Naaldwijk')).toBeVisible();
+        await page.goto(naaldwijk('1682:1690'));
+        await expectResultsLoaded(page);
+        await expect(ship(page, 'Naaldwijk')).toHaveCount(0);
+      });
+
+      it('asks for nothing but the page of the list', async ({ page }) => {
+        const asked: string[] = [];
+        page.on('request', (request) => request.url().includes('/_serverFn/') && asked.push(request.url()));
 
         await page.goto('/search?tab=ships&size=25');
-
         await expect(results(page)).toHaveCount(25);
         await expect(page.getByTestId('result-date-label')).not.toHaveCount(0);
-        expect(requests).toHaveLength(1);
+
+        expect(asked.filter((url) => /activeYears/i.test(decodeURIComponent(url)))).toEqual([]);
       });
-
-      it('are those of the index when the records can’t be read', async ({ page }) => {
-        await page.route('**/_serverFn/**', (route) => (isServerFunction(route.request().url(), 'activeYears') ? route.abort() : route.continue()));
-
-        await page.goto('/search?q=Naaldwijk&tab=ships');
-
-        await expect(naaldwijk(page).getByTestId('result-date')).toHaveText('1680–1681');
-        await expect(naaldwijk(page).getByTestId('result-date-label')).toHaveText('active');
-      });
-
-      it('are those of the index until the records are read, and the rows stay where they are', async ({ page }) => {
-        let answer: (() => void) | undefined;
-        const held = new Promise<void>((resolve) => { answer = resolve; });
-        await page.route('**/_serverFn/**', async (route) => {
-          if (isServerFunction(route.request().url(), 'activeYears')) {
-            await held;
-          }
-          await route.continue();
-        });
-        await page.goto('/search?q=Naaldwijk&tab=ships');
-        await expectResultsLoaded(page);
-        const tops = () => results(page).evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
-
-        await expect(naaldwijk(page).getByTestId('result-date')).toHaveText('1680–1681');
-        const before = await tops();
-        answer?.();
-
-        await expect(naaldwijk(page).getByTestId('result-date')).toHaveText('1680–1688');
-        expect(await tops()).toEqual(before);
-      });
-
     });
 
     it('names the other labels of a concept under its label', async ({ page }) => {
@@ -821,11 +797,8 @@ describe('result list', () => {
       expect(newest[0]).toBeGreaterThan(oldest[0]);
     });
 
-    // The order is that of the dates of the index, which is all that Elasticsearch can sort by. The
-    // years that a ship shows are read from its records and can be others (DECISIONS.md, decision
-    // 215), so here the list is looked at with the years of the index
-    it('shows the ships in the order of their years in the index, with the ships without years last', async ({ page }) => {
-      await page.route('**/_serverFn/**', (route) => (isServerFunction(route.request().url(), 'activeYears') ? route.abort() : route.continue()));
+    // The order is that of the dates of the index, which are the years that a ship shows
+    it('shows the ships in the order of their years, with the ships without years last', async ({ page }) => {
       await page.goto('/search?q=batavia&tab=ships&sort=oldest&size=50');
       await expectResultsLoaded(page);
       await expect(resultOrder(page, 'Oldest first')).toBeChecked();

@@ -787,7 +787,7 @@ everything that belongs to the open one: its filters and its results.
 | --- | --- | --- |
 | Documents | The documents of the archives, with snippets | The text and its annotations, as described under "Query language" |
 | Persons | The persons of the reference data | Their names; `person:`, `profession:`, `status:`, `identity:`, `concept:`, `place:` (the persons with that place or a place within it), `polity:` (its rulers and subjects), `year:` |
-| Places | The places | Their names; `place:` (a picked place: that place and the places within it), `country:` (the places in that country of today), `polity:` (the places with a name of the polity), `concept:` (the places of that type) |
+| Places | The places | Their names; `place:` (a picked place: that place and the places within it), `country:` (the places in that country of today), `polity:` (the places that the record of the polity names as its own; not the places that share its name), `concept:` (the places of that type) |
 | Ships | The ships | Their names; `ship:`, `place:` (the ships with that place or a place within it, also as a departure or an arrival), `person:` and `organisation:` (their owners), `concept:` (the ships of that type), `year:` |
 | Organisations | The organisations | Their names; `organisation:`, `place:`, `concept:` (the organisations of that type), `year:` |
 | Polities & rulers | The polities, with their dynasties and rulers | Their names and the names of their rulers; `polity:`, `place:`, `person:` (the polities that the person ruled), `concept:` (the type of the polity or of its dynasty), `year:` |
@@ -878,24 +878,18 @@ it. A new search opens at its top.
 | Documents | The date of the document: "1734", "11 Feb 1694", or its first and last date | Its title | The number of scans and where it was sent from (point at that place, or click it, for its card, with the link to its full card). Below it: where it is in the archive, on one line (the archive and the volume, with "…" for the levels between them; point at the line to see all of it, or click it), and the snippets |
 | Persons | "active", and the years in which the sources say something of the person: 1684 to 1725. Mostly the years of an occupation or status, so when the person appears in the archive; a birth or death that is on record counts too. Not how long the person lived | The first name on record | Occupations, then statuses |
 | Places | – | Its name | The type of place, and the place it is part of: the one above it in the hierarchy of the places |
-| Ships | "active", and the first and the last year that its record and its voyages give (see below) | Its name | The type of ship |
+| Ships | "active", and the first and the last year that the index has of its record and its voyages (see below) | Its name | The type of ship |
 | Organisations | "active", and the years in which the sources say what kind of organisation it was, or what it was for | Its name | The type of organisation |
 | Polities & rulers | Years | Its name | The type of polity |
 | Conversions | Years | Its name | – |
 | Concepts | – | Its label | Its other labels, in every language: eight of them, then "+7" |
 
-- **The years of a ship** are the first and the last year of everything that its record dates
-  (when it was built, bought, hired or captured, the periods of its names, its wreck) and of
-  all its voyages: the *Meerhuizen* is "active 1714–1730", built in 1714 and wrecked in 1730.
-  They are read from the records of the ships on the page, so they appear a moment after the
-  list; until then, and when the records can't be read, a ship shows the years of the index.
-  A ship without any date has no years.
-- **The order and the Date filter of the Ships tab go by the dates of the index.** "Oldest
-  first", "Newest first", the Date filter and `year:` use those. Since 6 December the index has
-  the dates of the voyages too, and a date for 22,545 of the 23,395 ships (before: 1,425). For
-  about one ship in twenty it still lacks the last years that the record has: the *Naaldwijk*
-  is 1680–1681 in the index and 1680–1688 by its record. Such a ship can be a little out of
-  order, or missing from a period at its end. The years in the list are right.
+- **The years of a ship** are the first and the last year that the index has of it: the dates
+  of its record (when it was built, bought, hired or captured) and of its voyages. These are
+  the years that "Oldest first", "Newest first", the Date filter and `year:` go by, so a ship
+  is found in the years that its row shows. For about one ship in twenty the record has a
+  later last year than the index: the *Naaldwijk* shows 1680–1681, and its object card has
+  voyages until 1688. A ship without any date has no years.
 - **Empty stays empty.** A record without dates or types shows none; places and concepts have no
   dates at all. In the reference data 6% of the polities have a type.
 - **Three values at most** on the line, then "+2" for how many more there are. The object card
@@ -1395,6 +1389,6 @@ Collected from the sections above, with what causes it.
 | Suggest words of the text itself | The suggestions are the names of the reference data; `perzie` does not find *Perzië* | Suggestions |
 | Sort by name | The index does not hold the names in a way that can be sorted | The result list |
 | Page beyond the 10,000th result | As far as the search server pages; narrow the search down | The result list |
-| Order or filter the ships by all their dates | The index has the dates of the voyages since 6 December, but not every last year of a ship (about one ship in twenty); the years in the list are read from the records | The result list |
+| See every year of a ship in the list | The index has the dates of the voyages since 6 December, but not every last year of a ship (about one ship in twenty). The list shows the years of the index, which its order and its Date filter go by; the object card of the ship has all of them | The result list |
 | Open every snippet on the right scan | For some documents of inventory numbers 1584 to 2041 the data that places a text on its scans is wrong | Snippets |
 | Show the card of a filter value without a pointer | The card opens under the pointer | Filters |

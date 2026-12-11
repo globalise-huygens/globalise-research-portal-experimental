@@ -17,8 +17,8 @@ export type ResolvedQuery = {
   names: Record<string, string[]>;
   // The picked record, or the records with a name, for the records that name them
   records: Record<string, RecordReference[]>;
-  // The values of a field whose label has the text of the pill: the schemes of the thesaurus,
-  // which the index names by their id
+  // The values of a field that the pill stands for, by their id: the schemes of the thesaurus
+  // whose label has its text, the places that a polity names as its own
   values: Record<string, string[]>;
 };
 
