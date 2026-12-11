@@ -191,7 +191,8 @@ function spreadField(query: FieldQuery, inText: boolean): TreeQuery {
   // Words of a mention that all have to be found are each a mention: the text does not say where
   // a mention starts and ends. Alternatives stay together: "(“a” or “b”) (as a place)"
   if (search.by === 'mention' && clause.type === 'and') {
-    return { ...clause, clauses: clause.clauses.map((part) => spreadField(withField(part), inText)) };
+    // A part without a letter is no word in the index, and is not searched
+    return { ...clause, clauses: clause.clauses.filter(hasWords).map((part) => spreadField(withField(part), inText)) };
   }
   return query;
 }

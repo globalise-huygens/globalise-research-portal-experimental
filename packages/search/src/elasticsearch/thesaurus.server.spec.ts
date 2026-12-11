@@ -66,9 +66,24 @@ describe(findPathsFrom.name, () => {
 });
 
 describe(getThesaurus.name, () => {
+  const concepts = [{ _id: 'thesaurus:a', _source: { label: 'ship' }, sort: ['a'] }];
+
+  // Before the one that is read whole, which is kept for an hour
+  it('fails for a thesaurus that it could not read whole, and keeps nothing of it', async () => {
+    // One concept of two came: a search for a group would not name the other
+    const inPart = { search: vi.fn(() => Promise.resolve({ hits: { total: { value: 2 }, hits: concepts } })), msearch: vi.fn() } as unknown as Client;
+    await expect(getThesaurus(inPart)).rejects.toThrow('The thesaurus was read in part: 1 of 2 concepts');
+
+    // A part of the index did not answer
+    const failed = { hits: { total: { value: 1 }, hits: concepts }, _shards: { failed: 1, failures: [{ reason: { reason: 'node left' } }] } };
+    await expect(getThesaurus({ search: vi.fn(() => Promise.resolve(failed)), msearch: vi.fn() } as unknown as Client))
+      .rejects.toThrow('A part of the index failed: node left');
+  });
+
   it('reads the concepts with the ways to them, and counts the documents that are tagged with each', async () => {
     const search = vi.fn(() => Promise.resolve({
       hits: {
+        total: { value: 2 },
         hits: [
           { _id: 'thesaurus:a', _source: { label: 'ship' } },
           { _id: 'thesaurus:b', _source: { label: 'yacht', conceptPath: ['thesaurus:a|thesaurus:b'] } },
@@ -89,6 +104,8 @@ describe(getThesaurus.name, () => {
         { index: documentsIndex }, { size: 0, track_total_hits: true, query: { term: { annotatedText: 'thesaurus:b' } } },
       ],
     }]);
+    // In an order in which every concept has a place of its own, so that a page ends between two
+    expect(search.mock.calls[0]).toMatchObject([{ sort: ['id'], track_total_hits: true }]);
     // Kept: the next one who asks gets the same
     expect(await getThesaurus(elastic)).toBe(read);
     expect(search).toHaveBeenCalledTimes(1);

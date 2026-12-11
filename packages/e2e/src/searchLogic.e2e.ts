@@ -46,8 +46,12 @@ describe('what is offered is what is searched', () => {
       expect(found).toBeGreaterThanOrEqual(offered);
       expect(found).toBeLessThan(offered * 1.05 + 1);
       await expect(queryReading(page)).toHaveText('Documents with the person “Hendrick Swaardecroon” (linked mentions)');
-      // What is marked is what the data links to him, however it is spelled: his name is among it
+      // What is marked is what the data links to him, however it is spelled: his name, and in
+      // other spellings than that of the pill, which a search by name would not mark. (That every
+      // marked word is linked to him is checked on the index: documentsQuery.live.spec.ts)
       await expect(marks(page).filter({ hasText: /croon/i }).first()).toBeVisible();
+      const marked = await marks(page).allInnerTexts();
+      expect(marked.some((word) => !/^(hendrick|swaardecroon)$/i.test(word.trim()))).toBe(true);
     });
 
     it('is another search than its name: by name finds the words in a tagged name, linked or not', async ({ page }) => {
@@ -136,6 +140,14 @@ describe('what is offered is what is searched', () => {
 
       await open(page, '"van batavia"');
       expect(tagged * 10).toBeLessThan(await documents(page));
+    });
+
+    it('searches a name that is typed in the names of its own tab, however many records have it', async ({ page }) => {
+      // The places with a name that starts with "ba": 704, which needs no lookup of any of them
+      await page.goto('/search?q=place:ba*&tab=places');
+
+      await expect(results(page)).toHaveCount(10);
+      await expect(page.getByTestId('results-of-tab').getByRole('alert')).toHaveCount(0);
     });
 
     it('says so when a name has more records than a tab looks up, and does not show the results of a part of them', async ({ page }) => {

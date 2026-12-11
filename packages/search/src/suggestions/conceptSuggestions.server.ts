@@ -1,6 +1,9 @@
 import type { Client } from '@elastic/elasticsearch';
 import { toTotal } from '../elasticsearch/requestSize.server';
-import { findBelow, findPathsFrom, getThesaurus, isTagged, type Thesaurus } from '../elasticsearch/thesaurus.server';
+import { failIfNotWhole } from '../elasticsearch/searchMessages';
+import {
+  atOrBelowConcepts, findBelow, findPathsFrom, getThesaurus, isTagged, type Thesaurus, thesaurusIndex,
+} from '../elasticsearch/thesaurus.server';
 import { createTimedCache, oneHour } from '../elasticsearch/timedCache';
 import { toTextField } from '../hierarchy/paths';
 import countDocuments from './countDocuments.server';
@@ -10,7 +13,6 @@ import { toNameQuery } from './nameQuery';
 import { anyValue, toFieldText, toPill } from './pillText';
 import type { FoundSuggestion, Hierarchy, HierarchyNode } from './suggestionTypes';
 
-const thesaurusIndex = 'thesaurus-objects';
 // The index with the persons, whose ways to concepts say how many persons a concept has
 const personsIndex = 'person-objects';
 const idPrefix = 'thesaurus:';
@@ -78,10 +80,9 @@ export async function findConcepts(
     size: found,
     _source: ['title'],
     // Of a field with roots: the concepts at or below them
-    query: field.roots
-      ? { bool: { must: [named], filter: [{ terms: { 'conceptPath.tree': field.roots.map(toId) } }] } }
-      : named,
+    query: field.roots ? { bool: { must: [named], filter: [atOrBelowConcepts(field.roots)] } } : named,
   });
+  failIfNotWhole(result);
   const scored = result.hits.hits
     .map((hit) => {
       const uuid = toUuid(hit._id!);

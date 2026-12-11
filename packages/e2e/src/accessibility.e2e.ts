@@ -101,7 +101,11 @@ describe('accessibility', () => {
 
       await page.keyboard.press('Tab');
 
-      expect(await page.locator(':focus').evaluate((element) => element.closest('[data-test="result-page"]') !== null)).toBe(true);
+      // In the part of the page with the results, whether the list is there yet or still loading:
+      // not at "Globalise home", the first link of the site
+      const focused = page.locator(':focus');
+      expect(await focused.evaluate((element) => element.closest('[data-test="results-of-tab"]') !== null)).toBe(true);
+      await expect(focused).not.toHaveAccessibleName(/Globalise/);
     });
   });
 

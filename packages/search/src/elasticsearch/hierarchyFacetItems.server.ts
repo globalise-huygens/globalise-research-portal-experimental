@@ -10,6 +10,7 @@ import { validateFacets, getSearchQuery, GlobaliseSearchStateSchema } from './el
 import type { FacetItem } from './facetItems';
 import { failIfNotWhole, searchTimeout, toTimeoutMessage } from './searchMessages';
 import { findFacet, type HierarchyFacet, pathSeparator } from '../fields/facets';
+import { maxLevels } from '../hierarchy/pathQueries';
 import { indexKeys, indices } from '../indices';
 
 type HierarchyFacetItemsRequest = z.infer<typeof HierarchyFacetItemsRequestSchema>;
@@ -93,7 +94,8 @@ async function getHierarchyFacetItems(data: HierarchyFacetItemsRequest): Promise
       items: {
         terms: {
           field,
-          size: 10000,
+          // Every level: the archive has 8,451 of them, and a tree that is cut says so nowhere
+          size: maxLevels,
           order: {
             _count: 'desc',
           },

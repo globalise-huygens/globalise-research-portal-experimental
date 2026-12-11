@@ -230,6 +230,9 @@ describe('pills', () => {
     // Was: the smallest stretch of text with both words, with any name of a person in it
     expect(compile('person:(jan pietersz)')).toEqual({ bool: { must: [compile('person:jan'), compile('person:pietersz')] } });
     expect(compile('person:(jan (pietersz OR pieters))')).toEqual({ bool: { must: [compile('person:jan'), compile('person:(pietersz OR pieters)')] } });
+    // Without a word among them there is nothing to find: not every document
+    expect(compile('person:(- -)')).toEqual({ match_none: {} });
+    expect(compile('person:(jan -)')).toEqual({ bool: { must: [compile('person:jan')] } });
     // Either of them is one place in the text
     expect(compile('person:(jan OR pieter)')).toEqual(inText({
       any_of: { intervals: [inside([words('jan')], tagged('per_name')), inside([words('pieter')], tagged('per_name'))] },
@@ -241,6 +244,8 @@ describe('pills', () => {
     expect(compile('(@{event|Arriving|Arriving} batavia)~5')).toEqual(compile('(event:Arriving batavia)~5'));
     expect(compile('@{title|x|Generale%20missive}')).toEqual({ match_phrase: { title: { query: 'Generale missive' } } });
     expect(compile('@{placeId|GLOB2_894|Batavia}')).toEqual(compile('placeId:GLOB2_894'));
+    // A type by its name, which is the label of its pill, as its message and its sentence read it
+    expect(compile('@{type|x|place}')).toEqual(compile('type:place'));
     expect(compile('@{year|1700|1700}')).toEqual({ match_none: {} });
   });
 

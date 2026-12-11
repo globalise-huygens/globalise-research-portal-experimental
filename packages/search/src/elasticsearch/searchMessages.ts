@@ -37,8 +37,8 @@ export function toTimeoutMessage(query: TreeQuery | undefined): string {
  * Fails for an answer that a part of the index did not give: Elasticsearch then answers with the
  * results of the other parts, as if those were all. Such a list is not shown as the results.
  */
-export function failIfNotWhole({ _shards: shards }: { _shards: { failed: number; failures?: { reason?: { reason?: string | null } }[] } }) {
-  if (shards.failed > 0) {
+export function failIfNotWhole({ _shards: shards }: { _shards?: { failed: number; failures?: { reason?: { reason?: string | null } }[] } }) {
+  if (shards && shards.failed > 0) {
     throw new Error(`A part of the index failed: ${shards.failures?.[0]?.reason?.reason ?? 'unknown reason'}`);
   }
 }

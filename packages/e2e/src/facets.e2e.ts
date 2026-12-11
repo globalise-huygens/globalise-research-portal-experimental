@@ -1005,7 +1005,7 @@ describe('facets', () => {
       // The panel says whose filters these are, and what the box and the + of a value do
       await expect(page.getByTestId('filters-heading')).toHaveText('Filter ships');
       await expect(page.getByTestId('filters-legend'))
-        .toHaveText(/Tick a value to filter these ships\.\s*adds it to the search bar, for every tab\./);
+        .toHaveText(/Tick a value to filter these ships\.\s*The plus of a value adds it to the search bar, for every tab\./);
       // The plus of the legend is the icon that the values have
       await expect(page.getByTestId('filters-legend').locator('svg')).toBeVisible();
 

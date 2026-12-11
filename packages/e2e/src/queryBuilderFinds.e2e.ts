@@ -32,9 +32,11 @@ const kindsOfConcepts = [
 // A name to type for "A known …" of a field, of which the suggestions have a record with documents
 const knownNames: Record<string, string> = { person: 'specx', place: 'bantam', origin: 'engeland', ship: 'hollandia', organisation: 'compagnie' };
 
-// Letters to type for "A word in … mentions" of a field: a part of a word that the texts tag as it
+// Letters to type for "A word in … mentions" of a field: a part of a word that the texts tag as it.
+// Not a part that thousands of words have (`*jan*`): the index reads every word for such a
+// pattern, and with three test runs at once it got no answer in its eight seconds
 const partsOfWords: Record<string, string> = {
-  person: 'jan', profession: 'coopm', attribute: 'heer', identity: 'moor', status: 'vrij', place: 'bant', origin: 'engels',
+  person: 'swaard', profession: 'coopm', attribute: 'heer', identity: 'moor', status: 'vrij', place: 'bant', origin: 'engels',
   ship: 'leeuw', shiptype: 'jacht', organisation: 'comp', commodity: 'peper', document: 'brie',
 };
 

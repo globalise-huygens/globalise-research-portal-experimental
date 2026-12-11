@@ -355,8 +355,12 @@ describe('result tabs', () => {
 
       // The place that the polity is, by the link of its record: not the island and the town that
       // share its name (until 11 December: every place with a name of the polity)
-      await page.goto('/search?q=polity:Tidore&tab=places');
+      await page.goto(`/search?q=${encodeURIComponent('@{polity|polity%3APolity_96|Tidore}')}&tab=places`);
       await expect(resultTitles(page)).toHaveText(['Sultanate of Tidore']);
+      // By its name: the place of every polity that is called so, or has a ruler of that name
+      await page.goto('/search?q=polity:Tidore&tab=places');
+      await expect(resultTitles(page).filter({ hasText: 'Sultanate of Tidore' })).toHaveCount(1);
+      await expect(resultTitles(page).filter({ hasText: 'Pulau Tidore' })).toHaveCount(0);
 
       await page.goto('/search?q=polity:Siam&tab=places');
       await expectTabsCounted(page);

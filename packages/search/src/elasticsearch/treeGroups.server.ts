@@ -3,6 +3,7 @@ import type { AggregationsStringTermsAggregate, AggregationsStringTermsBucket } 
 import type { RecordTreeFacet } from '../fields/facets';
 import { toTextField } from '../hierarchy/paths';
 import type { TreeGroups } from '../hierarchy/recordTree';
+import { failIfNotWhole } from './searchMessages';
 import { createTimedCache, oneHour } from './timedCache';
 
 // More tops than a tree has: the thesaurus has some hundred top concepts
@@ -22,6 +23,8 @@ export function getTreeGroups(elastic: Client, index: string, { field, groups }:
   const groupField = toTextField(groups?.field ?? '');
   return kept(`${index}|${field}|${groupField}`, async () => {
     const found = await elastic.search({ index, size: 0, aggs: { tops: { terms: { field, include: oneLevel, size: maxTops } } } });
+    // Kept for an hour: not the tops of a part of the index
+    failIfNotWhole(found);
     const buckets = (found.aggregations?.tops as AggregationsStringTermsAggregate).buckets as AggregationsStringTermsBucket[];
     const tops = buckets.map((bucket) => bucket.key as string);
     if (tops.length === 0) {
@@ -31,6 +34,7 @@ export function getTreeGroups(elastic: Client, index: string, { field, groups }:
     const records = await elastic.search<Record<string, string[] | undefined>>({
       index, size: tops.length, _source: [groupField], query: { ids: { values: tops } },
     });
+    failIfNotWhole(records);
     return { groupsOf: new Map(records.hits.hits.map((hit) => [hit._id!, hit._source?.[groupField] ?? []])) };
   });
 }

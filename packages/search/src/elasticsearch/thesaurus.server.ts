@@ -1,14 +1,21 @@
 import type { Client } from '@elastic/elasticsearch';
-import type { SortResults } from '@elastic/elasticsearch/lib/api/types';
+import type { QueryDslQueryContainer, SortResults } from '@elastic/elasticsearch/lib/api/types';
 import { toConceptToken } from '../fields/annotationTypes';
-import { documentsIndex } from '../fields/tabs';
+import { documentsIndex, tabDefinitions } from '../fields/tabs';
 import { toLevels, toThesaurusId } from '../hierarchy/paths';
 import { searchTogether, toTotal } from './requestSize.server';
+import { failIfNotWhole } from './searchMessages';
 import { createTimedCache, oneHour } from './timedCache';
 
-const thesaurusIndex = 'thesaurus-objects';
+/** The index of the thesaurus: that of the Concepts tab */
+export const thesaurusIndex = tabDefinitions.concepts.index;
 // The field of the thesaurus with the ways to a concept, from broad to narrow (hierarchy/paths.ts)
 const pathsField = 'conceptPath';
+
+/** The concepts at or below one of these, by their ids: a filter on the thesaurus, for a field that is about one kind of concepts */
+export function atOrBelowConcepts(roots: readonly string[]): QueryDslQueryContainer {
+  return { terms: { [`${pathsField}.tree`]: roots.map((root) => `thesaurus:${root}`) } };
+}
 // As many concepts as one answer has; the thesaurus has some 9,000
 const pageSize = 5000;
 
@@ -66,10 +73,17 @@ type ConceptSource = { label?: string; [pathsField]?: string[] };
 async function readThesaurus(elastic: Client): Promise<Thesaurus> {
   const concepts: ConceptRecord[] = [];
   let after: SortResults | undefined;
+  let total: number;
   for (;;) {
-    const { hits: { hits } } = await elastic.search<ConceptSource>({
-      index: thesaurusIndex, size: pageSize, _source: ['label', pathsField], sort: ['_doc'], search_after: after,
+    // In the order of the address of a concept, which each has one of: a page ends between two
+    // concepts. (In the order of the index itself, `_doc`, a page ended inside the documents of
+    // one number, which each part of the index has, and one concept of 9,336 was left out)
+    const found = await elastic.search<ConceptSource>({
+      index: thesaurusIndex, size: pageSize, _source: ['label', pathsField], sort: ['id'], search_after: after, track_total_hits: true,
     });
+    failIfNotWhole(found);
+    const { hits: { hits, total: all } } = found;
+    total = typeof all === 'number' ? all : all?.value ?? 0;
     for (const hit of hits) {
       const id = toThesaurusId(hit._id!);
       // The last level of a way is the concept itself
@@ -80,6 +94,11 @@ async function readThesaurus(elastic: Client): Promise<Thesaurus> {
       break;
     }
     after = hits.at(-1)!.sort;
+  }
+  // The thesaurus is kept for an hour, and a search for a group names the concepts of it: one
+  // that is missing is not searched
+  if (concepts.length !== total) {
+    throw new Error(`The thesaurus was read in part: ${concepts.length} of ${total} concepts`);
   }
 
   const counts = await searchTogether(elastic, concepts.map(({ id }) => [

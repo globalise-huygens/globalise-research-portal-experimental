@@ -5,8 +5,8 @@ import type {
 } from '@elastic/elasticsearch/lib/api/types';
 import { findSchemeLabels } from '../elasticsearch/describeValues';
 import { hasText, isFilterText } from '../elasticsearch/facetItems';
-import { toTooManyMessage } from '../elasticsearch/searchMessages';
-import { findTaggedWithBelow, getThesaurus } from '../elasticsearch/thesaurus.server';
+import { failIfNotWhole, toTooManyMessage } from '../elasticsearch/searchMessages';
+import { atOrBelowConcepts, findTaggedWithBelow, getThesaurus, thesaurusIndex } from '../elasticsearch/thesaurus.server';
 import { createTimedCache, oneHour } from '../elasticsearch/timedCache';
 import { toLastLevel } from '../hierarchy/paths';
 import { type DocumentsSearch, findField, findSearch, type RecordIndex, type RecordsSearch } from '../fields/fieldRegistry';
@@ -25,9 +25,7 @@ const maxLookups = 50;
 // The thesaurus has some twenty schemes and collections
 const maxLabelledValues = 100;
 
-const thesaurus = tabDefinitions.concepts.index;
-// The field of the thesaurus with the ways to a concept
-const conceptWays = 'conceptPath';
+const thesaurus = thesaurusIndex;
 
 /**
  * Looks up what the pills of a query refer to in the reference data, for the search of a tab: the
@@ -130,9 +128,10 @@ function toRecordsLookup(search: RecordsSearch | undefined, value: PillValue): L
       return { namedIn: search.field, records: search.records };
     case 'link':
       return { records: search.records, as: 'records' };
-    // A record of the tab itself, with the records that are within it
+    // A picked record of the tab itself, with the records that are within it. A name that is
+    // typed is searched in the names of the tab, and needs no lookup
     case 'record':
-      return search.within && { records: search.within.records, as: 'records' };
+      return search.within && value.kind === 'record' ? { records: search.within.records, as: 'records' } : undefined;
     default:
       return undefined;
   }
@@ -204,8 +203,9 @@ function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concept
 async function findConcepts(
   elastic: Client, narrower: boolean, roots: readonly string[] | undefined, key: string, value: PillValue,
 ): Promise<ResolvedConcepts> {
+  // A pill whose id has no id of a concept in it (a hand-made one that ends in `/`) is no concept
   const ids = value.kind === 'record'
-    ? [toRecordId(value.id).localId]
+    ? [toRecordId(value.id).localId].filter(Boolean)
     : await cached(`conceptIds|${key}`, () => findConceptIds(elastic, roots, value));
   return { ids, withNarrower: narrower && ids.length > 0 ? findTaggedWithBelow(await getThesaurus(elastic), ids) : ids };
 }
@@ -218,7 +218,7 @@ async function findConceptIds(elastic: Client, roots: readonly string[] | undefi
   const hits = await findAll<{ title?: string[] }>(elastic, {
     index: thesaurus,
     _source: ['title'],
-    query: roots ? { bool: { must: [named], filter: [{ terms: { [`${conceptWays}.tree`]: roots.map((root) => `thesaurus:${root}`) } }] } } : named,
+    query: roots ? { bool: { must: [named], filter: [atOrBelowConcepts(roots)] } } : named,
   }, maxConcepts, value);
   const concepts = hits.map((hit) => ({
     id: toRecordId(hit._id!).localId,
@@ -239,7 +239,10 @@ function findRecords<Source>(elastic: Client, index: RecordIndex, source: string
 async function findAll<Source>(
   elastic: Client, request: { index: string; _source: string[]; query: QueryDslQueryContainer }, most: number, value: PillValue,
 ): Promise<SearchHit<Source>[]> {
-  const { hits } = await elastic.search<Source>({ ...request, size: most, track_total_hits: true });
+  const found = await elastic.search<Source>({ ...request, size: most, track_total_hits: true });
+  // What a part of the index did not answer is not all of the names, and is kept for an hour
+  failIfNotWhole(found);
+  const { hits } = found;
   const total = typeof hits.total === 'number' ? hits.total : hits.total?.value ?? hits.hits.length;
   if (total > most && value.kind === 'text') {
     throw new Error(toTooManyMessage(value.pattern ?? value.text, total, most));

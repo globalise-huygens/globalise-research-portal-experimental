@@ -184,10 +184,14 @@ class Compiler {
     switch (search.by) {
       // Words that all have to be found are each a mention of their own: the text has no mark
       // for where a mention starts and ends, so "in one mention" can't be asked
-      case 'mention':
-        return clause.type === 'and'
-          ? { bool: { must: clause.clauses.filter(hasWords).map((part) => this.fieldQuery({ ...query, clause: part }, scope)) } }
-          : { intervals: { [annotatedText]: this.fieldInterval(query) } };
+      case 'mention': {
+        if (clause.type !== 'and') {
+          return { intervals: { [annotatedText]: this.fieldInterval(query) } };
+        }
+        // Without a word among them (`person:(- -)`) there is nothing to find, as for words alone
+        const parts = clause.clauses.filter(hasWords);
+        return parts.length > 0 ? { bool: { must: parts.map((part) => this.fieldQuery({ ...query, clause: part }, scope)) } } : noMatch;
+      }
       case 'link':
       case 'annotationType':
       case 'token':
@@ -232,7 +236,8 @@ class Compiler {
       case 'event':
         return anyOf(leaves(clause).flatMap(eventTokensOf).map(token));
       case 'annotationType':
-        return anyOf(leaves(clause).flatMap((value) => findAnnotationType(textOf(value)) ?? []).map(toAnnotationToken).map(token));
+        // By its name, which for a pill is its label, as the messages and the line under the bar read it
+        return anyOf(leaves(clause).flatMap((value) => findAnnotationType(labelOf(value)) ?? []).map(toAnnotationToken).map(token));
       case 'token':
         return anyOf(leaves(clause).flatMap((value) => search.keys.map((key): Interval => (value.kind === 'text' && value.pattern
           ? { wildcard: { pattern: `${key}:${value.pattern}`, analyzer: 'keyword' } }

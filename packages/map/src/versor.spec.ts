@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { geoOrthographic } from 'd3-geo';
 import versor from 'versor';
 
-// What handleDrag.ts asks of versor (1.0 since December 2026): the rotation that keeps the place
-// under the pointer under the pointer while the globe is dragged
-describe('the turn of the globe under a drag', () => {
+// A check of the library, not of handleDrag.ts: what that file asks of versor (1.0 since December
+// 2026) is the rotation that keeps the place under the pointer under the pointer while the globe
+// is dragged. The drag itself, with its pointers and its pinch, has its tests in the browser
+// (`facets.e2e.ts`, `phone.e2e.ts`)
+describe('versor, as the drag of the globe uses it', () => {
   const dragged = (start: [number, number, number], from: [number, number], to: [number, number]) => {
     const projection = geoOrthographic().rotate(start);
     const grabbed = versor.cartesian(projection.invert!(from)!);

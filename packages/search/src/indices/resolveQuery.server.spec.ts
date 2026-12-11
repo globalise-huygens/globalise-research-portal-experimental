@@ -176,6 +176,24 @@ describe(resolveQuery.name, () => {
     search.mockClear();
     await resolveQuery(elastic, query('@{person|https://id.globalise.nl/hdl:20.500.14722/person:Person_1|Jan}'), 'persons');
     expect(search).not.toHaveBeenCalled();
+    // A name that is typed is searched in the names of the places: nothing to look up, and so
+    // no "too many records" for a name that many places have (`place:ba*`)
+    expect(await resolveQuery(elastic, query('place:ba* place:fort'), 'places')).toEqual({ concepts: {}, names: {}, records: {}, values: {} });
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it('fails for a lookup that a part of the index did not answer: the names it gave are not all of them', async () => {
+    const search = vi.fn(() => Promise.resolve({ hits: { total: { value: 1 }, hits: [] }, _shards: { failed: 1 } }));
+
+    await expect(resolveQuery({ search } as unknown as Client, getQuery('polity:Gowa', { fields: fieldRegistry }).query!))
+      .rejects.toThrow('A part of the index failed');
+  });
+
+  it('has no concept for a concept pill whose id has no id in it', async () => {
+    const { elastic } = elasticWith(() => ({ hits: [] }));
+    const query = getQuery('@{profession|/|x}', { fields: fieldRegistry }).query!;
+
+    expect(Object.values((await resolveQuery(elastic, query, 'persons')).concepts)).toEqual([{ ids: [], withNarrower: [] }]);
   });
 
   it('finds the schemes of the thesaurus with the words of a text in their label, for the Concepts tab', async () => {

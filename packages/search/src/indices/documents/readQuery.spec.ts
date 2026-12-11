@@ -216,6 +216,8 @@ describe(readQuery.name, () => {
     it('reads words of a mention that all have to be found as a mention each, and alternatives together', () => {
       // The text has no ends of a mention: both words are tagged, wherever they are
       expect(read('person:(jan pietersz)')).toBe('Documents with “jan” (as a person) and “pietersz” (as a person)');
+      // A part without a letter is not searched, and not read
+      expect(read('person:(jan -)')).toBe('Documents with “jan” (as a person)');
       expect(read('place:(batavia OR jacatra)')).toBe('Documents with (“batavia” or “jacatra”) (as a place)');
     });
 
