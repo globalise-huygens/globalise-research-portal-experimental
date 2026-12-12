@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFetching, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useFilterFacetSelection } from '@knaw-huc/faceted-search-react';
 import type { Feature, FeatureCollection, Point } from 'geojson';
@@ -7,6 +7,8 @@ import { EntityIcon, EntityPreviewCard } from '@globalise/design';
 import { WorldMap } from '@globalise/map';
 import { entityResourceQueryOptions, getResourcePreview } from '@globalise/object-card';
 import type { ResultPoint } from './elasticsearch/resultPoints.server';
+import { toLastLevel } from './hierarchy/paths';
+import { togglePlace, toSelectedPlaces } from './places/globeSelection';
 import resultPointsQueryOptions, { resultPointsQueryKey } from './queries/resultPointsQueryOptions';
 import type { GlobaliseSearchState } from './utils/getSearchState';
 import { useActiveIndex } from './utils/useActiveIndex';
@@ -45,9 +47,11 @@ type ResultsGlobeProps = {
 
 /**
  * The places of the results of the open tab on a globe (the design of glob-portal-infomodel#158):
- * every place with coordinates is a dot, as large as its number of results; on the Documents tab
- * a dot is a settlement. It is a filter: a click on a dot keeps the results of
- * that place, and its chip above the results takes the filter away. The pointer on a dot shows
+ * every place with coordinates is a dot, as large as its number of results, counted as the place
+ * filter counts its rows: for the query and the other filters; on the Documents tab
+ * a dot is a settlement. It is the place filter as a map: a click on a dot adds its place to the
+ * filter, as a tick does, and a click on a dot that is selected (white, with a ring) takes it out
+ * again; its chip above the results does the same. The pointer on a dot shows
  * the small card of the place, which leads to its full card. Drag to turn the globe, scroll to zoom.
  */
 export default function ResultsGlobe({ label, ...props }: ResultsGlobeProps) {
@@ -70,7 +74,16 @@ function GlobeOfSearch(props: Omit<ResultsGlobeProps, 'label'>) {
 function PlacesOnGlobe({ stateKey, searchState }: Omit<ResultsGlobeProps, 'label'> & { searchState: GlobaliseSearchState }) {
   const activeIndex = useActiveIndex();
   const globe = useRef<Globe>(null);
-  const { onSelect } = useFilterFacetSelection(stateKey);
+  const { selected, onSelect } = useFilterFacetSelection(stateKey);
+  // What is selected in the place facet, as the places that the dots are
+  const selectedPlaces = useMemo(() => toSelectedPlaces(selected), [selected]);
+  const isSelected = useCallback(
+    ({ properties }: Feature<Point, Place>) => selectedPlaces.has(toLastLevel(properties.value)), [selectedPlaces],
+  );
+  // A click on a dot is a tick in the place facet: it adds the place to what is selected, and a
+  // click on a selected dot takes it out again (Lodewijk, 12 December; a click was that place
+  // alone before, and dropped what was ticked in the facet)
+  const toggle = ({ properties }: Feature<Point, Place>) => onSelect(togglePlace(selected, properties.value));
   const { data: points } = useSuspenseQuery(resultPointsQueryOptions(activeIndex, useDeferredValue(searchState)));
   const places = useMemo(() => toFeatures(points), [points]);
   // The dots are sized by the results of their places, from the place with the most down
@@ -92,13 +105,13 @@ function PlacesOnGlobe({ stateKey, searchState }: Omit<ResultsGlobeProps, 'label
   }
 
   return (
-    <div data-test="results-globe" data-places={points.length}>
+    <div data-test="results-globe" data-places={points.length} data-selected={selectedPlaces.size}>
       <WorldMap ref={globe} className={classes.globe} places={places} placeRadius={placeRadius}
         // The globe is for a pointer; the filter with the same places is a list for the keyboard
-        label={`Globe with the ${points.length === 1 ? 'place' : `${points.length.toLocaleString('en-US')} places`} of these results. The filter next to it lists them.`}
+        label={`Globe with the ${points.length === 1 ? 'place' : `${points.length.toLocaleString('en-US')} places`} of these results${selectedPlaces.size > 0 ? `, ${selectedPlaces.size} selected` : ''}. The filter next to it lists them.`}
         // A card of its own for every place: each waits its own moment before it reads its record
         renderPopoverPlace={({ properties }) => <PlaceCard key={properties.value} uri={properties.uri} label={properties.label}/>}
-        onClickPlace={({ properties }) => onSelect(new Set([properties.value]))}/>
+        isPlaceSelected={isSelected} onClickPlace={toggle}/>
     </div>
   );
 }

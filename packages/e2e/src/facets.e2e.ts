@@ -595,17 +595,83 @@ describe('facets', () => {
       await page.mouse.click(x + width / 2, y + height / 2);
     }
 
-    it('shows the settlements of the documents on a globe, and filters the documents by the one that is clicked', async ({ page }) => {
-      // The documents that were sent from Ternate alone or with another settlement: its dot is in the middle
-      await open(page, '/search?q=slav*&settlement=Ternate');
-      await expect(globe(page).locator('canvas')).toBeVisible();
-      const ofTernate = await places(page);
-      expect(ofTernate).toBeGreaterThan(0);
-      expect(ofTernate).toBeLessThan(35);
+    const selectedPlaces = async (page: Page) => Number(await globe(page).getAttribute('data-selected'));
 
-      // Without the filter: every settlement with a place
+    it('shows the settlements of the documents on a globe, and the one that is selected as such among the others', async ({ page }) => {
+      // Every settlement with a place
       await open(page, '/search?q=slav*');
       await expect.poll(() => places(page)).toBeGreaterThan(25);
+      const all = await places(page);
+      expect(await selectedPlaces(page)).toBe(0);
+
+      // With a settlement selected the others stay on the globe, as they stay in the list of the
+      // filter: they can be added (Lodewijk, 12 December; before, the globe had the selected one alone)
+      await open(page, '/search?q=slav*&settlement=Ternate');
+      await expect.poll(() => places(page)).toBe(all);
+      expect(await selectedPlaces(page)).toBe(1);
+    });
+
+    // Lodewijk, 12 December: a click on the globe was that place alone, and dropped what was ticked
+    it('adds a place with every click on a dot, and takes a selected place out with a click on its dot', async ({ page }) => {
+      it.setTimeout(90_000);
+      await open(page, '/search?tab=organisations');
+      const all = await resultTotal(page);
+      const canvas = globe(page).locator('canvas');
+      await canvas.scrollIntoViewIfNeeded();
+      // Until it has turned
+      await page.waitForTimeout(2500);
+      const { x, y, width, height } = (await canvas.boundingBox())!;
+      const placeCard = page.getByTestId('place-card');
+      const steps = Array.from({ length: 21 }, (_, at) => (at - 10) * 7).sort((one, other) => Math.abs(one) - Math.abs(other));
+      const points = steps.flatMap((down) => steps.map((right) => [x + width / 2 + right, y + height / 2 + down] as const));
+
+      // The dots of two places: the pointer goes over the globe until it has been on both. The
+      // card of a place stays for a moment, so the pointer leaves the globe after the first
+      const dots = new Map<string, readonly [number, number]>();
+      for (const point of points) {
+        if (dots.size < 2) {
+          await page.mouse.move(...point);
+          await page.waitForTimeout(70);
+          const name = await placeCard.count() > 0 ? (await placeCard.textContent()) ?? '' : '';
+          if (name && !dots.has(name)) {
+            dots.set(name, point);
+          }
+          if (name) {
+            await page.mouse.move(x + 2, y + 2);
+            await expect(placeCard).toHaveCount(0);
+          }
+        }
+      }
+      const [first, second] = [...dots.values()];
+      const chips = selectedFilters(page).getByRole('button', { name: /^Remove the filter Place: / });
+      // The card of the dot under the pointer lies over the dots next to it: the pointer leaves
+      // the globe before the next click, so that the click is on the globe
+      const clickDot = async (dot: readonly [number, number]) => {
+        await page.mouse.move(x + 2, y + 2);
+        await expect(placeCard).toHaveCount(0);
+        await page.mouse.click(...dot);
+      };
+
+      await clickDot(first);
+      await expect(chips).toHaveCount(1);
+      await expect.poll(() => resultTotal(page)).toBeLessThan(all);
+      const ofFirst = await resultTotal(page);
+      expect(await selectedPlaces(page)).toBe(1);
+
+      // The other places are still on the globe: a click on one of them adds it, as a tick does
+      await clickDot(second);
+      await expect(chips).toHaveCount(2);
+      expect(new URL(page.url()).searchParams.getAll('organisations.place')).toHaveLength(2);
+      await expect.poll(() => selectedPlaces(page)).toBe(2);
+      expect(await resultTotal(page)).toBeGreaterThanOrEqual(ofFirst);
+
+      // A click on a selected dot takes its place out again
+      await clickDot(second);
+      await expect(chips).toHaveCount(1);
+      await expect.poll(() => resultTotal(page)).toBe(ofFirst);
+      await clickDot(first);
+      await expect(chips).toHaveCount(0);
+      await expect.poll(() => resultTotal(page)).toBe(all);
     });
 
     it('shows the places of the results on a globe, without a text under it', async ({ page }) => {

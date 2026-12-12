@@ -36,7 +36,8 @@ function toGlobeFacet(index: z.infer<typeof ResultPointsRequestSchema>['index'])
 
 /**
  * The places of the results of a search, for the globe next to them: the values of the place facet
- * of the tab that the results have, with the query and all the filters of the list, as far as
+ * of the tab that the results have, with the query and the filters that the request gives (those
+ * of the list, but for the place facet itself: queries/resultPointsQueryOptions.ts), as far as
  * they have coordinates, each with its number of results. Of a tree every level is a place: a dot
  * is the place with all below it, as its row in the facet is. A place with two ways to it is one
  * dot, with the first of them.

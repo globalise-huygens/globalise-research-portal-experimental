@@ -9285,3 +9285,38 @@ also one for next search hit". The cards that lose the focus stay the dev team's
   asks for the exact name.
 - Tests: `openedResult.e2e.ts` ("has two more stops after it for the keyboard …", and the
   viewer that was not opened from a search).
+
+### 427. The globe takes more than one place: a click adds, a click on a selected dot takes out (changes decisions 226 and 367 where a click is one place)
+
+Lodewijk's answer to question 1 of decision 419: yes.
+
+- **A click on a dot is a tick in the place filter**: it adds the place to what is selected
+  there, and the results are those of any of the selected places, as two ticks are. A click on
+  a selected dot takes its place out. Before, a click was that one place and dropped what was
+  ticked in the filter. (`places/globeSelection.ts`, with a spec.)
+- **The other places stay on the globe.** The dots were the places of the results with every
+  filter, the place filter too, so after one click the globe had that place and what goes with
+  it: on most tabs nothing to add. They are now counted as the rows of the place filter are:
+  for the query and the other filters. The globe says where the results of the search are, and
+  which of those places are selected.
+- **A selected dot is white with a dark ring**, on top of the others, and no smaller than 5
+  pixels: white is what "selected" is in the portal since 7 December, the dark ring shows on
+  the white sea and a light rim around it on the black land. Built without a mock-up with
+  variants: it is the selected look that he chose before, on another shape. A screenshot is in
+  the pull request; another look is one function in `drawMap.ts`.
+- **In the map package** (`@globalise/map`, the dev team's): one optional property of
+  `WorldMap`, `isPlaceSelected`, and `selectPlaces` on what `drawMap` returns, which draws the
+  selection on the globe as it is turned and zoomed. Upstream #192 reworks the same two files
+  (decision 420): this is one property more to carry over.
+- **The globe stays as it is after a click.** With no other filter, the request for the dots
+  is the same as before the click (no filters at all, where it had an empty set of them), so
+  the globe is not asked for again and does not turn back to the middle of its places. Found
+  by the test: a second click within half a second of the first fell on a globe that was
+  turning.
+- **Left**: the card of the dot under the pointer lies over the dots right next to it, so a
+  click on a neighbour can land on the card (as before; `MANUAL.md` says to move the pointer
+  off the card). And the globe can't be used with the keyboard (decision 414): the place
+  filter next to it is the same filter as a list.
+- Tests: `globeSelection.spec.ts`; `facets.e2e.ts`: "adds a place with every click on a dot,
+  and takes a selected place out with a click on its dot", and the settlements that stay on
+  the globe with one of them selected.

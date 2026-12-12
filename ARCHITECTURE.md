@@ -821,9 +821,16 @@ packages/search/src/
   times that of the smallest dot as the place has results, where that fits in 16 pixels, and
   else its share of the place with the most.
   Of a tree every level is a place, so a dot is a place with the places within it, and a place
-  with two ways to it is one dot. `@globalise/map` draws them. A click sets the facet to that
-  place, so the chip and the url are those of the facet. The Places tab has a facet for it that
-  is not listed (`hidden`): the places themselves. The globe
+  with two ways to it is one dot. `@globalise/map` draws them. **The globe is the place facet as
+  a map** (decision 427): a click adds the place of a dot to what is selected in the facet, or
+  takes it out when it was selected (`places/globeSelection.ts`), so the chips and the url are
+  those of the facet. The dots are asked for without the selection of the facet itself
+  (`resultPointsQueryOptions`), as the rows of a facet are, so the other places stay on the
+  globe; without another filter the request is the one from before the click, and the globe
+  is not asked for or turned again. The selected dots are white with a dark ring
+  (`isPlaceSelected` of `WorldMap`, drawn by `selectPlaces` of `drawMap` on the globe as it is
+  turned and zoomed; a change of the places starts the globe anew). The Places tab has a facet
+  for it that is not listed (`hidden`): the places themselves. The globe
   is loaded when a tab with one is opened. One finger or the mouse turns it, the wheel zooms
   it, and so do two fingers (`handleDrag.ts` of `@globalise/map`, DECISIONS.md decision 235):
   the drag takes the touches before the zoom behaviour sees them, so it zooms itself and tells
