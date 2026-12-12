@@ -8973,3 +8973,40 @@ waited for it (decision 393) is done on it:
   `search-vibe` has not moved (de45043f).
 - **The pull request is #78**, from `search-vibe-12-hardening-2` into `search-vibe`. Merging it
   merges the seven above; Lodewijk merges it, once.
+
+### 417. Why a picked organisation finds so little: the id is missing in the annotations, not in the index (adds to decisions 412 and 415)
+
+Lodewijk asked whether the organisations were not indexed properly, whether a path of the
+indexing missed something, or whether they are elsewhere in the index. Looked up on 12 December
+in the annotations of the scans (`annotations:entities:<scan>`), the list of the object card
+(`group:ORG_1.annotations`) and the documents index of 10 December.
+
+- **The index is a true copy of the annotations of the scans.** A mention of an organisation
+  has its link under `ascribes_classification.is_similarity_subject_of[].ascribes_similarity_target.id`.
+  Where that id is `group:ORG_1`, the index has `group:ORG_1` at the same words; where it is the
+  type of organisation, the index has `thesaurus:<id>`; where there is none, the index has
+  `ner:Group` and `nerClass:org` alone (document `NL-HaNA_1.04.02_1763_1044-1046`, word for
+  word). No path is missed, and the links are nowhere else in the index: the mapping has no
+  other field for them.
+- **The mentions that the object card lists have a link without an id.** Of 366 mentions of
+  the Company on its card (225 scans, drawn from 9 of its 2,390 pages), 343 have a statement of
+  the link with no target at all and 23 a target with an empty id (`"id": ""`); none has
+  `group:ORG_1`. What they have is the description of the match: "mgenre_label=The Dutch East
+  India Company" (270) or "mgenre_label=Voc" (73), made by "Manual linking (Fuzzy Cluster)"
+  (6 and 9 November) or "nlp-entity-linking" (29 November). The same for the Heren XVII
+  (`group:ORG_90`, 102,985 mentions on its card): 74 statements of a link on 60 scans, none with the id.
+- **The mentions that do have the id are not on the card.** The two of scan
+  `NL-HaNA_1.04.02_1763_1044` (*oost Jndische Comp:*, target `group:ORG_1` with the label
+  "Verenigde Oostindische Compagnie", manual linking of 16 November) are in the index and not
+  in the list of the card. So the 5,393 documents of the pill and the 2.4 million mentions of
+  the card are two sets that hardly meet, which is what decision 415 measured (4 of 656 scans).
+- **What it means.** The list of the card is made from data that knows which organisation a
+  mention is; the annotation of the scan is written without that id, and the index can only
+  copy what the annotation has. Why the id is not written is not to be seen from here (a guess,
+  not checked: the id is looked up by one of the names of the record, and the labels of the
+  match, "The Dutch East India Company" and "Voc", are other ones). **For the team that makes
+  the annotations**, not for the indexing: decisions 412 and 415 and the pull request called it
+  a gap of the index, which is one step too late.
+- **The search stays as it is**: the pill finds the mentions with the id, its card says that
+  they are few and points to the search by name. When the annotations have the id, the next
+  index has it and the pill finds them without a change here.
