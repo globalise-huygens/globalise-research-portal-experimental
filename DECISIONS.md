@@ -8900,3 +8900,74 @@ A note of the code reviewer: `pnpm exec vitest run` in the checkout that was rev
 take 26 packages out of its `node_modules` (ones that the lock file does not name). The dev
 server kept answering; the end-to-end run that shared the checkout finished with the same
 results as the run before it. `pnpm install` put them back.
+
+### 416. The index of 10 December is complete; the checks of the second run of task 12
+
+**The index.** `annotated-documents.2026.12.10` stopped growing on 12 December at 01:21, at
+337,872 documents: 42 more than the index of 9 December, in the same 6,906 inventories. What
+waited for it (decision 393) is done on it:
+
+- **Both live specs**: 83 of 83 (`documentsQuery.live.spec.ts`, `suggestions.live.spec.ts`).
+- **The numbers of MANUAL.md**: every example under "Query language" counted and written with
+  `manual.live.spec.ts`; no "–" is left. The totals in its text follow (292,284 documents with
+  a type, 335,695 Dutch).
+- **`settlementPlaces.json`** made again with `settlements:build`: the same 35 settlements,
+  each with its place. `settlementId` is an empty string in every document (decision 412).
+- **Groups of concepts that are too large** (decision 389): none. The largest request is all
+  commodities, 121,196 bytes of the 1,000,000 that the search server takes (269,399
+  documents); all occupations 48,197 bytes (318,046 documents).
+- **The numbers of this task on the complete index** (decisions 404–415 have those of the
+  index as far as it was filled): the picked Hendrick Swaardecroon 8,466 documents, his name
+  as it is typed 132; the picked Jakarta 199,762; `polity:Mataram` 1,081, `polity:Siam` 6,
+  `polity:b*` 1,177; `person:swaard*` 1,254 and `person:swaard` 52; the picked Company 5,393
+  and the Heren XVII 5,126 (still a fraction of their cards, decision 415).
+- **Still open for the index, not for this branch**: the MCP server (`globalise-mcp`) needs
+  the same tokens before the alias `annotated-documents` moves; the search names the dated
+  index itself (`documentsIndex` in `fields/tabs.ts`). And the gaps of decision 412, with the
+  organisations and the Leenstra ships first.
+
+**The checks.**
+
+- **`pnpm build`** (lint, types, unit tests, build) after every commit; 1,890 unit tests, the
+  88 skipped are the live specs.
+- **End-to-end, complete, three workers, each on a dev server of its own checkout**, after
+  `curl https://search.globalise.nl/` answered and the load of the machine was looked at:
+
+  | Run | Commit | Index | Passed | Failed | Flaky |
+  | --- | --- | --- | --- | --- | --- |
+  | 3 | d00a361d (before the reviews) | filling | 521 | 5 | 0 |
+  | 4 | 8cacc433 (after round 1) | filling | 528 | 8 | 0 |
+  | 5 | b0df4222 (after round 2) | filling | 542 | 5 | 1 |
+  | 6 | 7cb77b8f | complete | 544 | 1 | 3 |
+
+- **What failed in run 5**, each rerun alone: two tests that count the same search twice,
+  seconds apart, while the index grew (`facets` "adds a document type below another",
+  `searchLogic` "for a place, every mention that is linked to it"); the new test of the chip,
+  whose Tab came before the results (fixed: the focus waits, decision 415, 26); `snippets`
+  "marks every word of a query", which asked for both words among the snippets in view (with
+  the new documents the first result has *nagelen* in its first three passages: the test
+  looks at every result of the page); `queryBuilderFinds` "every way to search a mention",
+  one search that took over 30 seconds under the load of the run (5 of 5 alone). Flaky as
+  before this task: `snippets` "opens the scan of a snippet with its hit highlighted", for
+  `"prins eugenius"` and `"slaven Batavia"~5` (each 4 of 5 alone).
+- **What failed in run 6**: `phone` "searches, opens a tab, filters … and opens a document"
+  asked for the query in the address of the viewer. The viewer reads the search from its
+  address and then takes it out (`useResolveManifestRoute`, the dev team's, the same on
+  `search-vibe`), so the address has it for a moment only: 3 of 15 failed under load, on any
+  branch. That test and the same line in `resultList` now ask for the search in the link, and
+  for the viewer after it (20 of 20 under load). The two tests that counted a search twice
+  pass on the index that stands still.
+- **Flaky in run 6, compared with plain `origin/search-vibe`** (de45043f, on a dev server of its
+  own, port 5204, back to back): `snippets` "opens the scan of a snippet with its hit
+  highlighted", for `"prins eugenius"`, `"slaven Batavia"~5` and `person:"Hendrick
+  Swaardecroon"`. The 25 tests of that name, five times each: on `search-vibe` 5 first
+  attempts of 125 failed, in those same three; on this branch 0 of 125 in that run, 2 of 135
+  in the one before, and 3 in the complete run. Not from this branch.
+- **Lighthouse accessibility** (12.8.2, 12 December, commit c0db58ee): 100 on a desktop and
+  100 with the phone emulation, on `/search?q=batavia`.
+- **390 px**: `phone.e2e.ts` and the phone tests of each part pass; the longest line under the
+  bar that was tried wraps over four lines and nothing scrolls sideways (the screenshot in
+  `docs/screenshots/task-12b`).
+- **The open pull requests** were looked at again before the pull request of this branch was
+  opened: #71, #74, #75, #77 and #46–#48 are where they were when they were merged in, and
+  `search-vibe` has not moved (de45043f).

@@ -76,8 +76,10 @@ describe('on a phone', () => {
     // A document: from its snippet to the viewer
     await resultTab(page, 'Documents').tap();
     await expect(snippets(page).first()).toBeVisible();
+    // The link has the search; the viewer takes it from its address once it has read it
+    await expect(snippets(page).first()).toHaveAttribute('href', /\/hdl:20\.500\.14722\/inventory:\d+\/.*q=batavia/);
     await snippets(page).first().tap();
-    await expect(page).toHaveURL(/\/hdl:20\.500\.14722\/inventory:\d+\/.*q=batavia/);
+    await expect(page).toHaveURL(/\/hdl:20\.500\.14722\/inventory:\d+\//);
     await expectFitsScreen(page);
   });
 

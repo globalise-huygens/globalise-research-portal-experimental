@@ -191,9 +191,13 @@ describe('result list', () => {
     it('opens the viewer from the title of a document, with the search', async ({ page }) => {
       await page.goto('/search?q=batavia');
 
-      await results(page).first().getByRole('heading').getByRole('link').click();
+      // The link has the search. The viewer reads it and takes it from its address, so the address
+      // has it for a moment only
+      const title = results(page).first().getByRole('heading').getByRole('link');
+      await expect(title).toHaveAttribute('href', /\/hdl:20\.500\.14722\/inventory:[^?]+\?.*q=batavia/);
+      await title.click();
 
-      await expect(page).toHaveURL(/\/hdl:20\.500\.14722\/inventory:[^?]+\?.*q=batavia/);
+      await expect(page).toHaveURL(/\/hdl:20\.500\.14722\/inventory:/);
     });
 
     it('shows a person by the first name, with the years and the occupations and statuses, three at most', async ({ page }) => {
