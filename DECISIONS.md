@@ -9263,3 +9263,25 @@ Lodewijk's answer to question 4 of decision 419: yes.
 - Words without a field suggest no settlement and no language, as before.
 - Tests: `findSuggestions.server.spec.ts`, `toSuggestions.spec.ts`, the live spec (35
   settlements, Batavia first), `suggestions.e2e.ts`.
+
+### 426. Two more links at the start of the viewer: to the scan navigation and to the next search hit
+
+Lodewijk's answer to question 3 of decision 419: yes to "Skip to the scan navigation", "and
+also one for next search hit". The cards that lose the focus stay the dev team's to mend.
+
+- After "Back to search results" (decision 418) Tab stops at **"Skip to the scan navigation"**
+  and **"Skip to the next search hit"**, each seen while it has the focus, at the same place.
+  Enter gives the focus to the control itself in the bottom bar: for the scans the first that
+  can take it ("First scan", or on the first scan the number of the scan), for the hits "Next
+  search hit", so that Enter again is the next hit and Tab goes on in the bar.
+- **The link to the scans is in every viewer**, also one that was not opened from a search: the
+  bar is as far for the keyboard there. The link to the hits is there while the viewer has hits
+  (`useActiveHitIndex`, as the bar itself decides).
+- The three are one component, `ViewerSkipLinks` (was `SkipToSearchResults`). It finds the
+  controls by the names that the viewer gives them; the viewer has no handle for them, and
+  none is added to the dev team's bar.
+- The name of the third has the words of the button it leads to ("Next search hit"): a test
+  that asks for that button by a part of its name finds two. None of ours did; the new test
+  asks for the exact name.
+- Tests: `openedResult.e2e.ts` ("has two more stops after it for the keyboard …", and the
+  viewer that was not opened from a search).

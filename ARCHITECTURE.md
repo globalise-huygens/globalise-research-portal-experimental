@@ -1327,7 +1327,8 @@ packages/search/src/openedResult/
                             this document?) and `useShowOpened` (bring its link into view)
   whenOpened.ts             the press and the Enter key that follow a link, for what remembers it
   BackToSearchResults.tsx   the button for the bottom bar of the viewer
-  SkipToSearchResults.tsx   the same way back as a link at the start of the viewer, for the keyboard
+  ViewerSkipLinks.tsx       the first stops of Tab in the viewer: the same way back, and to the
+                            scan navigation and the next search hit of its bottom bar
 ```
 
 - **What is remembered.** Following a snippet of a document or the title of a result writes one
@@ -1377,10 +1378,12 @@ packages/search/src/openedResult/
 - **The link at the start of the viewer** (decision 418). The bottom bar is the last part of the
   viewer, and Tab going forward does not get there: a tag in the sidebar or the first tagged
   word of the scan opens a card, and after the last link of the card the focus is lost (the
-  viewer's). `SkipToSearchResults` is the
-  same way back as the first stop of Tab in the viewer, seen only while it has the focus, as a
-  link that skips to the content of a page; `ManifestPage` puts it before the viewer. The scan
-  navigation and the search hits of the bottom bar are still reached with Shift+Tab only.
+  viewer's). `ViewerSkipLinks` has the first stops of Tab in the viewer, each seen only while
+  it has the focus, as a link that skips to the content of a page; `ManifestPage` puts it
+  before the viewer. "Back to search results" is the same way back; "Skip to the scan
+  navigation" and "Skip to the next search hit" (decision 426) give the focus to that control
+  of the bottom bar, which they find by the name that the viewer gives it (`aria-label`): a
+  name that changes there has to change here, and `openedResult.e2e.ts` says so.
 - A browser that refuses the session storage remembers nothing, and the page opens at its top.
 
 ## What is used from other packages

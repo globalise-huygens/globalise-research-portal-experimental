@@ -1357,7 +1357,7 @@ inside a part the arrow keys move.
 | Tabs | ← →, Enter. A tab that is not open shows its name and count in a tooltip while it has the focus; Escape closes it | A list of tabs, each named with its name and its count, also where the screen shows only an icon; a tab that can't search the query is described by the reason |
 | Results | Tab, Enter. Back from the viewer or an object card, the focus is on the snippet or the title that you opened | A list; each title is a heading and a link. How many results a search has ("1–10 of 92 ships"), that it has none, and why a tab is not searched are read out when they appear. The snippet or title that you come back to is the current one of the list |
 | Filters | Tab to the heading of a filter (Enter or Space opens and closes it) and on to its values. ↓ ↑ go through the values, and Space ticks the one that has the focus. → opens a level, and → again goes to the checkbox of the value and on to its +; ← goes back, and closes the level | Each filter is a button that opens a group of checkboxes; a row says its value, its number of results ("Dutch, 92,780 results") and whether it is ticked. A bar of the date histogram is named by its years and its number of results, the two ends of the slider are "From year" and "To year", and the × of a chip says which filter it removes |
-| The viewer, opened from a result | Tab: the first stop is the link **Back to search results**, which shows while it has the focus; Enter goes back to the result that you opened | A link at the start of the viewer; the button "Search results" in its bottom bar does the same |
+| The viewer | Tab: the first stops are **Back to search results** (when you came from a result; Enter goes back to it), **Skip to the scan navigation** and **Skip to the next search hit** (when the search has hits in the viewer). Each shows while it has the focus. Enter on a skip puts the focus on that control of the bottom bar: Enter again is the next hit, Tab goes on in the bar | Three links at the start of the viewer; the bottom bar has the same controls |
 | Pages and order | Tab, ← →, Enter; in the number of the page: type a number and Enter. On another page the focus is at the top of the list | "Pages of results" with "First page", "Previous page", "Current page number, 1 to 9", "Next page" and "Last page"; "Order of the results", "Results per page" |
 | The date | Tab to a bar, Enter or Space | Each bar is a button named by its years and its number of results; pressing it selects its years |
 
@@ -1378,12 +1378,11 @@ inside a part the arrow keys move.
 - The search bar has a ring around it while the cursor is in it, as every other control has.
 - Not there yet: a screen reader is not told that a pill can be opened (Alt+↓ next to it), the
   cards of the values of a filter need a pointer, the nine bars of the date histogram are nine
-  stops for Tab, and in the viewer the bottom bar (the scan navigation, the search hits and
-  the "Search results" button) is not reached with Tab going forward: a tag in the sidebar or
-  the first tagged word of the scan opens a card, and after the last link of that card the
-  focus is lost and Tab starts again at the top of the page. Shift+Tab from the top of the page does reach the bar ("Next search hit"
-  is its last control), and the link "Back to search results" at the start of the viewer and
-  the Back of the browser return to the result that you opened. Escape clears
+  stops for Tab, and in the viewer the text of the scan is not reached with Tab going forward:
+  a tag in the sidebar or the first tagged word of the scan opens a card, and after the last
+  link of that card the focus is lost and Tab starts again at the top of the page. The bottom
+  bar, which comes after the text, is reached with the links at the start of the viewer (the
+  table above), or with Shift+Tab from the top of the page. Escape clears
   the bar when no list of suggestions is open, also when the list is still on its way; undo
   brings the query back.
 
@@ -1455,6 +1454,6 @@ Collected from the sections above, with what causes it.
 | Page beyond the 10,000th result | As far as the search server pages; narrow the search down | The result list |
 | See every year of a ship in the list | The index has the dates of the voyages since 6 December, but not every last year of a ship (about one ship in twenty). The list shows the years of the index, which its order and its Date filter go by; the object card of the ship has all of them | The result list |
 | Open every snippet on the right scan | For some documents of inventory numbers 1584 to 2041 the data that places a text on its scans is wrong | Snippets |
-| Reach the scan navigation and the search hits of the viewer with Tab | The focus is lost after the card of a tag in the sidebar or of the first tagged word of the scan, which are before them (the viewer's). Shift+Tab from the top of the page reaches them; the way back to the results is the first stop of Tab | Keyboard and screen reader |
+| Reach the text of a scan in the viewer with Tab going forward | The focus is lost after the card of a tag in the sidebar or of the first tagged word of the scan (the viewer's). The scan navigation, the search hits and the way back have links at the start of the viewer | Keyboard and screen reader |
 | Add a voyage place of a ship, a country, a scheme or a collection to the search bar | No field is about what one tab alone holds: these filters have no + | Add to search |
 | Show the card of a filter value without a pointer | The card opens under the pointer | Filters |
