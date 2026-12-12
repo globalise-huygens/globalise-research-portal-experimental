@@ -9464,3 +9464,25 @@ the logs of the portal, "Please do NOT delete any log entries", and "don't touch
 - Tests: `queryLogStore.server.spec.ts` (old entries get their hour, all of them are kept; the
   test fails without the setting) and `mcpLog.server.spec.ts` (an old entry of the MCP log
   keeps its minute). In `ARCHITECTURE.md` decision 421 for the hour is corrected to 422.
+
+### 435. The content at 48c3d7c, with the search help
+
+Lodewijk, 12 December: "pull in the latest research-portal-content commit and make sure it's
+built in search-vibe so that it will be shown on the website".
+
+- The content moves from `07881a8` to the content repo's `main`, `48c3d7c` (its PRs #68, #100
+  and #101). The section *Searching & browsing* is now filled: Searching, Understanding results,
+  Filters & facets and Browsing, and the section's index page. Also the release notes of
+  1.0.1-e and the privacy page saying that the searches kept before 12 December got their hour
+  (decision 434). No pages were added or removed.
+- The 15 images and 6 screencasts of the search help are on `id.globalise.nl/…/static/media/`,
+  which redirects to the object store like the other content images: all 21 load (PNG, JPEG,
+  MP4). The map (`/map`) is not described: it is not linked from the website.
+- The image builds the content from the submodule (`pnpm content:build` in the Dockerfile), so
+  the merge into search-vibe is what puts the pages on the website.
+- Upstream: no open pull request moves the submodule (#349 bumps dependencies, #340 makes the
+  configuration readable); upstream `main` has the content at `af8848e`.
+- Checks: `content:build --force` builds all 87 pages with the same four warnings as at
+  `07881a8` (the Twente hero, `/search`, `/catalog`, `/thesaurus`). On the dev server, in
+  WebKit, the five pages of the section load, their 9 images show and the 6 videos load their
+  metadata and posters.
