@@ -8971,3 +8971,5 @@ waited for it (decision 393) is done on it:
 - **The open pull requests** were looked at again before the pull request of this branch was
   opened: #71, #74, #75, #77 and #46–#48 are where they were when they were merged in, and
   `search-vibe` has not moved (de45043f).
+- **The pull request is #78**, from `search-vibe-12-hardening-2` into `search-vibe`. Merging it
+  merges the seven above; Lodewijk merges it, once.
