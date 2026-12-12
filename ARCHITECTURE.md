@@ -1642,8 +1642,8 @@ left" of each task and in decision 412 for what the index does not have, and for
 
 The documents index is the one of 10 December 2026 (`documentsIndex` in `fields/tabs.ts`), which
 its makers call final: class tokens and links per word, the event ontology, translations,
-languages. It was still being filled on 11 December; what waits for the complete index is in
-DECISIONS.md (the numbers of MANUAL.md, `settlements:build`, four end-to-end tests on documents
-that were not there yet). The alias `documents` is still on an earlier index: when it moves,
+languages. It is complete since 12 December (337,872 documents): the numbers of MANUAL.md,
+`settlementPlaces.json` and the end-to-end tests are those of the complete index (DECISIONS.md,
+decision 416). The alias `documents` is still on an earlier index: when it moves,
 `documentsIndex` is the one name to change. The object indexes have their hierarchies since 6
 December 2026, and the dates of the ships since then too.
