@@ -1429,7 +1429,7 @@ packages/search/src/queryLog/
   useLogSearchQuery.ts      once the first page of results of a new query is there, sends it
   logSearchQuery.server.ts  the server function: checks what is sent, has the log of the process
   queryLogStore.server.ts   the table search_queries, and what is kept of a search
-  logStore.server.ts        a log of the process: the limit per minute, the time to the minute,
+  logStore.server.ts        a log of the process: the limit per minute, the time to the hour,
                             and the worker thread that writes; shared with the MCP log (see
                             "The MCP log")
   logWriter.server.ts       what runs in that worker: the SQLite database of a log, opening,
@@ -1457,7 +1457,10 @@ packages/search/src/queryLog/
 - **Where.** `SEARCH_LOG_DB` is the path of the database; without it, nothing is logged, as in
   development and the tests. The server opens it at the first search, and creates the table
   `search_queries` (`id`, `time` in UTC to the hour, written as its start: `2026-12-08T22:00`;
-  to the minute until 12 December 2026, decision 421; `query`, `tab`, `results`, `filtered`). In
+  to the minute until 12 December 2026, decision 422; `query`, `tab`, `results`, `filtered`). The
+  entries that were kept to the minute get their hour when the database is opened (the table's
+  `hourOfOlderEntries`; decision 434): only `time` changes, no entry is deleted. The MCP log
+  does not do this. In
   `docker-compose.yaml` it is `/logs/search-log.db`, on the volume `./logs`, which the user of
   the app (uid 1001 in the container) must be able to write to. When the database can't be
   opened, the server says so and the search goes on without a log; the process tries again at

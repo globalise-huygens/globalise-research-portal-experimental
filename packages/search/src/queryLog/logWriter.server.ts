@@ -9,6 +9,8 @@ export type LogTable = {
   name: string;
   columns: Record<string, string>;
   title: string;
+  // Whether the entries that were kept to the minute get their hour when the log is opened
+  hourOfOlderEntries?: boolean;
 };
 
 /** What the writer of a log needs to know, once */
@@ -49,7 +51,9 @@ export type LogWriter = {
  * database is locked then, without waiting as it does for a write.
  */
 export function createLogWriter(
-  { path, table: { name, columns, title }, maxBytes, keepMonths, busyTimeout }: LogWriterSettings,
+  {
+    path, table: { name, columns, title, hourOfOlderEntries }, maxBytes, keepMonths, busyTimeout,
+  }: LogWriterSettings,
   report: LogReport,
 ): LogWriter {
   const sqlite = process.getBuiltinModule('node:sqlite');
@@ -101,6 +105,11 @@ export function createLogWriter(
         create index if not exists ${name}_time on ${name} (time);
       `);
       addMissingColumns(opened);
+      if (hourOfOlderEntries) {
+        // `2026-12-08T22:17` becomes `2026-12-08T22:00`, as toHour writes it. Only the time
+        // changes: no entry is deleted, and the order (`id`) stays. Once done, it finds nothing
+        opened.exec(`update ${name} set time = substr(time, 1, 13) || ':00' where substr(time, 15) <> '00'`);
+      }
       insert = opened.prepare(
         `insert into ${name} (time, ${columnNames.join(', ')}) values (?${', ?'.repeat(columnNames.length)})`,
       );

@@ -76,6 +76,27 @@ describe('openQueryLog', () => {
     expect((await rows()).map(({ query, filtered }) => [query, filtered])).toEqual([['paard', null], ['peper', 1], ['peper', 0]]);
   });
 
+  it('brings the entries that were kept to the minute to their hour, and keeps every one of them', async () => {
+    const before = new DatabaseSync(path);
+    before.exec(`
+      create table search_queries (id integer primary key, time text not null, query text not null, tab text not null, results integer not null, filtered integer);
+      insert into search_queries (time, query, tab, results, filtered) values
+        ('2026-12-08T22:17', 'paard', 'documents', 3, 0),
+        ('2026-12-08T22:59', 'ezel', 'persons', 0, 1),
+        ('2026-12-09T00:00', 'zadel', 'documents', 7, 0),
+        ('2025-12-31T23:45', 'peper', 'ships', 1, null);
+    `);
+    before.close();
+    open({ now: () => new Date('2026-12-12T11:05:00Z') }).add(entry);
+    expect(await rows()).toEqual([
+      { time: '2026-12-08T22:00', query: 'paard', tab: 'documents', results: 3, filtered: 0 },
+      { time: '2026-12-08T22:00', query: 'ezel', tab: 'persons', results: 0, filtered: 1 },
+      { time: '2026-12-09T00:00', query: 'zadel', tab: 'documents', results: 7, filtered: 0 },
+      { time: '2025-12-31T23:00', query: 'peper', tab: 'ships', results: 1, filtered: null },
+      { time: '2026-12-12T11:00', query: 'peper', tab: 'documents', results: 12, filtered: 0 },
+    ]);
+  });
+
   it(`cuts a query to ${maxQueryLength} characters`, async () => {
     open().add({ ...entry, query: 'a'.repeat(2000) });
     expect((await rows())[0].query).toHaveLength(maxQueryLength);

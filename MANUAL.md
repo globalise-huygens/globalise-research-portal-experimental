@@ -1440,8 +1440,8 @@ shown at once.
 
 The portal keeps the searches that are run, to learn what people look for and what the search
 does not find yet: the text of the search bar, the tab, the number of results, whether a filter
-was on (not which one), and the hour in which it was run (since 12 December 2026; the minute
-before that). It keeps nothing that says who searched: no
+was on (not which one), and the hour in which it was run. (Until 12 December 2026 it kept the
+minute; those searches now have their hour too.) It keeps nothing that says who searched: no
 address, browser, cookie or account, and no other part of the address of the page. Another
 page, order, filter or tab of the same search is not kept again. The searches are kept in the
 order in which they were run: when few people search, searches right after each other are

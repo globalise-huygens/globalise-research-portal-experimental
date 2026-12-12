@@ -145,8 +145,8 @@ export function openLog(path: string, table: LogTable, {
 /**
  * The time of an entry as the log keeps it: the hour, in UTC, written as the start of that hour
  * (`2026-12-08T22:00`). Enough to see when the search is used, and too little to tell one search
- * from another by its time (Lodewijk, 12 December 2026; to the minute before, which the entries
- * of before that day still are)
+ * from another by its time (Lodewijk, 12 December 2026; to the minute before). The query log
+ * brings its entries of before that day to their hour when it is opened (`hourOfOlderEntries`)
  */
 export function toHour(time: Date): string {
   return `${time.toISOString().slice(0, 13)}:00`;
