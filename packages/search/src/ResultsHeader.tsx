@@ -16,10 +16,12 @@ export default function ResultsHeader() {
   );
 
   return (
-    <div className={classes.resultsHeader}>
+    // The status is the part that is always there: a screen reader says a text that comes into
+    // it, and often not one that comes onto the page with its role
+    <div className={classes.resultsHeader} role="status">
       {/* The notices are about how the documents are searched */}
       {activeIndex === defaultTab && notices.map((notice) =>
-        <p key={notice} role="status" className={classes.notice}>{notice}</p>)}
+        <p key={notice} className={classes.notice} data-test="query-notice">{notice}</p>)}
     </div>
   );
 }

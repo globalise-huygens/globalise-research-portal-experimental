@@ -13,6 +13,8 @@ import {
   referenceMatchesCanvas,
 } from '@globalise/common/document';
 import {
+  BackToSearchResults,
+  ViewerSkipLinks,
   getManifestSearchState,
   highlightDocumentQueryOptions,
 } from '@globalise/search';
@@ -44,6 +46,9 @@ import { useResolveManifestRoute } from './share/useResolveManifestRoute';
 const route = getRouteApi(`/${handle}/inventory:{$}`);
 
 const noHits: HtrHit[] = [];
+
+// One element for every render: the viewer keeps its parts as they are while its page changes
+const backToSearchResults = <BackToSearchResults/>;
 
 export function ManifestPage() {
   const navigate = route.useNavigate();
@@ -186,11 +191,14 @@ export function ManifestPage() {
 
   return (
     <ViewerProvider>
+      {/* The first stops of Tab in the viewer: back to the search results, and to its bottom bar */}
+      <ViewerSkipLinks/>
       {isLoading ? <Spinner label={annotation ? 'Loading corpus mention' : 'Loading search result'}/> : (
         <ManifestLoader url={manifestUrl} canvasId={initialCanvasId}>
           <ManifestViewer
             showSearchHitNavigation={!annotation}
             share={share}
+            bottomStart={backToSearchResults}
           />
           <ManifestClassifiedPreview/>
         </ManifestLoader>

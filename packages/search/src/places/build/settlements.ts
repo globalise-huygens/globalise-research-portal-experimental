@@ -5,7 +5,7 @@
  * document: where it was made. With the file the search shows the settlements on the globe.
  *
  * Run it when the documents index has new settlements, with the name of the documents index (`documentsIndex` in fields/tabs.ts):
- *   pnpm --filter @globalise/search settlements:build annotated-documents.2026.12.09
+ *   pnpm --filter @globalise/search settlements:build annotated-documents.2026.12.10
  * It asks the index for the settlements, and reads the records of three documents of each for
  * their place.
  */

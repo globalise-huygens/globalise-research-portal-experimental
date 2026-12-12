@@ -5,9 +5,12 @@ export function toPill(field: string, id: string, label: string): string {
   return encodeEntityToken({ type: field, id, label });
 }
 
-/** A field with a value as it is written in a query: `event:Payment`, `title:"Generale missive"` */
+/** What stands for any value of a field: `ship:*` is any ship */
+export const anyValue = '*';
+
+/** A field with a value as it is written in a query: `event:Arriving`, `title:"Generale missive"`, `ship:*` */
 export function toFieldText(field: string, value: string): string {
-  return `${field}:${quote(value)}`;
+  return `${field}:${value === anyValue ? anyValue : quote(value)}`;
 }
 
 // A single word is written as it is; anything else between quotes, and so is a word that the

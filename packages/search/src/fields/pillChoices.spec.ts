@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { idBase, thesaurusBase } from '@globalise/common/uri';
 import { getQuery } from '@knaw-huc/searchfield';
 import { fieldRegistry } from './fieldRegistry';
-import { isValueOfField, toPillChoices, toSeparateTerm } from './pillChoices';
+import { isValueOfField, toNameSearch, toPillChoices, toSeparateTerm } from './pillChoices';
 
 const swaardecroon = { type: 'person', id: 'person:Person_26454', label: 'Hendrick Swaardecroon' };
 
@@ -55,9 +55,44 @@ describe(toPillChoices.name, () => {
   });
 
   it('says what each way finds', () => {
-    expect(toPillChoices(swaardecroon).specific.explanation).toBe('Only this record, however it is written in a text.');
-    expect(toPillChoices({ type: 'status', id: 'thesaurus:abc', label: 'weduwe' }).specific.explanation).toBe('This concept, and every concept below it.');
-    expect(toPillChoices(swaardecroon).any?.explanation).toBe('Every person with these words in the name, not only this one.');
+    // The pill is a search by identity, the field with its label a search by name
+    expect(toPillChoices(swaardecroon).specific.explanation)
+      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling.');
+    expect(toPillChoices(swaardecroon).any?.explanation)
+      .toBe('By name. In the documents: these words inside a tagged person, linked to a record or not.');
+
+    const status = toPillChoices({ type: 'status', id: 'thesaurus:abc', label: 'weduwe' });
+    expect(status.specific.explanation).toBe('This concept and every concept below it. In the documents: the mentions that are linked to them.');
+    expect(status.any?.explanation).toBe('By name. In the documents: these words inside a tagged status, and every status with this label.');
+
+    expect(toPillChoices({ type: 'polity', id: 'polity:Polity_96', label: 'Tidore' }).any?.explanation)
+      .toBe('Every polity with this name. In the documents: the mentions that are linked to one of them.');
+    // What a pill finds is said as the documents search it: not every record has a list of mentions
+    expect(toPillChoices({ type: 'polity', id: 'polity:Polity_96', label: 'Tidore' }).specific.explanation)
+      .toBe('Only this record. In the documents: the mentions that are linked to it.');
+    expect(toPillChoices({ type: 'origin', id: 'place:GLOB2_1795', label: 'Java' }).specific.explanation)
+      .toBe('Only this record. In the documents: the words derived from its name that are linked to it.');
+    expect(toPillChoices({ type: 'place', id: 'place:GLOB2_894', label: 'Batavia' }).specific.explanation)
+      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling. On the other tabs: with the places within it.');
+    expect(toPillChoices({ type: 'doctype', id: 'thesaurus:abc', label: 'letter' }).specific.explanation)
+      .toBe('This type and every type below it: the documents of such a type.');
+    expect(toPillChoices({ type: 'concept', id: 'thesaurus:abc', label: 'weduwe' }).any?.explanation)
+      .toBe('Every concept with this label, and every concept below it.');
+  });
+
+  it('writes a search by name for a word that is typed as its label says: the start of a word', () => {
+    const person = fieldRegistry.find(({ name }) => name === 'person')!;
+
+    expect(toNameSearch(person, 'swaard')).toEqual({ label: 'Any person whose name has a word starting with “swaard”', text: 'person:swaard*' });
+    // None for more words, of which the last is still being typed: as a phrase of whole words
+    // they find nothing (`person:"hendrick swaa"`). And none for a word with a sign in it
+    expect(toNameSearch(person, 'hendrick swaa')).toBeUndefined();
+    expect(toNameSearch(person, "d'almeida")).toBeUndefined();
+  });
+
+  it('says of an organisation that few of its mentions are linked', () => {
+    expect(toPillChoices({ type: 'organisation', id: 'organization:ORG_1', label: 'VOC' }).specific.explanation)
+      .toBe('Only this record. In the documents: the few mentions that are linked to it; most mentions of an organisation are not. For its name, use the other way.');
   });
 
   it('writes a label of one word without quotes', () => {

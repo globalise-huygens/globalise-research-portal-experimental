@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LinkedArtNode } from '@globalise/common';
+import { hitEnd, hitStart } from '../indices/documents/snippets';
 import { toTranslationSnippet } from './toTranslationSnippet';
 import { findPageTranslations, locateTranslationSnippets, type PageTranslation } from './pageTranslations';
 
@@ -72,6 +73,37 @@ describe(locateTranslationSnippets.name, () => {
     const four = Array.from({ length: 4 }, () => snippet('pepper from Banda'));
 
     expect(locateTranslationSnippets(four, repeated)).toEqual(['0010', '0011', '0011', '0012']);
+  });
+
+  // Lodewijk, 12 December 2026: a snippet of the translation between two scans had no scan
+  describe('a snippet that runs from a page into the next', () => {
+    const hit = (word: string) => `${hitStart}${word}${hitEnd}`;
+    const two: PageTranslation[] = [
+      { page: '0221', text: 'three coffee gardens: one garden\nwhich are not manured at all' },
+      { page: '0222', text: 'Welligoddewatte, in which gardens as above: one garden of Don Francisco' },
+    ];
+
+    it('is on the page of its first marked word: the next page when the word is there', () => {
+      const snippet = toTranslationSnippet(`are not manured at all Welligoddewatte, in which gardens as above: one ${hit('garden')} of Don`);
+      expect(locateTranslationSnippets([snippet], two)).toEqual(['0222']);
+    });
+
+    it('is on the page where it starts when its marked word is there, also as the last word of that page', () => {
+      const early = toTranslationSnippet(`one ${hit('garden')} which are not manured at all Welligoddewatte, in which`);
+      expect(locateTranslationSnippets([early], two)).toEqual(['0221']);
+      const last: PageTranslation[] = [{ page: '0010', text: 'they brought pepper' }, { page: '0011', text: 'and some cloves' }];
+      expect(locateTranslationSnippets([toTranslationSnippet(`brought ${hit('pepper')} and some`)], last)).toEqual(['0010']);
+      expect(locateTranslationSnippets([toTranslationSnippet(`brought pepper ${hit('and')} some`)], last)).toEqual(['0011']);
+    });
+
+    it('goes on after it on the next page', () => {
+      const snippets = [
+        toTranslationSnippet(`coffee gardens: one ${hit('garden')}`),
+        toTranslationSnippet(`not manured at all Welligoddewatte, in which ${hit('gardens')} as above`),
+        toTranslationSnippet(`one ${hit('garden')} of Don Francisco`),
+      ];
+      expect(locateTranslationSnippets(snippets, two)).toEqual(['0221', '0222', '0222']);
+    });
   });
 
   it('has no page for a text that is on no page, and goes on with the next', () => {

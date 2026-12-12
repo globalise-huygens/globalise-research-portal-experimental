@@ -60,6 +60,23 @@ function timeOf(minuteText: string, now: Date): Date {
 
 const empty = (status: number) => new Response(null, { status });
 
+// The body of a request, read no further than `most` bytes: undefined for a longer one. A request
+// that does not say its length (sent in chunks) is not read whole to find out
+async function readBody(request: Request, most: number): Promise<string | undefined> {
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (let chunk = await reader?.read(); chunk && !chunk.done; chunk = await reader?.read()) {
+    size += chunk.value.byteLength;
+    if (size > most) {
+      await reader?.cancel();
+      return undefined;
+    }
+    chunks.push(chunk.value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 /**
  * Handles the posts of the MCP: checks a batch and writes its calls, all at once. Answered at
  * once, and the same whether they were kept or not (the limits of the log, or no log).
@@ -72,8 +89,8 @@ export function createMcpLogHandler(log: Log | undefined, { now = () => new Date
     if (Number(request.headers.get('content-length') ?? 0) > maxBodyBytes) {
       return empty(413);
     }
-    const body = await request.text();
-    if (body.length > maxBodyBytes) {
+    const body = await readBody(request, maxBodyBytes);
+    if (body === undefined) {
       return empty(413);
     }
 

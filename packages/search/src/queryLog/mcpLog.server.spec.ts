@@ -71,8 +71,8 @@ describe('createMcpLogHandler', () => {
     }));
     expect(response.status).toBe(204);
     expect(await rows()).toEqual([
-      { time: '2026-12-08T14:30', tool: 'search_documents', arguments: '{"query":"peper"}', results: 1234, error: 0, ms: 812, version: '0.2.0' },
-      { time: '2026-12-08T14:30', tool: 'get_scan', arguments: '{}', results: null, error: 1, ms: 40, version: '0.2.0' },
+      { time: '2026-12-08T14:00', tool: 'search_documents', arguments: '{"query":"peper"}', results: 1234, error: 0, ms: 812, version: '0.2.0' },
+      { time: '2026-12-08T14:00', tool: 'get_scan', arguments: '{}', results: null, error: 1, ms: 40, version: '0.2.0' },
     ]);
   });
 
@@ -86,7 +86,7 @@ describe('createMcpLogHandler', () => {
       ...batch,
       calls: [{ ...call, time: '2026-12-06T09:00' }, { ...call, time: '2027-01-01T00:00' }, { ...call, time: '2025-01-01T00:00' }],
     }));
-    expect((await rows()).map(({ time }) => time)).toEqual(['2026-12-06T09:00', '2026-12-08T14:31', '2026-12-08T14:31']);
+    expect((await rows()).map(({ time }) => time)).toEqual(['2026-12-06T09:00', '2026-12-08T14:00', '2026-12-08T14:00']);
   });
 
   it('refuses what is not a batch of tool calls, and keeps none of it', async () => {
@@ -98,6 +98,21 @@ describe('createMcpLogHandler', () => {
     expect((await handle(post('x'.repeat(3 * 1024 ** 2)))).status).toBe(413);
     expect((await handle(new Request(`http://localhost${mcpLogPath}`)))).toMatchObject({ status: 405 });
     expect(await rows()).toEqual([]);
+  });
+
+  it('stops reading a body that does not say its length once it is over the limit', async () => {
+    let chunks = 0;
+    // Sent in chunks, without an end: 256 kB at a time
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunks++;
+        controller.enqueue(new Uint8Array(256 * 1024));
+      },
+    });
+    const request = new Request('http://localhost/api/mcp-log', { method: 'POST', body, duplex: 'half' } as RequestInit);
+
+    expect((await handlerFor()(request)).status).toBe(413);
+    expect(chunks).toBeLessThan(20);
   });
 
   it('keeps no more calls a minute than its limit', async () => {

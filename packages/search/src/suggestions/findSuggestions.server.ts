@@ -1,8 +1,8 @@
 import type { Client } from '@elastic/elasticsearch';
-import { type FieldDefinition, fieldRegistry, findField } from '../fields/fieldRegistry';
-import { findConcepts, getConceptHierarchy } from './conceptSuggestions.server';
+import { type FieldDefinition, fieldRegistry, findField, listsAll } from '../fields/fieldRegistry';
+import { type ConceptField, findConcepts, getConceptHierarchy } from './conceptSuggestions.server';
 import countDocuments from './countDocuments.server';
-import { findTitles, findValues } from './documentSuggestions.server';
+import { findLanguages, findTitles, findValues } from './documentSuggestions.server';
 import { findEvents, getEventHierarchy } from './eventSuggestions';
 import { toFieldText } from './pillText';
 import findRecords from './recordSuggestions.server';
@@ -14,19 +14,38 @@ import type { FoundSuggestion, Hierarchy, SuggestRequest, SuggestResponse, Sugge
 const sizeAmongOthers = 3;
 const sizeForField = 10;
 const toSize = (size: number, more = 0) => size * 3 ** Math.min(more, maxMore);
+// A short list is shown as a whole: more than it can have
+const sizeOfShortList = 200;
 
 // The fields that are suggested for words without a field: the records, the thesaurus as a whole,
 // the events and the titles. The other concept fields (occupation, status, …) show the same
-// concepts as the thesaurus does, and `origin:` the same places as `place:`
-const fieldsForWords = fieldRegistry.filter((field) => {
+// concepts as the thesaurus does, and `origin:` the same places as `place:`: of the fields with
+// the records of one index, the first
+const fieldsForWords = fieldRegistry.filter((field, position) => {
   const { kind, suggest } = field;
-  return suggest && (suggest.from !== 'concepts' || kind === 'concept') && suggest.from !== 'values' && !hasRecordsOfItsThing(field);
+  const hasRecordsOfEarlier = suggest?.from === 'records' && fieldRegistry.slice(0, position)
+    .some((earlier) => earlier.suggest?.from === 'records' && earlier.suggest.index === suggest.index);
+  const ofDocuments = suggest?.from === 'values' || suggest?.from === 'languages';
+  return suggest && (suggest.from !== 'concepts' || kind === 'concept') && !ofDocuments && !hasRecordsOfEarlier;
 });
 
-// Whether a field takes its suggestions from the same records as the field that it belongs to
-function hasRecordsOfItsThing({ partOf, suggest }: FieldDefinition): boolean {
-  const ofThing = partOf ? findField(partOf)?.suggest : undefined;
-  return suggest?.from === 'records' && ofThing?.from === 'records' && ofThing.index === suggest.index;
+// A field with concepts as its suggestions need it
+function toConceptField(field: FieldDefinition, withGroups = true): ConceptField | undefined {
+  const { name, suggest, search: { documents } } = field;
+  if (suggest?.from !== 'concepts') {
+    return undefined;
+  }
+  const inText = documents?.by === 'concept' && Boolean(documents.inText);
+  return {
+    name, heading: suggest.heading, roots: suggest.roots, persons: suggest.persons, inText,
+    // The top of all of the thesaurus: the kinds of concepts that the texts are tagged with
+    ...(withGroups && !suggest.roots && { groups: fieldRegistry.flatMap((kind) => (isKindOfConcepts(kind) ? toConceptField(kind, false) ?? [] : [])) }),
+  };
+}
+
+// A field with a kind of concepts that the texts are tagged with: the occupations, the commodities
+function isKindOfConcepts({ suggest, search: { documents } }: FieldDefinition): boolean {
+  return suggest?.from === 'concepts' && suggest.roots !== undefined && documents?.by === 'concept' && documents.classes !== undefined;
 }
 
 /**
@@ -38,7 +57,7 @@ export default async function findSuggestions(elastic: Client, request: SuggestR
   const text = request.text.trim();
   if (request.open) {
     const field = findField(request.open.field);
-    return { text, groups: [], hierarchy: field && await getHierarchy(elastic, field, request.open.id) };
+    return { text, groups: [], hierarchy: field && await getHierarchy(elastic, field, request.open.id, request.open.inTree) };
   }
   const canHaveMore = (request.more ?? 0) < maxMore;
   if (request.field) {
@@ -56,18 +75,21 @@ const hasMore = (groups: SuggestionGroup[], { size, canHaveMore }: Length) =>
   (canHaveMore && groups.some(({ suggestions }) => suggestions.length >= size)) || undefined;
 
 async function suggestForField(elastic: Client, field: FieldDefinition, text: string, length: Length): Promise<SuggestResponse> {
-  // Without a text only what has a hierarchy has something to show: the way in from the top
+  // Without a text only what has a hierarchy has something to show, the way in from the top, and
+  // what is a short list: all of it, also for one letter
   const startsAtTop = !text && (field.suggest?.from === 'concepts' || field.suggest?.from === 'events');
-  if (text.length < minimumLength && !startsAtTop) {
+  const isShortList = listsAll(field.suggest);
+  if (text.length < minimumLength && !startsAtTop && !isShortList) {
     return noSuggestions(text);
   }
-  const suggestions = await findForField(elastic, field, text, { size: length.size, keepUnused: field.kind === 'concept' });
+  const size = isShortList ? sizeOfShortList : length.size;
+  const suggestions = await findForField(elastic, field, text, { size, keepUnused: field.kind === 'concept' });
   // Around the best match that a search finds something for
   const best = text ? suggestions.find(({ thesaurusOnly }) => !thesaurusOnly) : undefined;
   const hierarchy = best && (best.paths?.length || best.hasNarrower) ? await getHierarchy(elastic, field, best.id) : undefined;
   const groups = toGroups(field, suggestions);
-  // The top of a hierarchy, which is listed without a text, is all of it
-  return { text, groups, hierarchy, hasMore: text ? hasMore(groups, length) : undefined };
+  // The top of a hierarchy, which is listed without a text, is all of it, as a short list is
+  return { text, groups, hierarchy, hasMore: text && !isShortList ? hasMore(groups, length) : undefined };
 }
 
 // For the words as they are typed, and when nothing has a name with all of them, for the last word
@@ -94,22 +116,24 @@ async function findForField(
     case 'records':
       return findRecords(elastic, field.name, source.index, text, size);
     case 'concepts':
-      return findConcepts(elastic, { name: field.name, paths: source.paths }, text, { size, keepUnused });
+      return findConcepts(elastic, toConceptField(field)!, text, { size, keepUnused });
     case 'events':
       return (await countEvents(elastic, findEvents(text))).slice(0, size);
     case 'titles':
       return findTitles(elastic, field.name, text, size);
     case 'values':
       return findValues(elastic, field.name, source, text, size);
+    case 'languages':
+      return findLanguages(elastic, field.name, source.field, text, size);
     default:
       return [];
   }
 }
 
-async function getHierarchy(elastic: Client, field: FieldDefinition, id: string): Promise<Hierarchy | undefined> {
+async function getHierarchy(elastic: Client, field: FieldDefinition, id: string, inTree = false): Promise<Hierarchy | undefined> {
   const source = field.suggest;
   if (source?.from === 'concepts') {
-    return getConceptHierarchy(elastic, { name: field.name, paths: source.paths }, id);
+    return getConceptHierarchy(elastic, toConceptField(field)!, id, { inTree });
   }
   const hierarchy = source?.from === 'events' ? getEventHierarchy(id) : undefined;
   if (!hierarchy) {

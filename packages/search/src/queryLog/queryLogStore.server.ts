@@ -1,6 +1,6 @@
 import { openLog, type LogOptions, type LogTable } from './logStore.server.ts';
 
-export { toMinute } from './logStore.server.ts';
+export { toHour } from './logStore.server.ts';
 
 /** What is kept of a search: nothing that says who searched (DECISIONS.md, decision 320) */
 export type QueryLogEntry = {

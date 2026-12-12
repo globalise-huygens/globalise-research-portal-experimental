@@ -10,7 +10,7 @@ const slack = 12;
 export const stickyChange = 'search-sticky-change';
 
 /** The attribute of the page of the search while its bars are hidden */
-export const barHiddenAttribute = 'data-bar-hidden';
+const barHiddenAttribute = 'data-bar-hidden';
 
 /**
  * The heights that what sticks to the top of the page needs, as CSS variables on the page of the

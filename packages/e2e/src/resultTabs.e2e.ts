@@ -14,7 +14,7 @@ import {
   snippets,
   tabCount,
   tabLabels,
-  tooltip,
+  tooltip, queryProblems,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -140,24 +140,15 @@ describe('result tabs', () => {
       await expect(results(page)).toHaveCount(0);
     });
 
-    // Lodewijk, 8 December: a + for every filter, so a field for the country of a place, which
-    // only the places have
-    it('shows a dash on the Documents tab too, for a field that is about records alone, and says why', async ({ page }) => {
+    // `country:` was a field that only the places had, from 8 to 12 December (Lodewijk had it
+    // taken away): a link with it is words now, as any name that is no field
+    it('searches the documents for a name that is no field any more, as words, and says so', async ({ page }) => {
       await page.goto('/search?q=country:Indonesia');
       await expectTabsCounted(page);
-      const reason = '“country:” is about places, so this query is not searched in the documents.';
 
-      expect(await tabCount(page, 'Documents')).toBe('–');
-      expect(await tabCount(page, 'Persons')).toBe('–');
-      expect(toNumber(await tabCount(page, 'Places'))).toBeGreaterThan(1000);
-      await expect(resultTab(page, 'Documents')).toHaveAccessibleDescription(reason);
-      // The open tab says it in place of its results, and the line under the bar reads no documents
-      await expect(page.getByTestId('not-searched')).toHaveText(reason);
-      await expect(results(page)).toHaveCount(0);
-      await expect(page.getByTestId('query-reading')).toHaveText('');
-
-      await resultTab(page, 'Places').click();
-      await expect(results(page)).toHaveCount(10);
+      expect(await tabCount(page, 'Documents')).not.toBe('–');
+      await expect(queryProblems(page)).toContainText('“country:” is not a field; searched as text.');
+      await expect(page.getByTestId('query-reading')).toHaveText('Documents with “country:Indonesia”');
     });
 
     it('shows a dash for words that have to be near each other in the text', async ({ page }) => {
@@ -348,10 +339,19 @@ describe('result tabs', () => {
 
   // The worked examples of #122 are in workedExamples.e2e.ts
   describe('a polity', () => {
-    it('finds a polity by the name of a ruler, and the places with the names of a polity', async ({ page }) => {
+    it('finds a polity by the name of a ruler, and the place that the record of a polity names as its own', async ({ page }) => {
       await page.goto('/search?q=polity:"Arung Palakka"&tab=polities');
 
       await expect(resultTitles(page)).toHaveText('Bone');
+
+      // The place that the polity is, by the link of its record: not the island and the town that
+      // share its name (until 11 December: every place with a name of the polity)
+      await page.goto(`/search?q=${encodeURIComponent('@{polity|polity%3APolity_96|Tidore}')}&tab=places`);
+      await expect(resultTitles(page)).toHaveText(['Sultanate of Tidore']);
+      // By its name: the place of every polity that is called so, or has a ruler of that name
+      await page.goto('/search?q=polity:Tidore&tab=places');
+      await expect(resultTitles(page).filter({ hasText: 'Sultanate of Tidore' })).toHaveCount(1);
+      await expect(resultTitles(page).filter({ hasText: 'Pulau Tidore' })).toHaveCount(0);
 
       await page.goto('/search?q=polity:Siam&tab=places');
       await expectTabsCounted(page);

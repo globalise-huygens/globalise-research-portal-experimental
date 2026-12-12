@@ -3,11 +3,11 @@
 How to search with the search page of the portal, at `/search`: a guide to the query language,
 with examples, and to everything on the page that helps you write a query and read its results.
 
-Status: complete for tasks 1 to 12 of [TASKS.md](TASKS.md), 4 December 2026. The search runs on
-the documents index of 9 December 2026 (`annotated-documents.2026.12.09`), which has the English
-translations and a document type for most documents. The numbers of results under "Query
-language" are of that index, without spelling variants unless it says otherwise; the numbers in
-the other sections are of the index before it (2 December 2026) and differ a little. A test
+Status: complete for the tasks of [TASKS.md](TASKS.md), and checked against the code on 11
+December 2026 (task 12, second run). The search runs on the documents index of 10 December 2026
+(`annotated-documents.2026.12.10`, 337,872 documents): the numbers of results under "Query
+language" were counted on it on 12 December, without spelling variants unless it says
+otherwise; the numbers in the other sections are older, unless a date says otherwise. A test
 (`packages/search/src/manual.spec.ts`) checks that every example under "Query language" is still
 read as this manual says. The search guide of the portal (the content page "Searching",
 glob-portal-infomodel#124) is made from this file.
@@ -78,11 +78,12 @@ tags it as a place. Everything below can be combined. "Query language" has the d
 | Words near each other | Brackets around them, and `~` with the number of words | `(paard zadel)~5` |
 | A person, place, ship or organisation that the text mentions | `person:` `place:` `ship:` `organisation:` and a name, or pick a suggestion | `place:batavia` |
 | Anything that is tagged as a place, a person, a ship, an event | The field and `*` | `ship:*` |
-| Persons by their occupation, status or ethno-religious appellation | `profession:` `status:` `identity:` | `profession:koopman` |
-| An event | `event:` and an event type or category | `event:Payment` |
+| An occupation, a status, an ethno-religious appellation or another attribute of a person | `profession:` `status:` `identity:` `attribute:` | `profession:koopman` |
+| A commodity, a type of ship, a document that the text mentions | `commodity:` `shiptype:` `document:` | `commodity:nagelen` |
+| An event | `event:` and an event class or category | `event:Arriving` |
 | A concept of the thesaurus, with everything below it | `concept:` | `concept:koopman` |
 | A word where it is not a place (or a person, a ship) | `NOT IN` and the field | `batavia NOT IN place` |
-| Mentions near each other | Fields inside `( … )~N` | `(place:Batavia event:Payment)~5` |
+| Mentions near each other | Fields inside `( … )~N` | `(place:Batavia event:Arriving)~5` |
 | Documents by their title, year, type, archive, inventory number, settlement or language | `title:` `year:` `doctype:` `archive:` `inventory:` `settlement:` `language:` | `title:missive year:1680-1690` |
 
 Three things to remember:
@@ -95,8 +96,11 @@ Three things to remember:
 
 ## Query language
 
-Each query below was run against the live index on 9 December 2026 (the documents index of that
-day, `annotated-documents.2026.12.09`), with the number of documents it found, without spelling variants (with them a plain word finds more). How a query is read is
+Each query below was run against the live index on 12 December 2026 (the documents index of 10
+December, `annotated-documents.2026.12.10`), with the number of documents it found, without
+spelling variants (with them a plain word finds more). One command counts them all and writes
+the numbers here, for a new index:
+`LIVE_INDEX=true UPDATE_MANUAL=true pnpm exec vitest run packages/search/src/manual.live.spec.ts`. How a query is read is
 tested in `packages/search/src/fields/queryLanguage.spec.ts`; how it is turned into an Elasticsearch
 query is in `packages/search/src/indices/documents/compileQuery.server.ts`, with the query for each
 example in its test and snapshots. That the examples of this section are read as it says is
@@ -114,15 +118,15 @@ tested in `packages/search/src/manual.spec.ts`.
 | `paard OR ezel` | one of the words, or both | 6,703 |
 | `paard NOT zadel` | *paard* but not *zadel* | 6,151 |
 | `(paard OR ezel) zadel` | *zadel*, and *paard* or *ezel* | 380 |
-| `paar*` | words that start with *paar* | 39,690 |
-| `*paard*` | words with *paard* in them, anywhere | 29,980 |
+| `paar*` | words that start with *paar* | 39,694 |
+| `*paard*` | words with *paard* in them, anywhere | 29,981 |
 | `p?ard` | `?` is one letter: *paard*, *peard*, … | 6,547 |
 | `paerd~1` | words that differ one letter from *paerd*. `~2` is two letters, and the most | 13,587 |
 | `gouverneur-generaal` | the parts of a word with a hyphen next to each other, as `"gouverneur generaal"` | 67,223 |
 | `"paard zadel"~5` | the phrase, loosely: the words may be up to 5 positions out of place, so also in another order | 54 |
 | `(paard zadel)~5` | both words at most 5 words apart, in any order | 66 |
 | `(paard OR paerd zadel)~5` | *paard* or *paerd* at most 5 words from *zadel* | 80 |
-| `/paa?rd(en)?/` | words that match a regular expression | 20,395 |
+| `/paa?rd(en)?/` | words that match a regular expression | 20,396 |
 | `paard^2 zadel` | both words; *paard* counts twice as much for the order by relevance. The number behind `^` can be any number, also `^0.5` | 373 |
 
 - **How the operators bind**, from tight to loose: `NOT`, `NOT IN`, `AND`, `OR`, and then the space
@@ -147,120 +151,171 @@ don't care about capitals. A value in brackets is each of its parts: `settlement
 
 | Query | Finds documents with | Found |
 | --- | --- | --- |
-| `place:batavia` | *batavia* tagged as a place | 185,096 |
-| `person:"Hendrick Swaardecroon"` | this name tagged as a person | 132 |
-| `ship:mijdrecht` | *mijdrecht* tagged as a ship or another object that people made | 64 |
-| `role:koopman` | *koopman* tagged as a person: the word itself, in any role | 28,075 |
-| `profession:koopman` | a person tagged with the occupation *koopman* or a narrower one (*opperkoopman*, …) | 148,782 |
-| `profession:"Military occupations"` | any military occupation | 201,619 |
-| `status:weduwe` · `identity:Chinees` | a person tagged with this status, or this ethno-religious appellation | 27,837 · 2,426 |
-| `concept:koopman` | the thesaurus concept, wherever the index uses it | 151,372 |
-| `event:Payment` | a payment. The event types are listed below | 130,034 |
-| `event:"Possession, trade, finances"` | any event of this category | 300,835 |
-| `polity:Siam` | a place mention with one of the names of the polity: *Siam*, *Ayutthaya*, … (see below) | 11,277 |
-| `origin:javaan` · `origin:*chine*` · `origin:*` | a word that is named after a place: *Javaan*, *Chineesen*, *boeginees* (see below) | 5,667 · 50,553 · 264,412 |
-| `place:*` · `ship:*` · `event:*` | any tagged place, ship or object, event. Also `person:*`, `organisation:*`, `voyage:*` | 331,839 · 325,641 · 324,851 |
-| `(place:Batavia event:Payment)~5 year:1680-1690` | Batavia as a place within 5 words of a payment, in a document of those years | 722 |
-| `(profession:koopman place:Batavia)~5` | a merchant within 5 words of Batavia | 6,552 |
-| `batavia NOT IN place` | *batavia* where it is not tagged as a place. Also `NOT IN place:*` | 15,739 |
+| `place:batavia` | *batavia* tagged as the name of a place | 185,018 |
+| `person:"Hendrick Swaardecroon"` | this name tagged as the name of a person | 132 |
+| `ship:mijdrecht` | *mijdrecht* tagged as the name of a ship | 63 |
+| `profession:koopman` | the occupation *koopman* or a narrower one (*opperkoopman*, …), and the word *koopman* tagged as an occupation | 154,965 |
+| `profession:"Military occupations"` | any military occupation | 207,278 |
+| `status:slaaf` · `identity:moor` · `attribute:weduwe` | this status, this ethno-religious appellation, this other attribute of a person | 55,658 · 45,463 · 10,533 |
+| `commodity:nagelen` · `shiptype:jacht` · `document:instructie` | this commodity, this type of ship, a document of this kind that the text mentions, each with what is below it in the thesaurus | 29,660 · 47,213 · 21,755 |
+| `concept:koopman` | a word that is linked to a thesaurus concept with this label, or to a narrower one | 154,960 |
+| `event:Arriving` | an arrival. The event classes are listed below | 218,760 |
+| `event:"Possession, trade, finances"` | any event of this category | 301,106 |
+| `polity:Mataram` | a word that is linked to a polity with this name (see below) | 1,081 |
+| `origin:javaan` · `origin:*chine*` · `origin:*` | a word that is derived from the name of a place: *Javaan*, *Chineesen*, *boeginees* (see below) | 5,667 · 50,553 · 264,389 |
+| `place:*` · `ship:*` · `event:*` | any tagged place name, ship name, event. Also `person:*`, `organisation:*`, `profession:*`, `commodity:*` and the other fields of what is tagged | 330,035 · 223,163 · 324,833 |
+| `(place:Batavia event:Arriving)~5 year:1680-1690` | Batavia as a place within 5 words of an arrival, in a document of those years | 2,978 |
+| `(profession:koopman place:Batavia)~5` | a merchant within 5 words of Batavia | 7,105 |
+| `batavia NOT IN place` | *batavia* where it is not tagged as the name of a place. Also `NOT IN place:*` | 16,546 |
 | `title:missive` | *missive* in the title of the document | 55,812 |
 | `year:1680` · `year:1680-1690` | a document whose dates overlap the year or years | 1,105 · 22,863 |
-| `settlement:Ternate slav*` | a document from Ternate with a word that starts with *slav* | 2,301 |
-| `doctype:letter` | a letter, or a type of letter below it in the thesaurus. 292,250 of the 337,830 documents have a document type | 181,542 |
-| `inventory:1053` · `archive:"kamer zeeland"` | a document of this inventory, or with these words in the description of its archive | 305 · 142,406 |
-| `settlement:*` · `doctype:*` | a document that has a settlement, a document type | 226,263 · 292,250 |
+| `settlement:Ternate slav*` | a document from Ternate with a word that starts with *slav* | 2,314 |
+| `doctype:letter` | a letter, or a type of letter below it in the thesaurus. 292,284 of the 337,872 documents have a document type | 181,574 |
+| `inventory:1053` · `archive:"kamer zeeland"` | a document of this inventory, or with these words in the description of its archive | 305 · 142,448 |
+| `settlement:*` · `doctype:*` | a document that has a settlement, a document type | 226,263 · 292,284 |
 | `language:French` · `language:fra` | a document in French: by the English name of the language or by its code | 1,700 · 1,700 |
 | `language:French NOT language:Dutch` | a document in French that is not also in Dutch | 102 |
-| `translation:(pepper cloves)` | *pepper* and *cloves* in the English translation of the document (see "Snippets") | 17,387 |
+| `translation:(pepper cloves)` | *pepper* and *cloves* in the English translation of the document (see "Snippets") | 17,388 |
 | `translation:((pepper cloves)~5) place:Batavia` | *pepper* within 5 words of *cloves* in the translation, and Batavia tagged as a place in the original | 2,192 |
-| `translation:*` | a document that has a translation: all but 1,090 | 336,740 |
+| `translation:*` | a document that has a translation: all but 1,090 | 336,782 |
 
 Every field of the query language:
 
 | Field | Also written | Finds documents with | Example |
 | --- | --- | --- | --- |
-| `person:` | | a person mentioned in the text | `person:adriaan` |
-| `profession:` | `occupation:` | a person with this occupation, or a narrower one | `profession:koopman` |
-| `status:` | | a person with this status, or a narrower one | `status:weduwe` |
-| `identity:` | `ethnicity:` | a person with this ethno-religious appellation: how the Company labelled an ethnic or religious group. These are the terms of the Company, not how people saw themselves | `identity:Chinees` |
-| `role:` | | these words inside a tagged person, whatever they are: a name, an occupation, a title | `role:koopman` |
-| `place:` | | a place mentioned in the text | `place:Batavia` |
-| `origin:` | | a word that is named after a place: *Javaan*, *Chinees*, *Bengaals* | `origin:javaan` |
-| `country:` | | no documents: the places that are in this country of today, on the Places tab | `country:Indonesia` |
-| `polity:` | | a place mention with a name of this polity, its dynasties or its rulers | `polity:Siam` |
-| `ship:` | | a ship mentioned in the text, or another object that people made | `ship:mijdrecht` |
-| `voyage:` | | these words inside a tagged voyage | `voyage:retour` |
-| `organisation:` | `organization:`, `group:` | an organisation mentioned in the text | `organisation:compagnie` |
-| `event:` | | an event of this type or category | `event:Payment` |
-| `concept:` | | this concept of the thesaurus, or a narrower one, wherever the data uses it | `concept:koopman` |
-| `scheme:` | | no documents: the concepts that are in this scheme of the thesaurus, on the Concepts tab | `scheme:occupations` |
-| `collection:` | | no documents: the concepts that are in this collection of the thesaurus, on the Concepts tab | `collection:ritual` |
+| `person:` | | a person in the text: a typed name as words of a tagged name, a picked person by the mentions that are linked to the record | `person:adriaan` |
+| `profession:` | `occupation:` | an occupation, rank or title in the text, or a narrower one | `profession:koopman` |
+| `attribute:` | | another attribute of a person in the text: a form of address, a gender, a family relationship | `attribute:weduwe` |
+| `identity:` | `ethnicity:` | an ethno-religious appellation in the text: how the Company labelled an ethnic or religious group. These are the terms of the Company, not how people saw themselves | `identity:moor` |
+| `status:` | | a status of a person in the text, or a narrower one | `status:slaaf` |
+| `place:` | | a place in the text: a typed name as words of a tagged place name, a picked place by every mention that is linked to it | `place:Batavia` |
+| `origin:` | `associated:` | a word that is derived from the name of a place: *Javaan*, *Chinees*, *Engels* | `origin:javaan` |
+| `ship:` | | a ship in the text: a typed name as words of a tagged ship name, a picked ship by the mentions that are linked to the record | `ship:hollandia` |
+| `shiptype:` | | a type of ship or boat in the text, or a narrower one | `shiptype:jacht` |
+| `organisation:` | `organization:`, `group:` | an organisation in the text: a typed name as words of a tagged organisation, a picked one by the mentions that are linked to the record | `organisation:compagnie` |
+| `polity:` | | a word that is linked to this polity; a typed name is every polity with that name, or with a dynasty or ruler of that name | `polity:Mataram` |
+| `concept:` | | a word that is linked to this concept of the thesaurus, or to a narrower one; a typed label is every concept with that label | `concept:koopman` |
+| `commodity:` | | a commodity in the text, or a narrower one, and the words that say its quality | `commodity:nagelen` |
+| `document:` | | a document that the text mentions, or a narrower kind. The type of a document itself is `doctype:` | `document:instructie` |
+| `event:` | | an event of this class or category | `event:Arriving` |
 | `title:` | | these words in the title of the document | `title:missive` |
 | `year:` | | dates that overlap this year, or these years | `year:1680-1690` |
 | `doctype:` | `documenttype:` | this type of document | `doctype:letter` |
 | `archive:` | | these words in the description of the part of the archive it is in | `archive:"kamer zeeland"` |
 | `inventory:` | `inventoryNumber:` | this inventory number | `inventory:1053` |
 | `settlement:` | | this settlement as the place it was sent from, alone or with another settlement | `settlement:Ternate` |
-| `language:` | | this language, by its English name or its code of three letters (ISO 639-3). 335,654 of the 337,830 documents are Dutch; a document can have more than one language | `language:French` |
+| `language:` | | this language, by its English name or its code of three letters (ISO 639-3). 335,695 of the 337,872 documents are Dutch; a document can have more than one language | `language:French` |
 | `translation:` | | these words in its English translation, between brackets, and `translation:*` for a document that has a translation. The words are searched as written: no spelling variants, and *peppers* is not *pepper*. See "Snippets" for what a result shows | `translation:(pepper cloves)` |
 
 The fields from `person:` to `event:` are about what is tagged in the text, so they can be inside
-`( … )~N` and after `NOT IN`; so can `concept:`. The fields from `title:` on are about the
+`( … )~N` and after `NOT IN` (after `NOT IN`, `concept:` and `polity:` have no meaning). The fields from `title:` on are about the
 document as a whole. On the other tabs a field is searched in the records: see "Tabs".
 
-Three fields are about the records of one tab, and about no document: `country:` (the places),
-`scheme:` and `collection:` (the concepts). They are what the **+** of the filters *Country*,
-*Concept scheme* and *Collection* writes. With one of them in the query the Documents tab shows
-"–" and says why, as every tab does for a field that is not about what it holds. A country is
-its English name as a whole (`country:"Sri Lanka"`, or `country:ind*`); a scheme or a collection
-is found by the words of its label (`scheme:occupations`).
+**No field is about one tab alone.** `country:`, `scheme:` and `collection:` were such fields
+until 12 December 2026: only the Places or the Concepts tab searched them. They are gone, as
+fields and as the **+** of the filters *Country*, *Concept scheme* and *Collection*; the
+filters themselves are there as before. An old link with `country:Indonesia` searches those
+words, and a line above the tabs says "“country:” is not a field; searched as text."
 
 How the fields are searched:
 
-- **Persons, places, ships, organisations.** A typed value is the words inside an annotation of
-  that kind. A place that was picked from the suggestions is found by its id, so in every spelling.
-  A picked person, ship or organisation has no id in the text: it is found by every spelling of its
-  record, inside an annotation of its kind.
-- **Origins.** `origin:` finds the words that are named after a place: a people (*Javaan*,
-  *Chineesen*), but also where goods or a ship are from (*Bengaalse*), and possessives
-  (*Java's*). The data tags them as one kind and links them to the place; what the word is
-  about (a person, cloth, a ship) is not in the data. Pick a place after `origin:` for every such
-  word of that place: *Java* finds *Javaan*, *Javanen*, *Javaans*. `place:` with the same place
-  finds these words too, and the mentions of the place itself.
-- **Occupations, statuses, identities, concepts, document types.** The value is looked up in the
-  thesaurus by its labels, in any language. A concept whose label is exactly the value goes first:
-  `profession:koopman` is the merchant, not every "koopman van …". Narrower concepts are included.
-  A value that the thesaurus doesn't have finds nothing.
-- **Polities** aren't tagged in the text. `polity:Siam` finds the place mentions with any name of
-  the polities called Siam, and a line above the results says so.
-- **Events.** An event type or a category, by its English name (the categories also in Dutch):
+- **What is tagged.** The texts are tagged word by word, and each tagged word has a class: the
+  name of a person, an occupation, the name of a place, a commodity. A field of what is tagged
+  is the words of its class, so `person:` is names and `profession:` is occupations; a name and
+  an occupation next to each other (*den coopman Jan Pietersz*) are two mentions. Where the
+  data knows what a word refers to, the word is also linked to a record (a place, a person, a
+  ship) or to a concept of the thesaurus.
+- **By name or by identity: persons, places, ships, organisations.** These are two searches,
+  and the line under the bar says which one a query is.
+  - **By name**: a value that you type is the words inside a tagged name. `person:swaardecroon`
+    finds *Swaardecroon* wherever it is tagged as the name of a person, whoever is meant, and in
+    this spelling only. The line reads "“swaardecroon” (as a person)".
+  - **By identity**: a suggestion that you pick is the record. It finds the mentions that the
+    data links to that record, in any spelling (*Zwaardecroon*, *Swaerdekroon*), and nothing
+    else: not the name where it is not linked. For a person, a place and a ship these are the
+    same mentions as the **References** on the object card of the record (an organisation is
+    another matter, below). The line reads "the person “Hendrick Swaardecroon” (linked
+    mentions)". A picked **place** is every mention that is linked to it: its names, and the
+    words that are derived from them (*Bataviase*).
+  - **More words by name.** The words of a phrase follow each other and are each tagged:
+    `place:"van batavia"` is not the untagged *van* before a place. Words in brackets are each
+    a tagged name, wherever they are in the document: `person:(jan pietersz)` reads "“jan” (as
+    a person) and “pietersz” (as a person)". The texts do not say where a name starts and
+    ends, so "both in one name" can't be asked; write `person:"jan pietersz"` for the words
+    next to each other. A value between the brackets is words: a field, a year or `NOT IN`
+    there is a mistake, and the bar says so.
+  How much is linked differs: nearly every document has a linked place, three in four a linked
+  person, one in four a linked ship. **Organisations are hardly linked**: only the
+  Company and the Heren XVII, and those in some 5,000 documents each, where the object card of
+  the Company lists 2.4 million mentions. The annotations of the scans have those mentions
+  without the id of the organisation, so the index has nothing to find them by. A picked
+  organisation finds the few that are linked, and its card says so; for an organisation, search
+  by name (`organisation:compagnie`).
+  A name that is not linked is found by name only. A place of
+  GeoNames without a record in the gazetteer (from the Place filter of another tab) is linked
+  to no text: the page says so, and offers its name as words.
+- **Associated places.** `origin:` finds the words that are derived from the name of a place: a
+  people (*Javaan*, *Chineesen*), but also where goods or a ship are from (*Bengaalse*), and
+  possessives (*Java's*). The data tags them as one class and links them to the place; what the
+  word is about (a person, cloth, a ship) is not in the data. Pick a place after `origin:` for
+  every such word that is linked to that place: *Java* finds *Javaan*, *Javanen*, *Javaans*.
+  `place:` with the same place finds these words and the names of the place itself.
+- **Occupations, statuses, ethno-religious appellations, person attributes, ship types,
+  commodities, mentioned documents.** Each is a class of what is tagged, and most of its words
+  are linked to a concept of the thesaurus. A value that you type is looked up in the thesaurus
+  by its labels, in any language, among the concepts of the kind of the field (`commodity:koopman`
+  is no merchant: that is an occupation), and is found where a word is linked to that concept or to a
+  narrower one; a concept whose label is exactly the value goes first, so `profession:koopman`
+  is the merchant, not every "koopman van …". It is also found as the word itself inside a
+  mention of the class, linked or not: `commodity:witte` finds *witte* in a tagged commodity. A
+  wildcard is about the letters of the words alone: `profession:*coopm*`. A suggestion that you
+  pick is its concept, with the concepts below it, by the words that are linked to them: the
+  line under the bar reads "(linked mentions, with narrower concepts)", and for a typed value
+  "(as a word or a concept, with narrower concepts)". `commodity:` has the words that name a
+  commodity and those that say its quality (*witte*, *rouwe*).
+- **Concepts and document types.** `concept:` is a concept wherever a word of the text is linked
+  to it, whatever the class of the word, with the concepts below it. A typed value is every
+  concept with that label. `doctype:` is the type of the document as a whole, with the types
+  below it; `concept:` does not find a document by its type. A value that the thesaurus doesn't
+  have finds nothing.
+- **Polities.** The texts have no class for polities, and few words are linked to one (in some
+  1,700 documents). A polity that you pick is found where a word is linked to it.
+  `polity:Mataram` is every polity with that name, or with a dynasty or a ruler of that name,
+  each where a word is linked to it. It is not the name as words: for that, write
+  `organisation:Mataram` or `place:Mataram`.
+- **Events.** A class of the [event ontology](/content/event-ontology) or one of its seven
+  categories, by its name or its label in English or Dutch: `event:Arriving`, `event:aankomst`,
+  `event:"Being at a place"`, `event:"Movement & transport"`.
 
   | Category | Dynamic events | Static events |
   | --- | --- | --- |
-  | Movement & transport | Voyage, Movement | Presence at a place |
-  | Possession, trade, finances | Acquisition, Declared acquisition, Payment, Purchase, Production | Possession, Obligation |
-  | Communication & meetings | Correspondence, Speech act | |
-  | Relations, employment, leadership | Agreement, Entering service, Leaving service, Exercise of authority, Act of authority | Relationship, Promise |
-  | Conflict & violence | Attack | |
-  | Improvement & deterioration | Destruction, Intentional destruction, Damage, Transformation, Internal change | Internal state |
-  | (no category) | Symbolic act, Other event | |
+  | Movement & transport | Translocation, Leaving, Arriving, Voyage, Transportation | Being at a place |
+  | Possession, trade, finances | Change of possession, Giving, Getting, Trade, Buying, Selling, Financial transaction, Losing possession, Production | Having in possession, Being in debt |
+  | Communication & meetings | Communication, Request, Encounter, Visit, Social interaction | |
+  | Relations, employment, leadership | Beginning a relationship, Altering a relationship, Relationship change, Ending a relationship, Beginning contractual agreement, Extending contractual agreement, Ending contractual agreement, Social status change, Joining an organization, Leaving an organization, Replacing, Mismanagement | Being in a relationship, Collaboration, Having contractual agreement, Being at peace, Being leader, Being employed |
+  | Coercion, control, punishment | Taking under control, Enslaving, Force to act, Punishing | Occupation |
+  | Conflict & violence | Starting conflict, Ending conflict, Starting a war, Violent contest, Attacking, Besieging, Invasion, Killing, Uprising, Mutiny | Being in conflict, Unrest |
+  | Improvement & deterioration | Damaging, Repairing, Destroying, Sinking, Internal change, Scalar change, Quantity change, Increasing, Decreasing, Falling ill, Healing, Dying | Being damaged, Being destroyed, Having a medical condition, Improved state, Deteriorated state, Being dead |
 
-  The categories are the seven of the [event ontology](/content/event-ontology). The seventh,
-  *Coercion, control, punishment*, has no event types in the index yet, so it finds nothing. The
-  event types are those of an earlier version of the ontology: the index does not hold its
-  classes of today yet, so each type is in the category that fits it best.
+  These are the 75 classes of the ontology, 57 dynamic and 18 static, as the index has them
+  since 10 December 2026. Two classes have a sign in their name in the ontology
+  (`HavingInternalState+` and `HavingInternalState-`): write them by their label, *Improved
+  state* and *Deteriorated state*. The 28 event types of the index before (`event:Payment`,
+  `event:Voyage` as a type) are no longer there: a payment is `event:"Financial transaction"`
+  or `event:betaling`.
 - **Document metadata** is about the whole document, so it can't be inside `( … )~N` or after
   `NOT IN`. `settlement:` and `inventory:` take the value as it is, regardless of capitals, or with
   a wildcard (`settlement:java*`). A wildcard of `settlement:` stands for letters of one
   settlement: `settlement:b*n` is Bengalen and Banjarmasin, also for a document that was sent
-  from one of them and another settlement. `archive:` finds its words anywhere in the description.
+  from one of them and another settlement. `archive:` finds its letters anywhere in the
+  description, also inside a word: `archive:dam` finds *Amsterdam*.
   `language:` takes the English name of a language (`language:Latin`, `language:"Literary
   Chinese"`) or its code (`language:lat`); the Language filter lists the languages there are. A
   wildcard fits the name or the code: `language:Fren*` is French, `language:p*` is Portuguese
   and Persian.
-- **`field:*`** is "any": any annotation of the kind, or for metadata any document with a value.
-  `profession:*`, `status:*` and `identity:*` are any person mention. `polity:*` and `concept:*`
-  can't be searched.
+- **`field:*`** is "any": any mention of the class of the field, or for metadata any document
+  with a value. `person:*` is any name of a person and `profession:*` any occupation.
+  `polity:*` and `concept:*` can't be searched: they have no class of their own in the text.
 
 ### The earlier way of writing
 
@@ -269,12 +324,15 @@ These still work, so old links keep working.
 | Query | The same as | Found |
 | --- | --- | --- |
 | `near(paard, zadel, 5)` | `(paard zadel)~5`. Takes more than two terms | 66 |
-| `containing(type:person, adriaan)` | `person:adriaan` | 36,636 |
-| `notcontaining(type:place, batavia)` | `batavia NOT IN place` | 15,739 |
-| `type:place` | `place:*`: any tagged place. Also `type:person`, `type:event`, … | 331,839 |
-| `placeId:GLOB2_894` | The place with this id: now a place that you pick from the suggestions | 194,614 |
+| `containing(type:person, adriaan)` | *adriaan* inside anything that is tagged of a person: a name, an occupation, an attribute | 36,639 |
+| `notcontaining(type:place, batavia)` | *batavia* outside a place name and a word that is derived from one | 15,739 |
+| `type:place` | any word of a place: `place:*` and `origin:*` together. Also `type:person`, `type:arriving`, … | 331,880 |
+| `placeId:GLOB2_894` | The words that are linked to the place with this id: what a place that you pick from the suggestions finds | 199,762 |
 
-`personId:` with the id of a concept is read in the same way. A suggestion that you picked is
+`personId:` is read in the same way, with the id of a person or of a concept: it finds the words
+that are linked to that person, or to that concept alone, without the concepts below it. The types of `type:` are the seven that the index gives to a thing (Person,
+Place, Group, HumanMadeObject, PersistentItem, Dimension, TimeSpan), each of several classes,
+and the event classes. A suggestion that you picked is
 written in the address of the page as `@{field|id|label}`; see "Copy and paste" under "The search
 bar".
 
@@ -306,7 +364,7 @@ The messages marked as a notice are notes: the query is searched.
 | `near(paard zadel, 5)` | The terms of near( … ) are separated by commas. Put a comma before “zadel”, or brackets around terms that belong together. |
 | `Batavia, 1680` | This comma is ignored; the words around it are searched. This is a notice: the query is searched as `Batavia 1680` |
 | `1/2` or `/pa+rd` | This / is ignored. For a regular expression, put a second / after it, as in /pa+rd/. To search for a /, write \/. This is a notice: the query is searched as `1 2` or `pa+rd` |
-| `event:feest` | “feest” is not an event type or an event category. |
+| `event:feest` | “feest” is not an event class or an event category. The same for a type of the index before, such as `event:Payment` |
 | `polity:*` | “polity:*” can’t be searched. Give “polity:” a value, as in polity:Mataram. |
 | `type:constructor` | “constructor” is not an annotation type. |
 | `settlement:Ternate~1` | “settlement:” takes a word, a phrase or a word with a wildcard, not “Ternate~1”. The same for occupations, concepts, events and polities |
@@ -335,8 +393,6 @@ Good to know:
   `(gouverneur gen*)~1`.
 - A word of only punctuation (`peper - nagelen`) is left out, also inside `( … )~N`.
 - A pill can have a wildcard: `polity:Matar*`, `settlement:java*`, `profession:koop*`.
-- `ship:` is every object that people made, not only ships: the index has one kind of annotation
-  for both.
 - A word with a `*` at the start (`*javaans*`) is slower to search than other words: about half a
   second.
 - To search for a character that the query language uses, put a `\` before it: `\(`, `\*`, `\:`.
@@ -363,8 +419,8 @@ The bar shows how it reads your query while you type.
   in `person:jan pietersz` the AND stands after *jan*, so only *jan* belongs to `person:`. Write
   `person:"jan pietersz"` for both.
 - **The query in a sentence.** Under the bar, one line says in plain words what your query asks
-  for: `(place:Batavia event:Payment)~5 year:1680-1690` reads "Documents with “Batavia” (as a
-  place) within 5 words of a payment, from 1680–1690". See "The query in a sentence" below.
+  for: `(place:Batavia event:Arriving)~5 year:1680-1690` reads "Documents with “Batavia” (as a
+  place) within 5 words of the event “Arriving”, from 1680–1690". See "The query in a sentence" below.
 - **Problems.** What is wrong with a query is underlined in the bar, with the message under the
   bar: red for an error, orange for a note. A message appears when you stop typing or press Enter,
   and disappears as soon as the problem is solved. With an **error** the search is not run: the
@@ -401,10 +457,12 @@ after the pill (or right before it) and press Alt+↓.
   the arrow next to it open the full object card. The name can differ from the pill: the pill
   has the name you picked, the card the preferred name of the record.
 - **Two ways to search it**, as two buttons; the white one is how the bar searches now.
-  - *This person* (or place, occupation, …): only this record, however it is written in a text.
-    For a concept: the concept and every concept below it. This is the pill.
-  - *Any person whose name contains “Hendrick Swaardecroon”*: every person with these words in
-    the name, not only this one. The pill becomes text, `person:"Hendrick Swaardecroon"`.
+  - *This person* (or place, occupation, …): a search by identity. Only this record: in the
+    documents, the mentions that are linked to it, in any spelling. For a concept: the concept
+    and every concept below it. This is the pill.
+  - *Any person whose name contains “Hendrick Swaardecroon”*: a search by name. These words
+    inside a tagged person, linked to a record or not. The pill becomes text,
+    `person:"Hendrick Swaardecroon"`.
   The card stays open, so you can switch back and forth and read under the buttons what each
   finds. Nothing is searched until you press Enter in the bar.
 - **To remove a pill**, use its ✕ or Backspace; the card has no button for it.
@@ -435,13 +493,23 @@ as you meant it. It follows the bar: it changes a moment after you stop typing, 
 item that you click in the + menu, before you search.
 
 - **What you wrote is in quotes**; the other words say how it is searched.
+- **A word that is searched with variants says how many**: "“peper” (+12 variants)", for the
+  search that was run. The line next to it names the words and opens the
+  list of the variants ("Query expansion"). A word in quotes, in a field, with a wildcard or
+  next to `NOT IN` has no variants, and the line shows none.
 - **A word that you typed after a field** is that word inside a tagged mention: `place:batavia`
-  reads "“batavia” (as a place)". **A suggestion that you picked** is the record, in every
-  spelling: the pill of Jakarta reads "the place “Jakarta”".
+  reads "“batavia” (as a place)": a search by name. **A suggestion that you picked** is a search
+  by identity, the mentions that are linked to the record: the pill of Jakarta reads "the place
+  “Jakarta” (linked mentions)".
+- **What is searched with it is said too.** A concept comes with the concepts below it ("with
+  narrower concepts"), and a concept that you typed in a field with a class of its own is also
+  its word in a mention of that class ("as a word or a concept"). `polity:Mataram` and
+  `concept:koopman` read "a polity with “Mataram” among its names or rulers" and "a concept
+  named …": every one with that name.
 - **Brackets** are kept where they say what belongs together, and what must not be found comes
   last, after "but not".
-- **"Any" of a property of persons** (`profession:*`, `status:*`) reads "any person": that is
-  what it finds, every tagged person.
+- **An event** is named by the label of its class: `event:aankomst` reads "the event
+  “Arriving”".
 - **The line is about the documents**, so it is there on the Documents tab. The other tabs
   search the same query in the names and the fields of their records (see "Tabs").
 - **A query with an error has no line**: it is not searched. The message under the bar says
@@ -457,14 +525,17 @@ item that you click in the + menu, before you search.
 | `slav*` | Documents with words starting with “slav” |
 | `timmerman~1` | Documents with words like “timmerman” (at most 1 letter different) |
 | `person:jan pietersz` | Documents with “jan” (as a person) and “pietersz” |
-| the pill of Hendrick Swaardecroon | Documents with the person “Hendrick Swaardecroon” |
+| the pill of Hendrick Swaardecroon | Documents with the person “Hendrick Swaardecroon” (linked mentions) |
+| `person:"Hendrick Swaardecroon"` | Documents with “Hendrick Swaardecroon” (as a person) |
 | `ship:*` | Documents with any ship |
-| `event:Payment` | Documents with a payment |
-| `profession:koopman` | Documents with the occupation “koopman” |
+| `event:Arriving` | Documents with the event “Arriving” |
+| `profession:*` | Documents with any occupation |
+| `profession:koopman` | Documents with the occupation “koopman” (as a word or a concept, with narrower concepts) |
+| `polity:Mataram` | Documents with a polity with “Mataram” among its names or rulers (linked mentions) |
 | `batavia NOT IN place` | Documents with “batavia” (not as a place) |
 | `(peper nagelen)~5 Banda` | Documents with “peper” within 5 words of “nagelen”, and “Banda” |
 | `title:missive year:1700` | Documents with “missive” in the title, from 1700 |
-| `doctype:letter settlement:Ternate slav*` | Documents with the document type “letter”, the settlement “Ternate” and words starting with “slav” |
+| `doctype:letter settlement:Ternate slav*` | Documents with the document type “letter” (with narrower ones), the settlement “Ternate” and words starting with “slav” |
 
 ## The + menu
 
@@ -476,10 +547,16 @@ You see how a query is written while you put it together.
 | --- | --- | --- |
 | Keywords | `"exact phrase"` · `"loose phrase"~1` · `* any letters` · `? one letter` · `similar~1` | How words are matched, anywhere in the text |
 | Combine | `AND` · `OR` · `NOT` · `( )` · within N words · not as a … | How keywords and mentions go together |
-| Mentions | Person · Place · Ship · Organisation · Event · Concept | What is tagged in the text. A thing opens a second level with its fields, the ways to search it, and its values |
+| Mentions & records | Person · Place · Ship · Organisation / polity · Concept · Event | A person, a place, an event: searched where the texts are tagged with it (a mention), and in the reference data on the other tabs. Listed as the tabs of the results are. A thing opens a second level with its fields, the ways to search it, and its values |
 | Document metadata | `title:` `year:` `doctype:` `archive:` `inventory:` `settlement:` `language:` | What is known about a document as a whole: its title, dates, type, place in the archive, settlement and language |
-| Translation | `translation:( … )` | Words in the English translation of a document |
+| Translation | `translation:( … )` | Words in the English translation of a document. The translation is not tagged: a mention (a person, a place, an event) is searched in the original, outside the brackets, and inside them the bar says that it can't be used |
 
+- **A mention is searched in two places**: in the texts, where they are tagged with it, and in
+  the reference data, on the other tabs (see "Tabs"). The line of every field of a mention says
+  so in the same words: "in the texts and in the reference data" (or "in the texts only", for
+  `origin:` and `event:`), then what a value finds that you **picked** from the suggestions
+  (only that person, place or concept) and what one finds that you **typed** (every one with
+  those words in its name).
 - **Point at an item** (or move to it with the keyboard) and the line under the groups says
   what it does, with an example. **Click the example** ("Try `place:Batavia`") to search for
   it: it takes the place of your query. The back button of the browser brings your query back.
@@ -491,7 +568,7 @@ You see how a query is written while you put it together.
 - **The suggestions of the bar open under the menu** while the menu is open, so that you see
   both: click *Person*, type a name, and pick a person from the list under the menu.
 - **The menu folds while you type a value.** After `person:`, as soon as you type a letter, the
-  groups become one line that says where you are ("Keywords · Combine · **Mentions › Person** ·
+  groups become one line that says where you are ("Keywords · Combine · **Mentions & records › Person** ·
   …"). The second level stays: the fields of the person and the ways to search. The suggestions
   are right under it. Pick a suggestion, or take the value away, and the menu unfolds; so does
   a click on **Build a search**. Typing plain words leaves the menu open: its items (AND, OR,
@@ -504,9 +581,38 @@ click another thing, such as *Place*, which takes its place.
 
 | Line | What it has |
 | --- | --- |
-| Person | The fields of persons: `person:` `profession:` `status:` `identity:` `role:`. Click one to write it; it takes the place of `person:` as long as that has no value. Place has `place:` `origin:` `polity:`, and Ship has `ship:` `voyage:` |
-| Search for | The ways to search a mention, each as it is written. **A known person** (`person:`): type a name and pick a suggestion, for one person in every spelling. **Any person** (`person:*`): everything that is tagged as a person. **A word in person mentions** (`person:*…*`): type a word between the stars, for every person mention with that word in it, whoever it is |
-| Pick one | For a field with a hierarchy (`event:`, `profession:`, `status:`, `identity:`, `concept:`, `doctype:`): its values as a tree. A value with a › opens the values below it in the next line; "All of …" picks the whole group. A value is written in the bar: an event as `event:Payment`, a concept as a pill |
+| Person | The fields of what the texts tag of persons: `person:` (a name) `profession:` (an occupation) `attribute:` `identity:` (an ethno-religious appellation) `status:` `origin:` (an associated place). Click one to write it; it takes the place of `person:` as long as that has no value |
+| Search for | The ways to search a mention, each as it is written. **A known person** (`person:`): type a name and pick a suggestion, for the mentions that are linked to that one person, in any spelling. **Any person** (`person:*`): everything that is tagged as the name of a person. **A word in person mentions** (`person:*…*`): type a word between the stars, for every name with that word in it, whoever it is |
+| Pick one | For a field with a hierarchy: its values as a tree. A value with a › opens the values below it in the next line; "All of …" picks the whole group. A value is written in the bar: an event as `event:Arriving`, a concept as a pill |
+
+What each thing has at its second level:
+
+| Thing | Fields | What is tagged |
+| --- | --- | --- |
+| Person | `person:` `profession:` `attribute:` `identity:` `status:` `origin:` | The name of a person, an occupation or title, another attribute, an ethno-religious appellation, a status, a word that is derived from the name of a place |
+| Place | `place:` `origin:` `organisation:` `polity:` | The name of a place, a word that is derived from one, an organisation or polity |
+| Ship | `ship:` `shiptype:` | The name of a ship, a type of ship |
+| Organisation / polity | `organisation:` `polity:` | An organisation; the texts tag organisations and polities as one class |
+| Concept | `concept:` `commodity:` `document:` | The thesaurus as a tree, by the kinds of concepts that the texts are tagged with; a commodity; a document that the text mentions |
+| Event | `event:` | The seven categories of the event ontology, each with its classes |
+
+- **Concept** is the thesaurus to explore. Its tree starts at the kinds of concepts that are
+  tagged in the texts: **Occupations** (the occupations by activity group, by context and by
+  rank, and those of the glossaries), **Person attributes**, **Ethnic, religious and caste
+  categories**, **Statuses**, **Ship types**, **Commodities** and **Documents**. Open a kind for
+  what is below it, level by level. A kind itself ("All of “Commodities”") is every mention of
+  it, `commodity:*`; a concept that you pick is written as a pill of the field of its kind, and
+  finds that concept with what is below it.
+- **Only what is in the texts is listed**: a concept that no text is tagged with, and that has
+  none below it that is, is not in the tree. At most sixty concepts of a level are shown, those
+  that the texts are tagged with most; type after the field for another one.
+- **Every group is searched as one**, also the largest: "All of “Commodities”" is every
+  commodity that the texts are tagged with (some 214,000 documents). A search for a group names
+  every concept of it that is in the texts; a group that the search server would not take in
+  one request would have no number and no "All of …". None is that large since 11 December
+  2026, when the search server took requests of 1 MB again.
+- A field that is listed with two things is the same field: `origin:` under Person and under
+  Place, `organisation:` and `polity:` under Place and under Organisation / polity.
 
 A keyword is searched in all of the text; a mention in one of the three ways above. Those are
 the four ways to search, and Combine works on all of them.
@@ -515,15 +621,13 @@ the four ways to search, and Combine works on all of them.
   tree, or start typing and the suggestions come.
 - Hold the pointer on a value of the tree for the number of documents (and persons) that a
   search for it finds.
-- **Events are dynamic or static.** A category of events lists its dynamic events first, which
-  change a situation (*Payment*, *Purchase*), and after a line its static events, the situations
-  that hold for some time and that the dynamic ones lead to (*Possession*, *Obligation*,
-  *Presence at a place*). Point at "dynamic" or "static" for what it means. In the suggestions of
-  the bar a static event says so. The [event ontology](/content/event-ontology) explains the
-  two kinds; the index has the 28 event types of an earlier version of it, so the names of the
-  events differ from that page until the index is renewed. The categories are those of the page.
-- The tree lists the six event categories that the index has events for; the two event types
-  without a category (*Symbolic act*, *Other event*) are found by typing after `event:`.
+- **Events are dynamic or static.** Click **Event** for the seven categories of the event
+  ontology; a category lists its dynamic events first, which change a situation (*Arriving*,
+  *Buying*), and after a line its static events, the situations that hold for some time and
+  that the dynamic ones lead to (*Being at a place*, *Having in possession*). Point at
+  "dynamic" or "static" for what it means. In the suggestions of the bar a static event says so.
+  The [event ontology](/content/event-ontology) defines every class. A class that no document
+  has is not listed.
 - A click on something that is no thing, such as `AND` or `title:`, closes the second level.
 
 **The items of Combine and Keywords work on what you select.** Select a part of your query with
@@ -552,16 +656,18 @@ Good to know:
 - `year:`, `title:` and the other fields of Document metadata say something about the whole
   document, so they can't be inside `( … )~N`. With the cursor between such brackets, the menu
   writes them after the brackets.
-- After `NOT IN` the bar lists the kinds of things that are tagged in the text: Person, Place,
-  Origin, Ship, Organisation, Voyage, Event. That also works when you type `NOT IN` yourself.
+- After `NOT IN` the bar lists the kinds of things that are tagged in the text: Person,
+  Occupation, Person attribute, Ethno-religious appellation, Status, Place, Associated place,
+  Ship, Ship type, Organisation, Commodity, Document reference, Event. That also works when you
+  type `NOT IN` yourself.
 
-**Build a query by clicking**, for example the payments near Batavia in 1680–1690:
+**Build a query by clicking**, for example the arrivals near Batavia in 1680–1690:
 
 1. Click **+**, then **within N words**: the bar has `( )~5`.
 2. Click **Place**, type `batavia` and pick *Jakarta* (Batavia is one of its names).
-3. Click **Event**, open *Possession, trade, finances* in the tree under the groups, and click *Payment*.
+3. Click **Event**, open *Movement & transport* in the tree under the groups, and click *Arriving*.
 4. Click `year:` and type `1680-1690`. The bar has
-   `(`*Jakarta*` event:Payment )~5 year:1680-1690`.
+   `(`*Jakarta*` event:Arriving )~5 year:1680-1690`.
 5. Press Enter.
 
 | Key | What it does |
@@ -577,7 +683,9 @@ Good to know:
 
 Type two letters or more and the bar lists what the reference data knows by that name, about a
 third of a second after you stop typing. Pick a suggestion with the arrow keys and Enter or Tab, or
-with a click: it becomes a pill, which finds that person, place or concept in every spelling.
+with a click: it becomes a pill, which finds the mentions that the data links to that person,
+place or concept, in any spelling (a search by identity; see "Fields"). The number next to a
+suggestion is the number of documents that the pill finds.
 
 **For a word**, such as `swaard`:
 
@@ -586,9 +694,14 @@ with a click: it becomes a pill, which finds that person, place or concept in ev
 - Then the groups that have a match: Persons, Places, Ships, Organisations, Polities, Concepts,
   Events, Document titles. A group without a match is not shown.
 - Each suggestion says how many documents a search for it finds. The ones found in the most
-  documents come first, so *Hendrick Swaardecroon* (266 documents) is above namesakes with a few.
-- Under the persons, places and other names: "Any person whose name contains “swaard”", for every
-  person with that word in a name, as `person:swaard`.
+  documents come first, so *Hendrick Swaardecroon* is above namesakes with a few. For a person,
+  place or ship the number is that of the documents with a mention that is linked to the
+  record: what the pill finds.
+- Under the persons, places and other names: "Any person whose name has a word starting with
+  “swaard”", a search by name for every tagged name with such a word, as `person:swaard*`. It
+  finds *Swaardecroon* in the spellings that start so, linked to a record or not. (`person:swaard`
+  without the star is the whole word *swaard* alone; after `person:` the first line of the list
+  says so: "Any person with the word “swaard” in the name".)
 - A suggestion shows its preferred name, with the name that matched next to it when that is
   another one: `batav` gives *Jakarta*, with *Batavia* next to it. Records with the same name, such
   as ships, have their id next to them.
@@ -615,8 +728,14 @@ the suggestions of that field are listed. Before you type a value the first line
 value for “person:”": Enter never writes something you did not choose. A field without suggestions,
 such as `year:`, has no list.
 
-**After `NOT IN`** the list is what a word can be tagged as: Person, Place, Origin, Ship,
-Organisation, Voyage, Event. Pick Place and `batavia NOT IN ` becomes `batavia NOT IN place`.
+**A short list is shown at once.** After `settlement:` the list has all 35 settlements, and
+after `language:` the 22 languages of the documents, each with its number of documents, the
+most used first; type a letter and the list narrows. A field with a hierarchy (`event:`,
+`profession:`, `concept:`, `doctype:`) starts at the top of it. The names of persons, places,
+ships and other records are too many to list: there the list starts at the second letter.
+
+**After `NOT IN`** the list is what a word can be tagged as: Person, Occupation, Place,
+Associated place, Ship, Organisation, Commodity, Event and the other fields of what is tagged. Pick Place and `batavia NOT IN ` becomes `batavia NOT IN place`.
 
 **Where there are no suggestions**: inside a phrase in quotes, in the middle of a word, and for a
 word with a wildcard or a `~`. After such a part of the query the suggestions go on:
@@ -647,11 +766,14 @@ word with a wildcard or a `~`. After such a part of the query the suggestions go
   tree around that one. Press ← for the tree around the one above it. Every line can be picked.
 - A concept that sits in more than one place has its other places first, and the one it is
   shown under right above it.
-- After `profession:`, `status:`, `identity:`, `doctype:` or `concept:` without a value, the list
-  starts at the top of the hierarchy. After `event:` it lists the event categories; open a
-  category for its event types.
-- Events can be found by their Dutch name: `betaling` offers "Event: Payment", and its category
-  "Event: Possession, trade, finances".
+- After a field with concepts (`profession:`, `status:`, `commodity:`, `doctype:`, …) without a
+  value, the list starts at the top of what the field is about; after `concept:` at the kinds of
+  concepts that the texts are tagged with. After `event:` it lists the event categories; open a
+  category for its event classes.
+- Events can be found by their Dutch name: `aankomst` offers "Event: Arriving", and its category
+  "Event: Movement & transport".
+- The concepts of a field are those of its kind: after `commodity:` only commodities are
+  suggested. Where a concept sits is read from the thesaurus itself.
 - A concept that no document and no person has is not listed, because a search for it finds
   nothing. Only after `concept:` it is, marked "thesaurus only".
 
@@ -671,8 +793,8 @@ Good to know:
   data knows most about, and of those the ones that are found most. A person who is often
   mentioned but has a bare record can be missing; type more of the name, or type `person:` first,
   which looks at more of them.
-- A record can be listed with "0 documents": it is in the reference data, and no document mentions
-  it by a name the search knows.
+- A record can be listed with "0 documents": it is in the reference data, and no word of a
+  document is linked to it. Its name may still be in the texts: that is a search by name.
 - Type accented letters as they are written: `perzië` finds *Perzië*, `perzie` does not.
 - Words in the text itself (not names) have no suggestions.
 
@@ -688,13 +810,13 @@ everything that belongs to the open one: its filters and its results.
 | Tab | What it lists | What the query searches there |
 | --- | --- | --- |
 | Documents | The documents of the archives, with snippets | The text and its annotations, as described under "Query language" |
-| Persons | The persons of the reference data | Their names; `person:`, `profession:`, `status:`, `identity:`, `concept:`, `place:` (the persons with that place or a place within it), `polity:` (its rulers and subjects), `year:` |
-| Places | The places | Their names; `place:` (a picked place: that place and the places within it), `country:` (the places in that country of today), `polity:` (the places with a name of the polity), `concept:` (the places of that type) |
+| Persons | The persons of the reference data | Their names; `person:`, `profession:`, `status:`, `identity:`, `concept:`, `place:` (the persons with that place or a place within it), `polity:` (its rulers and subjects: a typed name is the name of the polity as the record of a person has it, a picked polity any of its names), `year:` |
+| Places | The places | Their names; `place:` (a picked place: that place and the places within it), `polity:` (the places that the record of the polity names as its own; not the places that share its name), `concept:` (the places of that type) |
 | Ships | The ships | Their names; `ship:`, `place:` (the ships with that place or a place within it, also as a departure or an arrival), `person:` and `organisation:` (their owners), `concept:` (the ships of that type), `year:` |
 | Organisations | The organisations | Their names; `organisation:`, `place:`, `concept:` (the organisations of that type), `year:` |
 | Polities & rulers | The polities, with their dynasties and rulers | Their names and the names of their rulers; `polity:`, `place:`, `person:` (the polities that the person ruled), `concept:` (the type of the polity or of its dynasty), `year:` |
 | Conversions | The conversions of money, weights and measures | Their names; `place:`, `concept:` (the unit or the commodity), `year:` |
-| Concepts | The concepts of the thesaurus | Their labels; `concept:`, `profession:`, `status:`, `identity:`, `doctype:`, `scheme:` and `collection:` (the concepts in that scheme or collection) |
+| Concepts | The concepts of the thesaurus | Their labels; `concept:`, `profession:`, `status:`, `identity:`, `doctype:` |
 
 - **A search opens on Documents.** Click a tab to see its results; the query stays. The open tab
   is in the url (`/search?q=batavia&tab=ships`), so the back button returns to the tab before, and
@@ -719,21 +841,20 @@ everything that belongs to the open one: its filters and its results.
   below it.** The reference data knows that the island Onrust (*Pulau Onrust*) is in Jakarta:
   `place:Batavia` finds the ships of Onrust too, and `concept:watercraft` the ships of every
   type. In the documents a place is the place itself, as it is tagged in the text. On the Places
-  tab a place that you picked (from the suggestions, or with the + of the Place filter) is that
+  tab a place that you picked (from the suggestions, or with the + of the Region filter) is that
   place, first in the list, and the places within it: *Maluku* is Maluku and its 140 places. A
   name that you typed, `place:maluku`, is searched in the names of the places, as before.
 - **A region is found by its filter, not by its name yet.** The regions that the hierarchy of
   places adds (*Central Java*, *Maluku*, *Western Cape*) have no names to search in the index
   of 6 December, so `place:"Central Java"` finds nothing and the bar does not suggest them.
-  Tick the region in the Place filter, or press its + there: the pill it writes does find it.
+  Tick the region in the Place filter (Region on the Places tab, Any place on the Ships tab),
+  or press its + there: the pill it writes does find it.
 - **A dash instead of a number** means that the tab can't search this query: `doctype:letter` says
   nothing about ships, so the Ships tab shows "Ships (–)". Hold the pointer on the tab, or open it,
   to read why. Every part of a query has to apply to a tab: `ship:batavia doctype:letter` shows the
   dash on Ships as well. Words near each other, `( … )~N`, and `NOT IN` are about the text of
-  documents, so every other tab shows the dash for them. The Documents tab shows it for the
-  three fields that are about records alone: `country:Indonesia` is a search of places, so
-  "Documents (–)", and the line under the bar, which reads how the documents are searched, is
-  empty.
+  documents, so every other tab shows the dash for them. The Documents tab never shows it:
+  the documents search every field.
 - **0** means that the tab searched the query and found nothing.
 - **A question mark** means that the count could not be made; the other tabs still show theirs.
 - **Click the title of a record** to open its object card. A document opens in the viewer, by
@@ -743,22 +864,23 @@ everything that belongs to the open one: its filters and its results.
   two where the results have little room: on a phone, and on a small laptop screen next to the
   filters.
 
-Example queries (7 December 2026):
+Example queries (11 December 2026; the documents are those of the index as far as it was
+filled, 290,000 of 338,000):
 
 | Query | Documents | Other tabs |
 | --- | --- | --- |
-| `batavia` | 188,154 | Persons 300, Places 25, Ships 92, Organisations 17, Concepts 10 |
-| `person:"Hendrick Swaardecroon"` | 131 | Persons 1, Polities & rulers 1, Ships 0; the others a dash |
-| `place:Batavia` | 184,373 | Persons 359, Places 25, Ships 12,830, Organisations 22, Conversions 71; Concepts a dash |
-| `polity:Siam` | 11,170 | Persons 45, Places 7, Polities & rulers 2; the others a dash |
-| `organisation:"Dutch East India Company"` | 17 | Ships 198, Organisations 2; the others a dash |
-| `concept:fluyt` | 0 | Ships 368, Concepts 1 |
-| `concept:watercraft` | 0 | Ships 9,502 (every ship with a type), Concepts 143 |
-| `profession:"Military occupations"` | 208,875 | Persons 357,461, Concepts 308 |
+| `batavia` | 163,094 | Persons 300, Places 25, Ships 92, Organisations 17, Concepts 10 |
+| `person:"Hendrick Swaardecroon"` | 122 | Persons 1, Polities & rulers 1, Ships 0; the others a dash |
+| `place:Batavia` | 160,109 | Persons 359, Places 25, Ships 12,830, Organisations 22, Conversions 71; Concepts a dash |
+| `polity:Siam` | 6 | Persons 45, Places 2, Polities & rulers 2; the others a dash |
+| `organisation:"Dutch East India Company"` | 1 | Ships 198, Organisations 2; the others a dash |
+| `concept:fluyt` | 29,003 | Ships 368, Concepts 1 |
+| `concept:watercraft` | 220,724 | Ships 9,502 (every ship with a type), Concepts 143 |
+| `profession:"Military occupations"` | 183,136 | Persons 357,461, Concepts 308 |
 | `concept:binna` | 0 | Concepts 1 |
-| `polity:"Arung Palakka"` | 0 | Polities & rulers 1 (Bone, by the name of a ruler) |
-| `doctype:letter` | 181,542 | Concepts 3 (*letter* and the two concepts below it); the others a dash |
-| `jan year:1700-1710` | 9,961 | Persons 13,532, Ships 3, Polities & rulers 1; Places and Concepts a dash |
+| `polity:"Arung Palakka"` | 1 | Places 1, Polities & rulers 1 (Bone, by the name of a ruler) |
+| `doctype:letter` | 159,921 | Concepts 3 (*letter* and the two concepts below it); the others a dash |
+| `jan year:1700-1710` | 6,049 | Persons 13,532, Ships 3, Polities & rulers 1; Places and Concepts a dash |
 
 ## The result list
 
@@ -780,24 +902,18 @@ it. A new search opens at its top.
 | Documents | The date of the document: "1734", "11 Feb 1694", or its first and last date | Its title | The number of scans and where it was sent from (point at that place, or click it, for its card, with the link to its full card). Below it: where it is in the archive, on one line (the archive and the volume, with "…" for the levels between them; point at the line to see all of it, or click it), and the snippets |
 | Persons | "active", and the years in which the sources say something of the person: 1684 to 1725. Mostly the years of an occupation or status, so when the person appears in the archive; a birth or death that is on record counts too. Not how long the person lived | The first name on record | Occupations, then statuses |
 | Places | – | Its name | The type of place, and the place it is part of: the one above it in the hierarchy of the places |
-| Ships | "active", and the first and the last year that its record and its voyages give (see below) | Its name | The type of ship |
+| Ships | "active", and the first and the last year that the index has of its record and its voyages (see below) | Its name | The type of ship |
 | Organisations | "active", and the years in which the sources say what kind of organisation it was, or what it was for | Its name | The type of organisation |
 | Polities & rulers | Years | Its name | The type of polity |
 | Conversions | Years | Its name | – |
 | Concepts | – | Its label | Its other labels, in every language: eight of them, then "+7" |
 
-- **The years of a ship** are the first and the last year of everything that its record dates
-  (when it was built, bought, hired or captured, the periods of its names, its wreck) and of
-  all its voyages: the *Meerhuizen* is "active 1714–1730", built in 1714 and wrecked in 1730.
-  They are read from the records of the ships on the page, so they appear a moment after the
-  list; until then, and when the records can't be read, a ship shows the years of the index.
-  A ship without any date has no years.
-- **The order and the Date filter of the Ships tab go by the dates of the index.** "Oldest
-  first", "Newest first", the Date filter and `year:` use those. Since 6 December the index has
-  the dates of the voyages too, and a date for 22,545 of the 23,395 ships (before: 1,425). For
-  about one ship in twenty it still lacks the last years that the record has: the *Naaldwijk*
-  is 1680–1681 in the index and 1680–1688 by its record. Such a ship can be a little out of
-  order, or missing from a period at its end. The years in the list are right.
+- **The years of a ship** are the first and the last year that the index has of it: the dates
+  of its record (when it was built, bought, hired or captured) and of its voyages. These are
+  the years that "Oldest first", "Newest first", the Date filter and `year:` go by, so a ship
+  is found in the years that its row shows. For about one ship in twenty the record has a
+  later last year than the index: the *Naaldwijk* shows 1680–1681, and its object card has
+  voyages until 1688. A ship without any date has no years.
 - **Empty stays empty.** A record without dates or types shows none; places and concepts have no
   dates at all. In the reference data 6% of the polities have a type.
 - **Three values at most** on the line, then "+2" for how many more there are. The object card
@@ -805,7 +921,10 @@ it. A new search opens at its top.
 - **A document shows its first three snippets**, in the order of its text, each with the scan it
   is on ("Scan 939"). They come a moment after the list. When a document has more, the line under
   them says how many, and how many hits they have together ("3 of 21 snippets · 24 hits"): a hit
-  is a marked word, a snippet can have more than one, and the viewer steps through the hits.
+  is a marked word, a snippet can have more than one, and the viewer steps through the hits of
+  the text. The two numbers can differ a little: the viewer counts a hit that runs over the end
+  of a line as two, and it does not mark the hits of the translation, which the number here
+  includes.
   "Show all" lists every snippet of the document in place; "Show fewer" goes back to three.
   (A document with more than 500 snippets still to show gets them in parts: "Show 500 more".)
   Click a snippet to open the document in the viewer at that place. See "Snippets" below.
@@ -860,9 +979,9 @@ A snippet is a piece of the text of a document that shows why the document match
   opens on (its other hits are yellow), for
   every kind of search: the words you typed and their spelling variants (`paard` also marks
   *paert*), what a wildcard or a `~` finds (`slav*` marks *slaven*, `timmerman~1` marks
-  *timmerma*), the mentions that a pill finds (`place:Batavia`, `ship:*`, `event:Payment`), and
-  both sides of a search for words near each other (`(place:Batavia event:Payment)~5` marks
-  *Batavia* and the word of the payment).
+  *timmerma*), the mentions that a pill finds (`place:Batavia`, `ship:*`, `event:Arriving`), and
+  both sides of a search for words near each other (`(place:Batavia event:Arriving)~5` marks
+  *Batavia* and the word of the arrival).
 - **A snippet is about 200 characters of the text (two lines on a wide screen), with the
   marked word in the middle**: as much
   text before it as after it, so that you can read what it is about. At the start or the end of
@@ -870,6 +989,12 @@ A snippet is a piece of the text of a document that shows why the document match
   snippet, in the middle of it as a group; a marked word further on has a snippet of its own.
   No text is in two snippets.
 - **Every snippet says on which scan it is** ("Scan 939"): the scan of its first marked word.
+- **A scan that two documents share.** A scan can have the end of one document and the start of
+  the next, and both documents then have the text of that scan. A word on it is found in both,
+  so the same passage is in two results. Its snippet says so behind the scan: "Scan 92 · also
+  in the next document" (or "the previous document", or "2 other documents" where more
+  documents are on one scan). One scan in thirty is shared so (133,723 of 4,387,349), and
+  always at the first or the last scan of a document.
 - **A passage is shown once.** The search index has the last part of many documents twice. A
   snippet from such a copy is the same passage as the one before it, so it is left out and not
   counted.
@@ -881,14 +1006,23 @@ A snippet is a piece of the text of a document that shows why the document match
   middle of the page, white with an orange bar before it, and a document that listed all its
   snippets lists them again. A document that you opened by its title has the bar before its
   title, as a result of any tab has (see "The result list").
+- **← Search results**, at the start of the bar under the viewer, before the scan navigation,
+  does the same from wherever you are in the viewer: after other scans, other hits or another
+  inventory number, where the back button of the browser would take as many steps. It is there
+  when you came to the viewer from a result of a search in this tab of the browser, and not in
+  a viewer that you opened by its address. On a phone it is the arrow alone, at the start of
+  the row with the scan number.
 
-Try `(place:Batavia event:Payment)~5`, `slav*` or `person:"Hendrick Swaardecroon"`, and click the
+Try `(place:Batavia event:Arriving)~5`, `slav*` or `person:"Hendrick Swaardecroon"`, and click the
 first snippet.
 
 **Translations.** Every document has an English translation, made by a language model and not
 checked: `translation:( … )` searches it, and the rest of the query searches the original. A
 document that matches in its translation shows those snippets first, and then every snippet says
 which text it is from: "English translation · scan 12" or "Original · scan 3". A snippet of the
+translation that runs from the end of one scan into the next has the scan of its marked word
+(until 12 December it had no scan). It has none only when the page of its text can't be found:
+the record of the document is not read in time, or has another text than the index. A snippet of the
 translation opens the viewer on its scan with the English translation next to it; the viewer
 does not mark the hit there. Any scan can be opened that way: add `?view=translation` to its
 address. Try `translation:((pepper cloves)~5) place:Batavia`, or `translation:(pepper) nagelen`
@@ -927,17 +1061,20 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
 
 | Tab | Filters |
 | --- | --- |
-| Documents | Date, Archive, Document type, Settlement, Language, Map |
-| Persons | Date, Place, Map, Occupation, Status, Identity, Relation, Polity |
-| Places | Place type, Place, Country, Map |
-| Ships | Date, Place, Map, Ship type, Owner, Voyage departure place, Voyage arrival place |
-| Organisations | Date, Place, Map, Organisation type |
-| Polities & rulers | Date, Place, Map, Polity type, Dynasty type, Dynasty, Ruler |
-| Conversions | Date, Place, Map, Unit, Commodity |
-| Concepts | Concept scheme, Broader concept, Collection |
+| Documents | Date, Archive, Document type, Settlement, Language, Settlement map |
+| Persons | Date, Place, Occupation, Status, Identity, Relation, Polity, Place map |
+| Places | Place type, Region, Country, Place map |
+| Ships | Date, Any place, Voyage departure place, Voyage arrival place, Ship type, Owner, Place map |
+| Organisations | Date, Place, Organisation type, Place map |
+| Polities & rulers | Date, Place, Polity type, Dynasty type, Dynasty, Ruler, Place map |
+| Conversions | Date, Place, Unit, Commodity, Place map |
+| Concepts | Concept scheme, Collection |
 
 - **Tick a value** to keep only the results with that value. The number behind a value is how
   many results it has, for the query and the other filters.
+- **Status on the Persons tab is the index as it is**: the reference data gives every
+  occupation of a person as a status too (*active as*, the ranks), so most of its values are
+  occupations; the statuses themselves are under *status*.
 - **Two values of one filter are alternatives**: place *Semarang* and *Sumbawa* finds the ships
   with either. **Two filters narrow each other down**: place *Makassar* and an owner finds the
   ships of that owner with Makassar among their places.
@@ -966,24 +1103,56 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
   below; its chip above the results reads "steward, not further specified". When every row below
   a level is ticked, the level is ticked, and the other way round. A level with only some rows
   ticked shows a dash.
-- **On the Concepts tab** the thesaurus itself is two filters. *Concept scheme* lists the
-  schemes, each with the concepts that are in it. *Broader concept* is the tree of the thesaurus:
-  the concepts that have concepts below them, from the top concepts down. A concept can be in
-  more than one scheme, and below a top concept of another scheme than its own; tick a scheme to
-  see the tree of its concepts.
-- **Place, on the Places tab**, has the places that a place has to do with in the reference
-  data. Mostly those are the places it lies in: tick *Maluku* for the places of Maluku. An
+- **On the Concepts tab** the thesaurus itself is one filter, *Concept scheme*: a tree from the
+  schemes down. A scheme (*Occupations*, *Commodities*, *Place types*) opens to its top concepts
+  (*occupations by activity group*, *rank*), and those to the concepts that have concepts below
+  them. Tick a scheme for every concept that is in it, or a level for the concepts below it. A
+  scheme with one top concept opens to what is below that concept: *Commodities* has no row
+  *commodities*. A top concept that is in two schemes is under both (*built environment* under
+  *Place types* and under *Necessary Reunions Places*), with the same concepts below it, and is
+  ticked in both. Until 11 December 2026 these were two filters, *Concept scheme* and *Broader
+  concept*; an address with a tick of either still works.
+- **Any place, on the Ships tab**, is every place in the record of a ship, in any role: where
+  it was built, rebuilt, bought, hired or lost, the place of its owner (a ship of the chamber
+  of Enkhuizen has Enkhuizen), and where its voyages started and ended. The two filters after
+  it are the voyages alone. Its + writes `place:`, which means the same on this tab. On the
+  other tabs the filter is called Place: there no other filter of places is next to it.
+- **Region, on the Places tab** (called Place until 12 December), has the places that a place
+  has to do with in the reference data. Mostly those are the places it lies in: tick *Maluku*
+  for the places of Maluku. An
   island is also listed under its villages, and a town under its forts. The line "part of …" of
   a result has only the place it lies in.
-- **The globe** (Map) is the last of the filters of every tab whose records have places. It has a
-  dot for every place of the results. Drag to turn it,
+- **What you click stays where it is.** A tick or a click on the globe filters the results, and
+  the other filters then get other values and other heights. The list of the filters scrolls
+  along, so that the value or the globe stays under the pointer (since 12 December; before, the
+  globe went up or down with the filters above it, and in Safari out of view).
+- **The globe** is the last of the filters of every tab whose records have places. It is named
+  after its dots: **Settlement map** on the Documents tab, where a dot is a settlement that
+  documents were sent from, and **Place map** on the other tabs (both were "Map" until 12
+  December). It has a dot for every place of the results, with every filter that is on: the
+  globe says where these results are. **The size of a dot says how many results the place
+  has**: the persons, ships or other records of that place and the places within it, and on the
+  Documents tab the documents of a settlement. The largest dot is the place with the most; a
+  region, which has everything within it, is a large dot. Where dots lie over each other, the
+  smallest under the pointer is the one that you point at and click. Drag to turn it,
   scroll to zoom; the pointer on a dot shows the small card of the place, as a place in a text
   of the viewer has it: its name, and its other names once its record is read. Move the pointer
-  onto the card and click its title or its arrow for the full card of the place. **A click on a
-  dot filters on that
-  place**: on the Places tab the list shows that place, on the other tabs the persons, ships or
-  other records with that place or a place within it, as a tick in the Place filter does. The
-  filter is among the chips; remove it there.
+  onto the card and click its title or its arrow for the full card of the place.
+- **A click on a dot adds its place to the filter**, as a tick in the Place filter does (Any
+  place on the Ships tab, Settlement on the Documents tab). **A selected dot is white with a
+  dark ring; a click on it takes its place out again.** On the Places tab the list shows the
+  selected places, on the other tabs the persons, ships or other records with one of them or a
+  place within it. Each selected place is among the chips, and can be removed there too.
+  (Until 12 December a click was that one place alone, and dropped the places that were
+  ticked.)
+- **The globe follows the results.** After a click on *Jakarta* on the Ships tab it has the
+  places of the ships of Jakarta: Jakarta itself, white, and the other places of those ships.
+  A click on one of those adds it: **two selected places are alternatives**, as two ticks of
+  any filter are, so the list then has the ships of either place and the globe the places of
+  all of them. For the ships that have **both** places, write the two in the search bar
+  (`place:Jakarta place:Texel`; the + of a row of the filter writes the pill): terms in the
+  bar all have to apply. The card of the dot under the pointer lies over the dots right next to
+  it: move the pointer off the card to click one of those.
 - **A small tree is open**: one with at most fifteen items, as after a narrow search. A large
   tree is closed until you open it.
 - **Hold the pointer on a value to see its card**, next to the filters: what the data says about
@@ -1019,11 +1188,12 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
 
 ### Add to search
 
-Every value of every filter has a **+** behind its number. Hold the pointer on it: a tooltip shows the term that
+Every value of a filter has a **+** behind its number, but for what the search bar has no
+field for: the two filters of the voyages of a ship, Country, a scheme and Collection (below). Hold the pointer on it: a tooltip shows the term that
 a click adds, in the colour that the search bar will show it in ("Adds Utrecht to the search bar, as place:", or
 "Adds year:1700-1710 to the search bar"), the + turns white, and the search bar lights up,
 because that is where the term goes. It
-writes the value in the search bar as a pill, empties that filter, and searches again: you get as many results as the number behind the value says (a `concept:` pill can find more, see below). Use it to combine a value with the rest of the query
+writes the value in the search bar as a pill, empties that filter, and searches again: you get as many results as the number behind the value says (not always: the pill searches a field, which can be about more than the filter is, see below; the tooltip of the + says so). Use it to combine a value with the rest of the query
 language (`OR`, `NOT`, `( … )~5`), or to keep it when you go to another tab: a filter is only for
 its own tab, a pill is searched on every tab.
 
@@ -1035,16 +1205,18 @@ its own tab, a pill is searched on every tab.
 | Settlement | `settlement:Ternate` |
 | Language | `language:French` |
 | Occupation, Status, Identity | A `profession:`, `status:` or `identity:` pill |
-| Relation; the types of places, ships, organisations and polities; Unit and Commodity; Broader concept | A `concept:` pill |
-| Place, Voyage departure place, Voyage arrival place | A `place:` pill |
-| Country (Places tab) | `country:Indonesia` |
-| Concept scheme, Collection (Concepts tab) | A `scheme:` or a `collection:` pill |
+| Relation; the types of places, ships, organisations and polities; Unit and Commodity; a concept below a scheme (Concepts tab) | A `concept:` pill |
+| Place | A `place:` pill |
 | Owner | A `person:` or an `organisation:` pill |
 | Ruler | A `person:` pill |
 | Polity (of a person), Dynasty | `polity:"…"` |
 
-- The pill is the thing itself, so it can find more than the filter did: *Voyage departure
-  place: Texel* becomes `place:Texel`, the ships with Texel as any of their places. The pill of a
+- **Voyage departure place and Voyage arrival place have no +** (since 12 December). The
+  search bar has no field for a place as the start or the end of a voyage: `place:` is a place
+  of a ship in any role, so the + of *Voyage departure place: Enkhuizen* (1 ship) found the 120
+  ships with Enkhuizen among their places. Tick the value to filter the ships; for the place in
+  any role, use the + of the filter Any place.
+- The pill is the thing itself, so it can find more than the filter did. The pill of a
   level of a tree finds what the level does: the concept and everything below it. A `concept:`
   pill looks in every field of concepts of a tab, so from Unit or Commodity it also finds the
   conversions with that concept as the other of the two, and from Relation the persons with it as
@@ -1053,16 +1225,17 @@ its own tab, a pill is searched on every tab.
 - "not further specified" is the one row without a +: a pill of a concept is always the concept
   with everything below it, and the + of the level above the row adds that. The globe has none
   either: click a dot to filter on its place.
-- **Place on the Places tab** adds a `place:` pill, which is there the place with the places
-  within it: as many as the row says.
+- **Region on the Places tab** adds a `place:` pill, which is there the place with the places
+  within it. That can be a few more or fewer than the row says: a row counts the places
+  that name it in the ways to them, the pill the place with the places within it.
 - **A place outside the gazetteer** (*Stockholm*, the birthplace of 7,244 persons) has a pill
   too. It has no record, so its pill holds its address at GeoNames, which is how the records
-  name it: the persons, ships and other records with that place are found. In the documents it
-  is searched by its name inside a tagged place, as a typed `place:Stockholm` is; the pill has
-  no card of a record.
-- **Country, Concept scheme and Collection** write a field that only their own tab searches
-  (`country:`, `scheme:`, `collection:`). The other tabs, the documents too, then show a dash:
-  a country is known of places, not of documents or persons.
+  name it: the persons, ships and other records with that place are found. No text is linked to
+  it, so the Documents tab finds nothing for it, and a line above the tabs says so and gives
+  its name as words (`place:Stockholm`); the pill has no card of a record.
+- **Country, the schemes of Concept scheme, and Collection have no +** (since 12 December):
+  they are known of the records of one tab alone, and the search bar has no field for that. A
+  concept below a scheme has its +, as before. Tick the value to filter.
 - The back button returns to the search before the +.
 - The + adds to the query as it was last searched. Text that you typed in the bar after that and
   did not search is replaced; undo brings it back.
@@ -1078,8 +1251,8 @@ Good to know:
   counted with each of them, and found by each (`settlement:Jambi` also finds the documents of
   Batavia and Jambi together). It is a list and not a tree of places: in the hierarchy of the
   places no two settlements are below the same place.
-- On the Documents tab the Map shows the settlements: a circle per settlement, as large as its
-  number of documents for the search. A click on a circle is the Settlement filter. Only the
+- On the Documents tab the Settlement map shows the settlements: a circle per settlement, as large as its
+  number of documents for the search. A click on a circle is a tick in the Settlement filter. Only the
   side of the globe that you see takes the pointer: turn the globe to reach the other places.
 - Language lists the languages of the documents by their English names. A document can have more
   than one, so the numbers add up to more than the number of documents.
@@ -1099,7 +1272,9 @@ Example filters (7 December 2026):
 ## Query expansion
 
 A plain word is also searched in its spelling variants: *paard* also finds *paerd*,
-*peerd* and *paart*. The line under the search bar says so, at its end: "Also searching variants of **paard** +29",
+*peerd* and *paart*. The variants are those of the expansion service (kweepeer), and now and
+then one is another word (*comen* for *koopman*): the line under the bar calls them variants,
+and the list shows each, to untick. The line under the search bar says so, at its end: "Also searching variants of **paard** +29",
 with for each word the number of variants that are searched.
 
 - **Show variants** opens a list of every word with its variants, per method, under that line,
@@ -1182,7 +1357,8 @@ sideways.
   The line under the tabs names what the open tab shows ("1–10 of 92 ships").
 - **A result** shows of its place in the archive only the volume; tap that line for all of it.
 - **The globe** of the filters turns with one finger and zooms with two (pinch).
-- **Tap a pill** for its card, and a snippet to open the document in the viewer.
+- **Tap a pill** for its card, and a snippet to open the document in the viewer. The arrow at
+  the start of the row with the scan number leads back to the results.
 - The cards of the values of a filter need a pointer; on a phone, open the object card from a
   result.
 
@@ -1197,9 +1373,10 @@ inside a part the arrow keys move.
 | The search bar | See the keys under "The search bar" | The text box "Search the archives", described by the sentence under it; the messages about the query are read out when they appear |
 | The + menu | See the keys under "The + menu" | A toolbar; the line under the items is the description of the item that has the focus |
 | Suggestions | ↓ ↑, Enter or Tab, → ←, Escape | A list of options in groups; a line of a tree says its level |
-| Tabs | ← →, Enter | A list of tabs, each named with its name and its count, also where the screen shows only an icon; a tab that can't search the query is described by the reason |
+| Tabs | ← →, Enter. A tab that is not open shows its name and count in a tooltip while it has the focus; Escape closes it | A list of tabs, each named with its name and its count, also where the screen shows only an icon; a tab that can't search the query is described by the reason |
 | Results | Tab, Enter. Back from the viewer or an object card, the focus is on the snippet or the title that you opened | A list; each title is a heading and a link. How many results a search has ("1–10 of 92 ships"), that it has none, and why a tab is not searched are read out when they appear. The snippet or title that you come back to is the current one of the list |
-| Filters | Tab to the heading of a filter (Enter or Space opens and closes it) and on to its values. ↓ ↑ go through the values, and Space ticks the one that has the focus. → opens a level, and → again goes to the checkbox of the value and on to its +; ← goes back, and closes the level | Each filter is a button that opens a group of checkboxes; a row says whether it is ticked. A bar of the date histogram is named by its years and its number of results, the two ends of the slider are "From year" and "To year", and the × of a chip says which filter it removes |
+| Filters | Tab to the heading of a filter (Enter or Space opens and closes it) and on to its values. ↓ ↑ go through the values, and Space ticks the one that has the focus. → opens a level, and → again goes to the checkbox of the value and on to its +; ← goes back, and closes the level | Each filter is a button that opens a group of checkboxes; a row says its value, its number of results ("Dutch, 92,780 results") and whether it is ticked. A bar of the date histogram is named by its years and its number of results, the two ends of the slider are "From year" and "To year", and the × of a chip says which filter it removes |
+| The viewer | Tab: the first stops are **Back to search results** (when you came from a result; Enter goes back to it), **Skip to the scan navigation** and **Skip to the next search hit** (when the search has hits in the viewer). Each shows while it has the focus. Enter on a skip puts the focus on that control of the bottom bar: Enter again is the next hit, Tab goes on in the bar | Three links at the start of the viewer; the bottom bar has the same controls |
 | Pages and order | Tab, ← →, Enter; in the number of the page: type a number and Enter. On another page the focus is at the top of the list | "Pages of results" with "First page", "Previous page", "Current page number, 1 to 9", "Next page" and "Last page"; "Order of the results", "Results per page" |
 | The date | Tab to a bar, Enter or Space | Each bar is a button named by its years and its number of results; pressing it selects its years |
 
@@ -1212,12 +1389,19 @@ inside a part the arrow keys move.
   control finds it by what it shows ("NL-HaNA 1.04.02", or the volume).
 - In the high contrast of the system (forced colours) the open tab, the chosen order, a ticked
   filter and a pill keep a mark that shows.
-- With the page zoomed in to 200% nothing is cut off. At 400% the card of a pill scrolls, and the
-  orders above the results go on two lines.
+- With the page zoomed in to 200% nothing is cut off. At 400% the card of a pill scrolls, the
+  orders above the results go on two lines, and the search bar and the tabs scroll away with the
+  page: they would fill the view.
+- When a button goes away as you press it (the × of a chip, "Show fewer", "Try again"), the next
+  Tab goes on from where it was.
 - The search bar has a ring around it while the cursor is in it, as every other control has.
 - Not there yet: a screen reader is not told that a pill can be opened (Alt+↓ next to it), the
   cards of the values of a filter need a pointer, the nine bars of the date histogram are nine
-  stops for Tab, and after "Try again" the focus has to be brought back with Tab. Escape clears
+  stops for Tab, and in the viewer the text of the scan is not reached with Tab going forward:
+  a tag in the sidebar or the first tagged word of the scan opens a card, and after the last
+  link of that card the focus is lost and Tab starts again at the top of the page. The bottom
+  bar, which comes after the text, is reached with the links at the start of the viewer (the
+  table above), or with Shift+Tab from the top of the page. Escape clears
   the bar when no list of suggestions is open, also when the list is still on its way; undo
   brings the query back.
 
@@ -1232,9 +1416,12 @@ longer than ten seconds without a message.
 | A dash as the count of a tab | That tab can't search this query: a part of it is not about its records | Hold the pointer on the tab, or open it, to read why |
 | A red line under a part of the query, and a message under the bar | An error in the query. It is not searched; the results of the search before stay | Correct it: see "Mistakes in a query" |
 | An orange line, and a message marked "Note" | The query is searched, in the way the note says | Nothing, unless you meant something else |
+| A line above the tabs: "“Stockholm” has no record of its own, so no text is linked to it. For its name as words, write place:Stockholm." | A place that you added from the Place filter of another tab is a place of GeoNames that the gazetteer does not have. The other tabs find the records that name it; no text is linked to it, so the Documents tab finds nothing, and does not search its name instead | Search its name as words, as the line says |
+| A line above the tabs: "“voyage” is not a field; “retour” is searched as text." | The query has a picked suggestion of a type that is no field (from an old link). Its label is searched as words | Nothing, or pick it again from the suggestions |
 | "This query has an error, so it is not searched. Correct it in the search bar and press Enter." | The address of the page has a query with an error | Correct it in the bar |
 | "This wildcard is too broad to search quickly; add more letters." or "This search takes too long. Make it more specific, for example with a year or an extra word." | The search server worked on the search for eight seconds and stopped | Change the search as the message says. "Try again" searches the same again |
-| "This search is too large for the search server. Pick a narrower concept, or search with fewer words or spelling variants." | The search holds more than the search server takes in one request at the moment. One search is known to: the top group of the occupations, *occupations by activity group*, on the Documents tab, where each of the 600 occupations below it is searched in the text. Very many words with all their spelling variants could too | Pick a group or a concept below it, or use fewer words. The tabs with records search such a group as one value: they show their results, and the Documents tab has "?" as its count |
+| "This search is too large for the search server. Pick a narrower concept, or search with fewer words or spelling variants." | The search holds more than the search server takes in one request (1 MB). No search is known to be that large since 11 December 2026; from 9 to 11 December the server took 10,000 bytes, and the largest groups of concepts did not fit | Pick a group or a concept below it, or use fewer words. The tabs with records search such a group as one value: they show their results, and the Documents tab has "?" as its count |
+| "“pieter” is the name of 46,373 records: more than the 300 that a search looks up. Write more of it, or pick one from the suggestions." | A name that you typed after a field is looked up in the reference data (the ships of the persons called Pieter; the polities called so), and more records have it than a search looks up: 300 records, 1,000 concepts. The tab does not show the results of a part of them | Write more of the name (`person:"Pieter Alexandersz"`), or pick the record |
 | "No answer within ten seconds." | The page asked, asked again, and after ten seconds stopped waiting: the network or the server is slow or down | "Try again", right behind the message |
 | "This search could not be run. Check the query, or try again." | The server answered with an error, or the request did not reach it three times in a row: also when your own connection is gone | "Try again", once the connection is back; when it keeps failing, try a simpler query |
 | "This filter could not be loaded.", "The number of results per tab could not be loaded.", "The snippets of this document could not be loaded." | That part of the page failed; the other parts are there | "Try again" in that part |
@@ -1253,7 +1440,8 @@ shown at once.
 
 The portal keeps the searches that are run, to learn what people look for and what the search
 does not find yet: the text of the search bar, the tab, the number of results, whether a filter
-was on (not which one), and the time to the minute. It keeps nothing that says who searched: no
+was on (not which one), and the hour in which it was run (since 12 December 2026; the minute
+before that). It keeps nothing that says who searched: no
 address, browser, cookie or account, and no other part of the address of the page. Another
 page, order, filter or tab of the same search is not kept again. The searches are kept in the
 order in which they were run: when few people search, searches right after each other are
@@ -1270,19 +1458,21 @@ Collected from the sections above, with what causes it.
 
 | What | Why | See |
 | --- | --- | --- |
-| Find the documents of the top group of the occupations (*occupations by activity group*) | The search server takes small requests only at the moment, and this search names some 600 occupations. The groups below it are found, and so are the persons of the top group | When something goes wrong |
 | Find a region of the place hierarchy by its name (`place:"Central Java"`) | The regions have no names to search in the index yet; their filter and its + do find them | Tabs |
 | Find a word of a translation in its other forms (*peppers* for *pepper*) | The index holds the words of the translations as they are written; use a wildcard, `translation:(pepper*)` | Snippets |
 | See the hit of a translation snippet marked in the viewer | The translation view of the viewer shows the text without marks | Snippets |
 | Search the headers or the margins of a page separately | Not part of the search: `header:` and `margin:` are not fields, and are searched as text with a note | Mistakes in a query |
-| Find a tagged person, ship or organisation by its record, as a place is | Only places have the id of their record in the text. A picked person, ship or organisation is found by every spelling of its record | Fields |
-| Find a polity as such in the text | Polities are not tagged; `polity:` finds place mentions with a name of the polity | Fields |
-| Tell ships from other objects | The text has one kind of annotation for everything that people made | Fields |
-| Find events of *Coercion, control, punishment* | The index has the 28 event types of an earlier version of the event ontology; this category has none of them | Fields |
+| Find a mention of a person, ship or organisation that the data has not linked to its record, by picking the record | A picked record is the mentions that are linked to it, as on its object card. The name where it is not linked is a search by name: `person:"…"`, which the card of the pill offers | Fields |
+| Find a polity by its name as words with `polity:` | The texts have no class for polities and few words are linked to one. `polity:` is the linked words; the name as words is `organisation:` or `place:` | Fields |
+| Search by a quantity or a date that is tagged in the text | The texts tag quantities of commodities and dates as classes of their own; the search has no field for them yet | Fields |
+| Find 481 of the ships of the Leenstra data by picking them (*Krab*, `leenstra_ship0989`) | Their records have a number of four digits (`0989`) and the texts are linked to the number without its zeros (`989`): the pill searches the id of the record, which no text has. Some 8,500 documents are linked so. `personId:leenstra_ship989` does not find them either; for the indexing | Fields |
+| Find a person that the text links to but that has no record (`GM_Femke_…`, `Madison_persons_…`) | The text is linked to ids that the index of the persons doesn't have | Fields |
 | Operators in small letters | `and`, `or` and `not` are words; the bar says so where one stands between two terms | The query language at a glance |
 | Suggest words of the text itself | The suggestions are the names of the reference data; `perzie` does not find *Perzië* | Suggestions |
 | Sort by name | The index does not hold the names in a way that can be sorted | The result list |
 | Page beyond the 10,000th result | As far as the search server pages; narrow the search down | The result list |
-| Order or filter the ships by all their dates | The index has the dates of the voyages since 6 December, but not every last year of a ship (about one ship in twenty); the years in the list are read from the records | The result list |
+| See every year of a ship in the list | The index has the dates of the voyages since 6 December, but not every last year of a ship (about one ship in twenty). The list shows the years of the index, which its order and its Date filter go by; the object card of the ship has all of them | The result list |
 | Open every snippet on the right scan | For some documents of inventory numbers 1584 to 2041 the data that places a text on its scans is wrong | Snippets |
+| Reach the text of a scan in the viewer with Tab going forward | The focus is lost after the card of a tag in the sidebar or of the first tagged word of the scan (the viewer's). The scan navigation, the search hits and the way back have links at the start of the viewer | Keyboard and screen reader |
+| Add a voyage place of a ship, a country, a scheme or a collection to the search bar | No field is about what one tab alone holds: these filters have no + | Add to search |
 | Show the card of a filter value without a pointer | The card opens under the pointer | Filters |

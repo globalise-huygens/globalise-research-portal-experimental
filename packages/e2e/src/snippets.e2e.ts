@@ -31,8 +31,16 @@ describe('snippets', () => {
     it('marks every word of a query', async ({ page }) => {
       await searchFor(page, 'peper nagelen');
 
-      await expect(marks(page).filter({ hasText: /peper/i }).first()).toBeVisible();
-      await expect(marks(page).filter({ hasText: /nagelen/i }).first()).toBeVisible();
+      // The snippets of a result come when it is in view, and are its first passages: a word of
+      // the query can be marked in a result further down only
+      const marked = new Set<string>();
+      for (const result of await results(page).all()) {
+        await result.scrollIntoViewIfNeeded();
+        await expect(result.locator('ul[aria-busy="true"]')).toHaveCount(0);
+        (await result.locator('mark').allInnerTexts()).forEach((word) => marked.add(word.toLowerCase()));
+      }
+      expect([...marked].some((word) => word.includes('peper'))).toBe(true);
+      expect([...marked].some((word) => word.includes('nagelen'))).toBe(true);
     });
 
     it('marks the words that a wildcard finds', async ({ page }) => {
@@ -67,11 +75,11 @@ describe('snippets', () => {
     });
 
     it('marks both sides of a proximity search', async ({ page }) => {
-      await searchFor(page, '(place:Batavia event:Payment)~5');
+      await searchFor(page, '(place:Batavia event:Arriving)~5');
       const first = results(page).first();
 
       await expect(first.getByTestId('snippet')).toHaveCount(3);
-      // Batavia, and next to it the word of a payment
+      // Batavia, and next to it the word of an arrival
       await expect(first.locator('mark').filter({ hasText: /^batavia$/i }).first()).toBeVisible();
       await expect(first.locator('mark').filter({ hasNotText: /batavia/i }).first()).toBeVisible();
     });
@@ -99,7 +107,7 @@ describe('snippets', () => {
     });
 
     it('shows the text of a snippet without colours for its annotations', async ({ page }) => {
-      await searchFor(page, '(place:Batavia event:Payment)~5');
+      await searchFor(page, '(place:Batavia event:Arriving)~5');
 
       await expect(snippets(page).first()).toBeVisible();
       await expect(snippets(page).locator('[data-presentation-family]')).toHaveCount(0);
@@ -112,8 +120,31 @@ describe('snippets', () => {
       expect(await page.content()).not.toContain('_hit_term');
     });
 
+    // Lodewijk, 12 December: a hit on a scan where one document ends and the next starts is in
+    // both results, as it should be; the two snippets say that their scan is in the other one too
+    it('says of a snippet on a scan that two documents share that the scan is also in the other document', async ({ page }) => {
+      // Scan 92 of inventory 1763 is the last of one document and the first of the next
+      await searchFor(page, 'krankbesoeker "van der Stad" inventory:1763');
+      await expect(results(page)).toHaveCount(2);
+      const scans = page.getByTestId('snippet-scan');
+      await expect(scans).toHaveCount(2);
+
+      // In the order of the list, whichever of the two comes first
+      const notes = await scans.allInnerTexts();
+      expect([...notes].sort()).toEqual(['Scan 92 · also in the next document', 'Scan 92 · also in the previous document']);
+      // The same passage in both
+      const [first, second] = await snippets(page).locator('> span:last-child').allInnerTexts();
+      expect(first).toContain('krankbesoeker');
+      expect(first).toBe(second);
+    });
+
+    it('says nothing after the scan of a snippet that is in one document alone', async ({ page }) => {
+      await searchFor(page, '"prins eugenius"');
+      await expect(page.getByTestId('snippet-scan').first()).toHaveText(/^Scan \d+$/);
+    });
+
     it('says on which scan every snippet is', async ({ page }) => {
-      await searchFor(page, '(place:Batavia event:Payment)~5');
+      await searchFor(page, '(place:Batavia event:Arriving)~5');
       const first = results(page).first();
 
       await expect(first.getByTestId('snippet')).toHaveCount(3);
@@ -139,12 +170,13 @@ describe('snippets', () => {
     'person:"Hendrick Swaardecroon"',
     'title:missive peper',
     'ship:*',
-    'event:Payment',
+    'event:Arriving',
     'event:"Movement & transport"',
     'peper year:1680',
     'peper year:1680-1690',
-    '(place:Batavia event:Payment)~5',
-    '(slaa* OR slav* place:*javaans*)~5',
+    '(place:Batavia event:Arriving)~5',
+    // *javaans* is a word that is derived from the name of a place: `origin:`, not `place:`
+    '(slaa* OR slav* origin:*javaans*)~5',
     'batavia NOT IN place:*',
     'batavia NOT IN place',
     'occupation:koopman',

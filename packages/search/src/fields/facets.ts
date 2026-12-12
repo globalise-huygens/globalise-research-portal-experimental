@@ -7,9 +7,11 @@ type FacetBase = {
   label: string;
   // The field of the query language that "add to search" writes a value as: `status` for
   // `status:"…"`. Or `byRecordType`, for values that are records of more than one type. Without
-  // it, the values can't be added to the search: no field of the query language asks for them.
-  // Every facet has one since 8 December (Lodewijk: a + everywhere)
+  // it, the values can't be added to the search: no field of the query language asks for them
+  // (the voyage places of a ship, the country of a place, the collection of a concept)
   pill?: string;
+  // The keys of facets that this one took the place of: a link with one of them selects this one
+  formerKeys?: readonly string[];
 };
 
 /** A period in years. The index holds dates: the first in `start`, the last in `end` */
@@ -68,6 +70,12 @@ export type RecordTreeFacet = FacetBase & {
   // The values are the results themselves (the concepts of the Concepts tab): the tree has the
   // levels above them only, and a level has no row for itself
   ofResults?: boolean;
+  // What the tops of the tree are in, which is no record of the tree itself: the schemes of the
+  // thesaurus, each with its top concepts. `field` has the groups of a result. A group is the
+  // first level of the tree: its value is its id, and the value of a level below it is its id
+  // before the way to that level (`group|a|b`). A group can't be added to the search: it is no
+  // concept, and the search bar has no field for it. Only for a tree of the results themselves
+  groups?: { field: string };
 };
 
 export type FacetDefinition = RangeFacet | HierarchyFacet | TermsFacet | RecordTreeFacet;
@@ -131,24 +139,34 @@ export const tabFacets: Record<Tab, readonly FacetDefinition[]> = {
   places: [
     { type: 'recordTree', key: 'type', label: 'Place type', field: 'placeClassification.tree', pill: 'concept' },
     // The places that a place has to do with, mostly the ones it is part of, each under the places
-    // that it is part of itself. Called "Place", as on the other tabs (Lodewijk, 7 December); its
-    // key is from when it was "Part of". A picked `place:` on this tab is the place with the
-    // places within it (fields/fieldRegistry.ts), which is what a row of this filter is
-    { type: 'recordTree', key: 'part_of', label: 'Place', field: 'place.tree', pill: 'place' },
-    // The name of the country of today that the place is in
-    { type: 'terms', key: 'country', label: 'Country', field: 'placeCountry', values: 'names', pill: 'country' },
+    // that it is part of itself. Called "Region" (Lodewijk, 12 December; "Place" since 7 December,
+    // "Part of" before, which its key is from): next to the places themselves it is what they lie
+    // in. A picked `place:` on this tab is the place with the places within it
+    // (fields/fieldRegistry.ts), which is what a row of this filter is
+    { type: 'recordTree', key: 'part_of', label: 'Region', field: 'place.tree', pill: 'place' },
+    // The name of the country of today that the place is in. Without a +: the search bar has no
+    // field for what one tab alone holds (`country:`, `scheme:` and `collection:` were such
+    // fields until 12 December; Lodewijk had them taken away)
+    { type: 'terms', key: 'country', label: 'Country', field: 'placeCountry', values: 'names' },
     // The place itself: a dot of the globe. `id` is the address of a record. Its chip reads as
     // that of the filter above: both say which places
     { type: 'terms', key: 'place', label: 'Place', field: 'id', values: 'records', hidden: true },
   ],
   ships: [
     recordDate,
-    recordPlace,
+    // The three filters of places together (Lodewijk, 12 December). The first is every place of
+    // the record of a ship, in any role: where it was built, bought, hired or lost, the place of
+    // its owner, and where its voyages started and ended. Next to the two of the voyages "Place"
+    // read as a third kind of place, so here it is "Any place"
+    { ...recordPlace, label: 'Any place' },
+    // Without a +: no field of the search bar is a place as the departure or the arrival of a
+    // voyage. `place:` is a place of a ship in any role, which found 120 ships where the row of
+    // Enkhuizen counted 1 (decision 415; Lodewijk, 12 December)
+    { type: 'recordTree', key: 'departure', label: 'Voyage departure place', field: 'shipDeparture.tree' },
+    { type: 'recordTree', key: 'arrival', label: 'Voyage arrival place', field: 'shipArrival.tree' },
     { type: 'recordTree', key: 'type', label: 'Ship type', field: 'shipClassification.tree', pill: 'concept' },
     // A ship is owned by a person or by an organisation
     { type: 'terms', key: 'owner', label: 'Owner', field: 'shipOwner', values: 'records', pill: byRecordType },
-    { type: 'recordTree', key: 'departure', label: 'Voyage departure place', field: 'shipDeparture.tree', pill: 'place' },
-    { type: 'recordTree', key: 'arrival', label: 'Voyage arrival place', field: 'shipArrival.tree', pill: 'place' },
   ],
   organisations: [
     recordDate,
@@ -164,13 +182,16 @@ export const tabFacets: Record<Tab, readonly FacetDefinition[]> = {
     { type: 'terms', key: 'ruler', label: 'Ruler', field: 'polityRuler', values: 'records', pill: 'person' },
   ],
   concepts: [
-    // A scheme is no concept: it has a field of its own. The ways of the index start at a top
-    // concept, not at its scheme, and a concept is in schemes of its own: so the schemes are a list
-    { type: 'terms', key: 'scheme', label: 'Concept scheme', field: 'conceptScheme.tree', values: 'schemes', pill: 'scheme' },
-    // The thesaurus itself: the concepts that have concepts below them
-    { type: 'recordTree', key: 'broader', label: 'Broader concept', field: 'conceptPath.tree', pill: 'concept', ofResults: true },
-    // A collection is no concept either
-    { type: 'terms', key: 'collection', label: 'Collection', field: 'conceptCollection', values: 'schemes', pill: 'collection' },
+    // The thesaurus itself, from its schemes down: a scheme, its top concepts, and the concepts
+    // that have concepts below them. A scheme is no concept: the ways of the index start at a top
+    // concept, and a field of its own says which schemes a concept is in. These were two filters,
+    // "Concept scheme" (a list) and "Broader concept" (the tree), until 11 December 2026
+    {
+      type: 'recordTree', key: 'scheme', label: 'Concept scheme', field: 'conceptPath.tree', pill: 'concept', ofResults: true,
+      groups: { field: 'conceptScheme.tree' }, formerKeys: ['broader'],
+    },
+    // A collection is no concept either. Without a +, as a scheme
+    { type: 'terms', key: 'collection', label: 'Collection', field: 'conceptCollection', values: 'schemes' },
   ],
   conversions: [
     recordDate,
@@ -197,4 +218,10 @@ export function toStateKey(tab: Tab, facet: FacetDefinition): string {
 /** Every facet of every tab by its key in the url; a shared facet once */
 export const facetsByStateKey: ReadonlyMap<string, FacetDefinition> = new Map(
   tabs.flatMap((tab) => tabFacets[tab].map((facet) => [toStateKey(tab, facet), facet] as const)),
+);
+
+/** The key in the url of the facet that took the place of another one, by the key of that one */
+export const stateKeysOfFormer: ReadonlyMap<string, string> = new Map(
+  tabs.flatMap((tab) => tabFacets[tab].flatMap((facet) =>
+    (facet.formerKeys ?? []).map((former) => [toStateKey(tab, { ...facet, key: former }), toStateKey(tab, facet)] as const))),
 );

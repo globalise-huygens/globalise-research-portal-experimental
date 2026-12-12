@@ -65,6 +65,8 @@ export default tseslint.config(
       '@stylistic/comma-dangle': ['error', 'always-multiline'],
       '@stylistic/indent': ['error', 2, { SwitchCase: 1 }],
       '@stylistic/arrow-parens': ['error', 'always'],
+      // Deprecated since @stylistic 6 for `list-style`, which also checks the line breaks inside
+      // every pair of brackets: 951 places in this repo. Kept until the dev team chooses a style
       '@stylistic/object-curly-spacing': ['error', 'always'],
       'unused-imports/no-unused-imports': 'error',
       '@typescript-eslint/no-unused-vars': ['error', {

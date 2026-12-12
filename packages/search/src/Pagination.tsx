@@ -20,8 +20,15 @@ type PaginationProps = {
  */
 export default function Pagination({ page, lastPage, pageSize, onPage, onPageSize }: PaginationProps) {
   const sizeLabelId = useId();
-  // A page from a url can be beyond the last one: from there every button leads to a page that is there
-  const open = (opened: number) => onPage(Math.min(opened, lastPage));
+  // A page from a url can be beyond the last one: from there every button leads to a page that is
+  // there. The page that is shown is not opened again: the field of the number selects its page
+  // whenever the focus leaves it, and the list would go to its top on every Tab through it
+  const open = (opened: number) => {
+    const target = Math.min(opened, lastPage);
+    if (target !== page) {
+      onPage(target);
+    }
+  };
 
   return (
     <div className={classes.pagination}>

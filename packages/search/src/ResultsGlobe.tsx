@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFetching, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useFilterFacetSelection } from '@knaw-huc/faceted-search-react';
 import type { Feature, FeatureCollection, Point } from 'geojson';
@@ -7,6 +7,8 @@ import { EntityIcon, EntityPreviewCard } from '@globalise/design';
 import { WorldMap } from '@globalise/map';
 import { entityResourceQueryOptions, getResourcePreview } from '@globalise/object-card';
 import type { ResultPoint } from './elasticsearch/resultPoints.server';
+import { toLastLevel } from './hierarchy/paths';
+import { togglePlace, toSelectedPlaces } from './places/globeSelection';
 import resultPointsQueryOptions, { resultPointsQueryKey } from './queries/resultPointsQueryOptions';
 import type { GlobaliseSearchState } from './utils/getSearchState';
 import { useActiveIndex } from './utils/useActiveIndex';
@@ -15,63 +17,80 @@ import Facet from './Facet';
 import classes from './ResultsGlobe.module.css';
 
 // A place on the globe: the value of the place facet that it is, its label, the address of its
-// record, and its number of results where the dots are sized by it
+// record, and its number of results, which its dot is sized by
 type Place = { value: string; label: string; uri?: string; count?: number };
 
 // What the globe of `@globalise/map` can be asked to do
 type Globe = { rotateTo: (coordinates: [number, number]) => void };
 
-// Small dots when there are many places, which then lie close together; a few places have dots
-// that are easy to find and to click
-const toDotRadius = (places: number) => (places > 500 ? 2 : places > 50 ? 3 : 4);
-
-// The dot of a place with a number of results: its area says how many, from the smallest dot that
-// is easy to click to the largest, which is the place with the most
-const smallestDot = 3;
+// The dot of a place with one result. Small dots when there are many places, which then lie close
+// together; a few places have dots that are easy to find and to click
+const toSmallestDot = (places: number) => (places > 500 ? 2 : places > 50 ? 3 : 4);
 const largestDot = 16;
-const toSizedRadius = (count: number, most: number) => smallestDot + (largestDot - smallestDot) * Math.sqrt(count / most);
+
+/**
+ * The radius of the dot of a place: its area says how many results it has. The place with the most
+ * has the largest dot, which is as many times the area of the smallest as it has results, up to
+ * the largest that fits: two persons are not a dot of 16 pixels, and 50,000 documents are.
+ */
+function toSizedRadius(count: number, most: number, smallest: number): number {
+  const largest = Math.min(largestDot, smallest * Math.sqrt(most));
+  return smallest + (largest - smallest) * Math.sqrt(count / most);
+}
 
 type ResultsGlobeProps = {
+  // The heading of the filter: "Settlement map" or "Place map"
+  label: string;
   // The key in the url of the place facet of the tab, which a click on a dot sets
   stateKey: string;
 };
 
 /**
  * The places of the results of the open tab on a globe (the design of glob-portal-infomodel#158):
- * every place with coordinates is a dot; on the Documents tab a dot is a settlement, as large as
- * its number of documents. It is a filter: a click on a dot keeps the results of
- * that place, and its chip above the results takes the filter away. The pointer on a dot shows
+ * every place with coordinates is a dot, as large as its number of results; on the Documents tab
+ * a dot is a settlement. It is the place filter as a map: a click on a dot adds its place to the
+ * filter, as a tick does, and a click on a dot that is selected (white, with a ring) takes it out
+ * again; its chip above the results does the same. The pointer on a dot shows
  * the small card of the place, which leads to its full card. Drag to turn the globe, scroll to zoom.
  */
-export default function ResultsGlobe(props: ResultsGlobeProps) {
+export default function ResultsGlobe({ label, ...props }: ResultsGlobeProps) {
   const activeIndex = useActiveIndex();
   const isFetching = useIsFetching({ queryKey: resultPointsQueryKey(activeIndex) }) > 0;
 
   return (
-    <Facet label="Map" isPending={isFetching}>
+    <Facet label={label} isPending={isFetching}>
       <GlobeOfSearch {...props}/>
     </Facet>
   );
 }
 
-function GlobeOfSearch(props: ResultsGlobeProps) {
+function GlobeOfSearch(props: Omit<ResultsGlobeProps, 'label'>) {
   // While the spelling variants of a new query load, the globe of the search before stays
   const searchState = useLatestGlobaliseSearchState();
   return searchState ? <PlacesOnGlobe {...props} searchState={searchState}/> : null;
 }
 
-function PlacesOnGlobe({ stateKey, searchState }: ResultsGlobeProps & { searchState: GlobaliseSearchState }) {
+function PlacesOnGlobe({ stateKey, searchState }: Omit<ResultsGlobeProps, 'label'> & { searchState: GlobaliseSearchState }) {
   const activeIndex = useActiveIndex();
   const globe = useRef<Globe>(null);
-  const { onSelect } = useFilterFacetSelection(stateKey);
+  const { selected, onSelect } = useFilterFacetSelection(stateKey);
+  // What is selected in the place facet, as the places that the dots are
+  const selectedPlaces = useMemo(() => toSelectedPlaces(selected), [selected]);
+  const isSelected = useCallback(
+    ({ properties }: Feature<Point, Place>) => selectedPlaces.has(toLastLevel(properties.value)), [selectedPlaces],
+  );
+  // A click on a dot is a tick in the place facet: it adds the place to what is selected, and a
+  // click on a selected dot takes it out again (Lodewijk, 12 December; a click was that place
+  // alone before, and dropped what was ticked in the facet)
+  const toggle = ({ properties }: Feature<Point, Place>) => onSelect(togglePlace(selected, properties.value));
   const { data: points } = useSuspenseQuery(resultPointsQueryOptions(activeIndex, useDeferredValue(searchState)));
   const places = useMemo(() => toFeatures(points), [points]);
-  // The most results of a place, when the places have a number: then the dots are sized by it
+  // The dots are sized by the results of their places, from the place with the most down
   const most = useMemo(() => Math.max(0, ...points.map(([, , , , , count = 0]) => count)), [points]);
-  const placeRadius = useMemo(
-    () => (most > 0 ? ({ properties }: Feature<Point, Place>) => toSizedRadius(properties.count ?? 0, most) : toDotRadius(points.length)),
-    [most, points.length],
-  );
+  const placeRadius = useMemo(() => {
+    const smallest = toSmallestDot(points.length);
+    return most > 0 ? ({ properties }: Feature<Point, Place>) => toSizedRadius(properties.count ?? 0, most, smallest) : smallest;
+  }, [most, points.length]);
 
   // Turns to where the places are: the middle of them
   useEffect(() => {
@@ -85,11 +104,13 @@ function PlacesOnGlobe({ stateKey, searchState }: ResultsGlobeProps & { searchSt
   }
 
   return (
-    <div data-test="results-globe" data-places={points.length}>
+    <div data-test="results-globe" data-places={points.length} data-selected={selectedPlaces.size}>
       <WorldMap ref={globe} className={classes.globe} places={places} placeRadius={placeRadius}
+        // The globe is for a pointer; the filter with the same places is a list for the keyboard
+        label={`Globe with the ${points.length === 1 ? 'place' : `${points.length.toLocaleString('en-US')} places`} of these results${selectedPlaces.size > 0 ? `, ${selectedPlaces.size} selected` : ''}. The filter next to it lists them.`}
         // A card of its own for every place: each waits its own moment before it reads its record
         renderPopoverPlace={({ properties }) => <PlaceCard key={properties.value} uri={properties.uri} label={properties.label}/>}
-        onClickPlace={({ properties }) => onSelect(new Set([properties.value]))}/>
+        isPlaceSelected={isSelected} onClickPlace={toggle}/>
     </div>
   );
 }

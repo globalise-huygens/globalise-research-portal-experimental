@@ -3,6 +3,7 @@ import { getQuery } from '@knaw-huc/searchfield';
 import { fieldRegistry } from '../../fields/fieldRegistry';
 import { hasPart } from '../../elasticsearch/joinedValues';
 import compileQuery, { type CompileOptions } from './compileQuery.server';
+import { getQueryMessages } from './queryMessages';
 import type { ResolvedQuery } from '../resolvedQuery';
 
 const koopman = 'c0000000-0000-0000-0000-000000000001';
@@ -16,11 +17,13 @@ const resolved: ResolvedQuery = {
     'identity|text|chinees': { ids: [chinees], withNarrower: [chinees] },
     'doctype|text|letter': { ids: ['d0000000-0000-0000-0000-000000000001'], withNarrower: [] },
   },
-  names: {
-    'person|record|Person_100901': ['Hendrick Swaardecroon', 'Hendrik Swaardecroon'],
-    'polity|text|siam': ['Ayutthaya', 'Siam'],
+  names: {},
+  records: {
+    'polity|text|siam': [
+      { id: 'polity:Polity_10', localId: 'Polity_10', identifiers: [] },
+      { id: 'polity:Polity_11', localId: 'Polity_11', identifiers: [] },
+    ],
   },
-  records: {},
   values: {},
 };
 
@@ -30,7 +33,13 @@ function compile(source: string, options: CompileOptions = {}) {
   return compileQuery(query!, { resolved, ...options });
 }
 
-const placeToken = { match: { query: 'ner:Place', analyzer: 'keyword' } };
+const token = (value: string) => ({ match: { query: value, analyzer: 'keyword' } });
+const words = (value: string) => ({ match: { query: value, max_gaps: 0, ordered: true } });
+// Where the text is tagged as one of the classes
+const tagged = (...classes: string[]) => (classes.length === 1
+  ? token(`nerClass:${classes[0]}`)
+  : { any_of: { intervals: classes.map((entityClass) => token(`nerClass:${entityClass}`)) } });
+const inside = (intervals: object[], container: object) => ({ all_of: { intervals, filter: { overlapping: container } } });
 const inText = (interval: object) => ({ intervals: { annotatedText: interval } });
 
 describe('the queries of task 2', () => {
@@ -50,12 +59,12 @@ describe('the queries of task 2', () => {
     'person:"Hendrick Swaardecroon"',
     'title:missive',
     'ship:*',
-    'event:Payment',
+    'event:Arriving',
     'event:"Movement & transport"',
-    '@{person|Person_100901|Hendrick%20Swaardecroon}',
+    '@{person|person:Person_100901|Hendrick%20Swaardecroon}',
     'year:1680',
     'year:1680-1690',
-    '(place:Batavia event:Payment)~5',
+    '(place:Batavia event:Arriving)~5',
     '(slaa* OR slav* place:*javaans*)~5',
     'batavia NOT IN place:*',
     'batavia NOT IN place',
@@ -176,81 +185,141 @@ describe('spelling variants', () => {
 });
 
 describe('pills', () => {
-  it('finds a picked place by its id in the text', () => {
+  it('finds a picked place by its id in the text: every word that is linked to it, whatever it is tagged as', () => {
     const batavia = '@{Place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}';
-    expect(compile(batavia)).toEqual(inText({ match: { query: 'placeId:GLOB2_894', analyzer: 'keyword' } }));
+    expect(compile(batavia)).toEqual(inText(token('place:GLOB2_894')));
   });
 
-  it('finds a place that the gazetteer does not have by its name inside a tagged place: the text has no id for it', () => {
-    const compiled = JSON.stringify(compile('@{place|http://sws.geonames.org/2673730/|Stockholm}'));
-
-    expect(compiled).toContain('Stockholm');
-    expect(compiled).toContain('ner:Place');
-    expect(compiled).not.toContain('placeId:');
+  it('finds a place that the gazetteer does not have nowhere: no text is linked to it, and its name is not searched for it', () => {
+    expect(compile('@{place|http://sws.geonames.org/2673730/|Stockholm}')).toEqual(inText(token('ner:')));
   });
 
-  it('finds what is named after a picked place by the id of the place, inside an annotation of that kind only', () => {
-    // A place and a word that is named after it (Javaan) have the same id in the text
-    expect(compile('@{origin|place:GLOB2_1795|Java}')).toEqual(inText({
+  it('finds what is derived from the name of a picked place by the id of the place, inside a word of that class only', () => {
+    // A place name and a word that is derived from it (Javaan) are linked to the same place
+    expect(compile('@{origin|place:GLOB2_1795|Java}')).toEqual(inText(inside([token('place:GLOB2_1795')], tagged('loc_adj'))));
+    expect(compile('origin:javaan')).toEqual(inText(inside([words('javaan')], tagged('loc_adj'))));
+  });
+
+  it('finds a picked person, ship or organisation by the words that are linked to it alone, not by the spellings of its record', () => {
+    // The names of the record are not searched, also when the caller knows them
+    const withNames = { ...resolved, names: { 'person|record|person:Person_100901': ['Hendrick Swaardecroon', 'Hendrik Swaardecroon'] } };
+
+    expect(compile('@{person|person:Person_100901|Hendrick%20Swaardecroon}', { resolved: withNames })).toEqual(inText(token('person:Person_100901')));
+    expect(compile('@{Ship|ship:DAS_1|Batavia}')).toEqual(inText(token('ship:DAS_1')));
+    // The index names the link to an organisation `group:`, whatever the id of the record starts with
+    expect(compile('@{organisation|organization:ORG_1|VOC}')).toEqual(inText(token('group:ORG_1')));
+  });
+
+  it('finds a name that is written as words inside a mention of the class, linked or not', () => {
+    expect(compile('person:"Hendrick Swaardecroon"')).toEqual(inText({
+      all_of: { intervals: ['Hendrick', 'Swaardecroon'].map((word) => inside([words(word)], tagged('per_name'))), max_gaps: 0, ordered: true },
+    }));
+    expect(compile('ship:batavia')).toEqual(inText(inside([words('batavia')], tagged('ship'))));
+  });
+
+  it('finds the words of a phrase in a mention next to each other and each tagged, not a phrase with one tagged word', () => {
+    const each = (...parts: string[]) => parts.map((part) => inside([words(part)], tagged('loc_name')));
+
+    expect(compile('place:"van batavia"')).toEqual(inText({ all_of: { intervals: each('van', 'batavia'), max_gaps: 0, ordered: true } }));
+    expect(compile('place:"batavia casteel"~2')).toEqual(inText({ all_of: { intervals: each('batavia', 'casteel'), max_gaps: 2, ordered: false } }));
+    // A word that the index splits at its hyphen is its parts: each of them tagged
+    expect(compile('place:nova-zembla')).toEqual(inText({ all_of: { intervals: each('nova', 'zembla'), max_gaps: 0, ordered: true } }));
+  });
+
+  it('finds words of a mention that all have to be found as a mention each: the text has no ends of a mention', () => {
+    // Was: the smallest stretch of text with both words, with any name of a person in it
+    expect(compile('person:(jan pietersz)')).toEqual({ bool: { must: [compile('person:jan'), compile('person:pietersz')] } });
+    expect(compile('person:(jan (pietersz OR pieters))')).toEqual({ bool: { must: [compile('person:jan'), compile('person:(pietersz OR pieters)')] } });
+    // Near something else each of them is near it: not one stretch from the first to the last
+    expect(compile('(person:(jan pietersz) batavia)~10')).toEqual(compile('(person:jan person:pietersz batavia)~10'));
+    // Without a word among them there is nothing to find: not every document
+    expect(compile('person:(- -)')).toEqual({ match_none: {} });
+    expect(compile('person:(jan -)')).toEqual({ bool: { must: [compile('person:jan')] } });
+    // Either of them is one place in the text
+    expect(compile('person:(jan OR pieter)')).toEqual(inText({
+      any_of: { intervals: [inside([words('jan')], tagged('per_name')), inside([words('pieter')], tagged('per_name'))] },
+    }));
+  });
+
+  it('searches a pill of a field whose values are no pills as the field with its label', () => {
+    expect(compile('@{event|Arriving|Arriving}')).toEqual(compile('event:Arriving'));
+    expect(compile('(@{event|Arriving|Arriving} batavia)~5')).toEqual(compile('(event:Arriving batavia)~5'));
+    expect(compile('@{title|x|Generale%20missive}')).toEqual({ match_phrase: { title: { query: 'Generale missive' } } });
+    expect(compile('@{placeId|GLOB2_894|Batavia}')).toEqual(compile('placeId:GLOB2_894'));
+    // A type by its name, which is the label of its pill, as its message and its sentence read it
+    expect(compile('@{type|x|place}')).toEqual(compile('type:place'));
+    expect(compile('@{year|1700|1700}')).toEqual({ match_none: {} });
+  });
+
+  it('finds a picked record near a word by its link', () => {
+    expect(compile('(@{person|person:Person_100901|Hendrick%20Swaardecroon} batavia)~5')).toEqual(inText({
+      all_of: { intervals: [token('person:Person_100901'), words('batavia')], max_gaps: 5, ordered: false },
+    }));
+  });
+
+  it('finds a picked polity where a word is linked to it: the text has no class for polities', () => {
+    expect(compile('@{polity|polity:Polity_96|Tidore}')).toEqual(inText(token('polity:Polity_96')));
+  });
+
+  it('finds a polity that is written by the links to every polity with that name', () => {
+    expect(compile('polity:Siam')).toEqual(inText({ any_of: { intervals: [token('polity:Polity_10'), token('polity:Polity_11')] } }));
+    // No polity has the name: nowhere, and not the name as words
+    expect(compile('polity:onbekend')).toEqual(inText(token('ner:')));
+    expect(compile('(polity:Siam olifant)~5')).toEqual(inText({
       all_of: {
-        intervals: [{ match: { query: 'placeId:GLOB2_1795', analyzer: 'keyword' } }],
-        filter: { overlapping: { match: { query: 'ner:PersistentItem', analyzer: 'keyword' } } },
+        intervals: [{ any_of: { intervals: [token('polity:Polity_10'), token('polity:Polity_11')] } }, words('olifant')],
+        max_gaps: 5,
+        ordered: false,
       },
     }));
-    expect(compile('origin:javaan')).toEqual(inText({
-      all_of: {
-        intervals: [{ match: { query: 'javaan', max_gaps: 0, ordered: true } }],
-        filter: { overlapping: { match: { query: 'ner:PersistentItem', analyzer: 'keyword' } } },
-      },
-    }));
   });
 
-  it('finds a picked record without an id in the text by the name it was picked with, when it is not in the index', () => {
-    expect(compile('@{Ship|ship:DAS_1|Batavia}')).toEqual(inText({
-      all_of: {
-        intervals: [{ match: { query: 'Batavia', max_gaps: 0, ordered: true } }],
-        filter: { overlapping: { match: { query: 'ner:HumanMadeObject', analyzer: 'keyword' } } },
-      },
-    }));
+  it('searches a pill of a type that is no field as its label, as words', () => {
+    expect(compile('@{Foo|x|Batavia}')).toEqual({ match_phrase: { annotatedText: { query: 'Batavia' } } });
   });
 
-  it('finds a polity by the place mentions with any of its names', () => {
-    expect(compile('polity:Siam')).toEqual(inText({
-      all_of: {
-        intervals: [{
-          any_of: {
-            intervals: [
-              { match: { query: 'Ayutthaya', max_gaps: 0, ordered: true } },
-              { match: { query: 'Siam', max_gaps: 0, ordered: true } },
-            ],
-          },
-        }],
-        filter: { overlapping: placeToken },
+  it('finds a kind of concept that is written by the concepts with that label, and by the words inside a mention of the kind', () => {
+    const asWords = inText(inside([words('koopman')], tagged('prf')));
+
+    expect(compile('profession:koopman')).toEqual({
+      bool: {
+        should: [
+          { terms: { annotatedText: [`thesaurus:${koopman}`, `thesaurus:${opperkoopman}`] } },
+          asWords,
+        ],
+        minimum_should_match: 1,
       },
-    }));
+    });
+    // A word that no concept is called is still a word of a tagged occupation
+    expect(compile('profession:onbekend')).toEqual(inText(inside([words('onbekend')], tagged('prf'))));
+    // A wildcard is about the letters of the words, not about the labels of concepts
+    expect(compile('profession:*Coopm*')).toEqual(inText(inside([{ wildcard: { pattern: '*coopm*' } }], tagged('prf'))));
+    expect(compile('commodity:witte')).toEqual(inText(inside([words('witte')], tagged('cmty_name', 'cmty_qual'))));
   });
 
-  it('finds a concept that the thesaurus does not have nowhere', () => {
-    expect(compile('profession:onbekend')).toEqual({ match_none: {} });
+  it('finds a picked concept by the words that are linked to it or to a concept below it, and not by its label', () => {
+    const picked: ResolvedQuery = {
+      ...resolved, concepts: { [`commodity|record|thesaurus:${koopman}`]: { ids: [koopman], withNarrower: [koopman, opperkoopman] } },
+    };
+
+    expect(compile(`@{commodity|thesaurus:${koopman}|peper}`, { resolved: picked }))
+      .toEqual({ terms: { annotatedText: [`thesaurus:${koopman}`, `thesaurus:${opperkoopman}`] } });
+  });
+
+  it('finds a concept of all of the thesaurus that the thesaurus does not have nowhere', () => {
+    expect(compile('concept:onbekend')).toEqual({ match_none: {} });
   });
 
   it('finds a document type by the paths of the document only: it has no place in the text', () => {
     expect(compile('doctype:letter')).toEqual({ match_phrase: { documentTypeIdPaths: 'd0000000-0000-0000-0000-000000000001' } });
   });
 
-  it('finds a concept near a word by its ids in the text, with its narrower concepts', () => {
+  it('finds a concept near a word by the concepts in the text, with its narrower concepts, and by its words', () => {
     expect(compile('(profession:koopman Batavia)~5')).toEqual(inText({
       all_of: {
         intervals: [
-          {
-            any_of: {
-              intervals: [
-                { match: { query: `personId:${koopman}`, analyzer: 'keyword' } },
-                { match: { query: `personId:${opperkoopman}`, analyzer: 'keyword' } },
-              ],
-            },
-          },
-          { match: { query: 'Batavia', max_gaps: 0, ordered: true } },
+          { any_of: { intervals: [token(`thesaurus:${koopman}`), token(`thesaurus:${opperkoopman}`), inside([words('koopman')], tagged('prf'))] } },
+          words('Batavia'),
         ],
         max_gaps: 5,
         ordered: false,
@@ -327,8 +396,23 @@ describe('pills', () => {
     });
   });
 
-  it('finds "any" of a property of persons as any person mention', () => {
-    expect(compile('profession:*')).toEqual({ term: { annotatedText: { value: 'ner:Person' } } });
+  it('finds "any" of a kind of mention as every word of its classes', () => {
+    expect(compile('profession:*')).toEqual({ term: { annotatedText: { value: 'nerClass:prf' } } });
+    expect(compile('person:*')).toEqual({ term: { annotatedText: { value: 'nerClass:per_name' } } });
+    expect(compile('commodity:*')).toEqual({
+      bool: {
+        should: [{ term: { annotatedText: { value: 'nerClass:cmty_name' } } }, { term: { annotatedText: { value: 'nerClass:cmty_qual' } } }],
+        minimum_should_match: 1,
+      },
+    });
+  });
+
+  it('finds an event class by its token, a category by the one that every event of it has, and any event by those of all categories', () => {
+    expect(compile('event:Aankomst')).toEqual({ term: { annotatedText: { value: 'events:Arriving' } } });
+    expect(compile('event:"Improved state"')).toEqual({ term: { annotatedText: { value: 'events:HavingInternalState+' } } });
+    expect(compile('event:"Conflict & violence"'))
+      .toEqual({ term: { annotatedText: { value: 'eventClass:thesaurus:9f5c88ad-278c-4e83-9b65-15678a02ac7d' } } });
+    expect(JSON.stringify(compile('event:*')).match(/eventClass:thesaurus:/g)).toHaveLength(7);
   });
 
   it('finds nothing for "any" of a field that has no "any"', () => {
@@ -337,7 +421,7 @@ describe('pills', () => {
   });
 
   it('finds an id in the text by a wildcard, as it is written', () => {
-    expect(compile('placeId:GLOB2_89*')).toEqual(inText({ wildcard: { pattern: 'placeId:GLOB2_89*', analyzer: 'keyword' } }));
+    expect(compile('placeId:GLOB2_89*')).toEqual(inText({ wildcard: { pattern: 'place:GLOB2_89*', analyzer: 'keyword' } }));
   });
 
   it('keeps the boost of a pill, whatever the pill is searched as', () => {
@@ -354,16 +438,42 @@ describe('pills', () => {
     expect(compile('batavia NOT IN polity:*')).toEqual(compile('batavia NOT IN concept'));
   });
 
-  it('finds nothing for an event that is no event type or category', () => {
+  it('finds nothing for an event that is no event class or category', () => {
     expect(compile('event:feest')).toEqual({ match_none: {} });
+  });
+});
+
+describe('what the bar lets through', () => {
+  // Every way of putting one thing inside another: the bar reports what can't be searched
+  // (the parser and getQueryMessages), and what it lets through the compiler has a query for
+  const inner = ['jan', '"jan coen"', 'co*', 'year:1680', 'title:missive', 'person:jan', 'ship:*', 'event:Arriving', 'NOT jan',
+    'jan NOT IN place', '(jan coen)~3', '@{person|person:Person_1|Jan%20Coen}', '@{event|Arriving|Arriving}', 'translation:(x)', 'concept:koopman'];
+  const outer = [
+    (part: string) => `person:(${part})`, (part: string) => `title:(${part})`, (part: string) => `(${part} batavia)~5`,
+    (part: string) => `${part} NOT IN place`, (part: string) => `batavia NOT IN person:(${part})`, (part: string) => `profession:(${part})`,
+    (part: string) => `event:(${part})`, (part: string) => `polity:(${part})`, (part: string) => `containing(type:place, ${part})`,
+    (part: string) => `translation:(${part})`, (part: string) => `settlement:(${part})`, (part: string) => `NOT ${part}`,
+  ];
+
+  it.each(outer.flatMap((wrap) => inner.map((part) => wrap(part))))('reports %s, or compiles it', (source) => {
+    const { query, diagnostics } = getQuery(source, { fields: fieldRegistry });
+    const errors = [...diagnostics.filter(({ severity }) => severity === 'error'), ...getQueryMessages(query ?? undefined).errors];
+    if (errors.length === 0) {
+      expect(() => compileQuery(query!, { resolved })).not.toThrow();
+    }
   });
 });
 
 describe('the earlier query language', () => {
   it('finds an annotation type and an id in the text', () => {
     expect(compile('type:humanmadeobject')).toEqual(inText({ match: { query: 'ner:HumanMadeObject', analyzer: 'keyword' } }));
-    expect(compile('type:payment')).toEqual(inText({ match: { query: 'event:Payment', analyzer: 'keyword' } }));
-    expect(compile('placeId:GLOB2_894')).toEqual(inText({ match: { query: 'placeId:GLOB2_894', analyzer: 'keyword' } }));
+    expect(compile('type:arriving')).toEqual(inText({ match: { query: 'events:Arriving', analyzer: 'keyword' } }));
+    // `placeId:` is the link to a place, as a picked place is. The earlier index had the concepts
+    // of a person as `personId:`: it is the link to a person or to a concept with the id
+    expect(compile('placeId:GLOB2_894')).toEqual(compile('@{place|place:GLOB2_894|Batavia}'));
+    expect(compile(`personId:${koopman}`)).toEqual(inText({
+      any_of: { intervals: [token(`person:${koopman}`), token(`thesaurus:${koopman}`)] },
+    }));
   });
 
   it('finds near( … ) as ( … )~N', () => {
@@ -371,8 +481,11 @@ describe('the earlier query language', () => {
   });
 
   it('finds containing( … ) and notcontaining( … ) as a pill and as NOT IN', () => {
-    expect(compile('containing(type:place, batavia)')).toEqual(compile('place:batavia'));
-    expect(compile('notcontaining(type:place, batavia)')).toEqual(compile('batavia NOT IN place:*'));
+    // The earlier type of a place is every word of a place: its name, and what is derived from it
+    expect(compile('containing(type:place, batavia)')).toEqual(inText(inside([words('batavia')], token('ner:Place'))));
+    expect(compile('notcontaining(type:place, batavia)')).toEqual(inText({
+      all_of: { intervals: [words('batavia')], filter: { not_overlapping: token('ner:Place') } },
+    }));
   });
 
   it('finds a term in a metadata field with containing( … )', () => {

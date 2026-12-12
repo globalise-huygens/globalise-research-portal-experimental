@@ -151,7 +151,8 @@
             border: 0;
             border-radius: 0;
             margin-right: var(--s8, 8px);
-            background: var(--color-neutral-600, #666);
+            /* 3 to 1 against the panel: the box is all that says that a value can be ticked */
+            background: #808080;
             color: transparent;
             transition:
                 background-color 75ms ease-out,

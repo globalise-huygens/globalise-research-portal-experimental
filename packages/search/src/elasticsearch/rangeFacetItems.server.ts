@@ -4,7 +4,7 @@ import type { AggregationsFiltersAggregate, AggregationsFiltersBucket } from '@e
 import elastic from './client.server';
 import { validateFacets, getSearchQuery, GlobaliseSearchStateSchema } from './elastic.server';
 import { type Term, toPeriods } from './periods';
-import { searchTimeout, toTimeoutMessage } from './searchMessages';
+import { failIfNotWhole, searchTimeout, toTimeoutMessage } from './searchMessages';
 import { createTimedCache, oneHour } from './timedCache';
 import { overlapsYears } from './yearRange';
 import { dateRange, findFacet, type RangeFacet } from '../fields/facets';
@@ -56,6 +56,7 @@ async function countPeriods(data: RangeFacetItemsRequest): Promise<Term[]> {
   if (result.timed_out) {
     throw new Error(toTimeoutMessage(data.query));
   }
+  failIfNotWhole(result);
 
   const buckets = (result.aggregations?.periods as AggregationsFiltersAggregate).buckets as AggregationsFiltersBucket[];
   return periods.map((period, at) => ({ ...period, count: buckets[at].doc_count }));

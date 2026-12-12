@@ -1,5 +1,5 @@
 import type { FieldKind, QueryEdit } from '@knaw-huc/searchfield';
-import { type FieldDefinition, fieldRegistry } from '../fields/fieldRegistry';
+import { type FieldDefinition, fieldRegistry, mentionThings } from '../fields/fieldRegistry';
 import { canSearchAny } from '../indices/pills';
 
 /** A way to search with a field: one known person, any person, a word in person mentions */
@@ -37,16 +37,19 @@ export type MenuRow = {
   items: MenuItem[];
 };
 
+/** The row of the menu with what the texts mention and the reference data has records of */
+export const mentionsRow = 'Mentions & records';
+
 // How words are matched, anywhere in the text
 const matchItems: MenuItem[] = [
   {
     label: '"exact phrase"', explanation: 'These words, in this order and as they are written: without spelling variants.',
-    example: '"wilde paarden"', edit: { do: 'wrap', before: '"', after: '"', asValue: true },
+    example: '"schepen ende jachten"', edit: { do: 'wrap', before: '"', after: '"', asValue: true },
   },
   {
     label: '"loose phrase"~1',
     explanation: 'These words with at most one other word between them. A higher number allows more words between them, and another order.',
-    example: '"wilde paarden"~1', edit: { do: 'wrap', before: '"', after: '"~1', selects: '1' },
+    example: '"schepen jachten"~1', edit: { do: 'wrap', before: '"', after: '"~1', selects: '1' },
   },
   {
     label: '* any letters',
@@ -54,8 +57,8 @@ const matchItems: MenuItem[] = [
     example: 'slav*', edit: { do: 'append', text: '*', glued: true },
   },
   {
-    label: '? one letter', explanation: '? stands for exactly one letter: p?ard finds paard and peard.',
-    example: 'p?ard', edit: { do: 'append', text: '?', glued: true },
+    label: '? one letter', explanation: '? stands for exactly one letter: p?per finds peper and paper.',
+    example: 'p?per', edit: { do: 'append', text: '?', glued: true },
   },
   {
     label: 'similar~1',
@@ -68,54 +71,57 @@ const matchItems: MenuItem[] = [
 const combineItems: MenuItem[] = [
   {
     label: 'AND', explanation: 'Both terms. Terms next to each other already mean AND.',
-    example: 'paard AND zadel', edit: { do: 'join', operator: 'AND' },
+    example: 'peper AND nagelen', edit: { do: 'join', operator: 'AND' },
   },
   {
     label: 'OR', explanation: 'One of the terms, or both.',
-    example: 'paard OR ezel', edit: { do: 'join', operator: 'OR' },
+    example: 'peper OR nagelen', edit: { do: 'join', operator: 'OR' },
   },
   {
     label: 'NOT', explanation: 'Without the term after it.',
-    example: 'paard NOT zadel', edit: { do: 'wrap', before: 'NOT ', asOne: true },
+    example: 'peper NOT nagelen', edit: { do: 'wrap', before: 'NOT ', asOne: true },
   },
   {
     label: '( )', explanation: 'Terms that belong together, for example to combine OR with other terms.',
-    example: '(paard OR ezel) zadel', edit: { do: 'wrap', before: '(', after: ')', asValue: true },
+    example: '(foelie OR noten) peper', edit: { do: 'wrap', before: '(', after: ')', asValue: true },
   },
   {
     label: 'within N words',
     explanation: 'Everything between the brackets close together, in any order: at most 5 words apart. Change the 5 to search wider or narrower.',
-    example: '(place:Batavia event:Payment)~5', edit: { do: 'wrap', before: '(', after: ')~5', selects: '5' },
+    example: '(place:Bantam event:Arriving)~5', edit: { do: 'wrap', before: '(', after: ')~5', selects: '5' },
   },
   {
     label: 'not as a …',
-    explanation: 'A word where it is not tagged as a place, a person, a ship or another kind: batavia as a ship, or in a name.',
-    example: 'batavia NOT IN place', edit: { do: 'append', text: 'NOT IN' },
+    explanation: 'A word where it is not tagged as a place, a person, a ship or another kind: amsterdam as a ship, or in a name.',
+    example: 'amsterdam NOT IN place', edit: { do: 'append', text: 'NOT IN' },
   },
 ];
 
 /**
  * The + menu of the search bar: everything one can search with, in rows. The fields come from the
  * field registry, in its order, so a field that is added there is in the menu. The mentions are
- * listed per thing (glob-portal-infomodel#122, section 2.2): a person, with the properties of
- * persons at its second level.
+ * listed per thing, as the tabs of the results are (glob-portal-infomodel#122, section 2.2): a
+ * person, with at its second level the fields of what the texts tag of persons. They are searched
+ * in the texts and in the reference data, and each explanation says so in the same words.
  */
-export function getMenu(fields: readonly FieldDefinition[] = fieldRegistry): MenuRow[] {
+export function getMenu(fields: readonly FieldDefinition[] = fieldRegistry, things = mentionThings): MenuRow[] {
   const inMenu = fields.filter(({ earlier }) => !earlier);
   const ofKinds = (...kinds: FieldKind[]) => inMenu.filter(({ kind }) => kinds.includes(kind));
-  const mentions = ofKinds('object', 'property', 'category', 'concept');
-  // A field that belongs to a thing that is not there is listed by itself
-  const isThing = ({ partOf }: FieldDefinition) => !partOf || !mentions.some(({ name }) => name === partOf);
-  // With a thing are the fields that belong to it, whatever their kind: the country of a place
-  // is no mention in a text, and it is asked of places
-  const things = mentions.filter(isThing).map((field) => toThingItem(field, inMenu.filter((part) => !isThing(part) && part.partOf === field.name)));
+  const mentions = things.flatMap(({ field: thing, label }) => {
+    const listed = inMenu.filter(({ listedWith }) => listedWith?.includes(thing));
+    return listed.length > 0 ? [toThingItem(label, listed)] : [];
+  });
+  const metadata = ofKinds('metadata', 'year');
 
   return [
     { label: 'Keywords', hint: 'Words, anywhere in the text', items: matchItems },
     { label: 'Combine', hint: 'How keywords and mentions go together', items: combineItems },
-    { label: 'Mentions', hint: 'What is tagged in the text: a person, a place, an event', items: things },
-    { label: 'Document metadata', hint: 'What is known about a document as a whole', items: ofKinds('metadata', 'year').filter(isThing).map(toFieldItem) },
-    { label: 'Translation', hint: 'The English text', items: ofKinds('translation').map(toFieldItem) },
+    // "Mentions & records" (Lodewijk, 12 December; "Mentions" before): a mention is in the texts,
+    // a record in the reference data, and the row searches both
+    { label: mentionsRow, hint: 'A person, a place, an event: where the texts are tagged with it, and in the reference data on the other tabs', items: mentions },
+    { label: 'Document metadata', hint: 'What is known about a document as a whole', items: metadata.map(toFieldItem) },
+    // The translation has no annotations: the mentions are of the original (Lodewijk, 12 December)
+    { label: 'Translation', hint: 'The English text, as words: it is not tagged, so no mentions in it', items: ofKinds('translation').map(toFieldItem) },
   ].filter(({ items }) => items.length > 0);
 }
 
@@ -124,11 +130,11 @@ export function getItems(menu: readonly MenuRow[]): MenuItem[] {
   return menu.flatMap(({ items }) => items).flatMap((item) => item.fields ?? [item]);
 }
 
-// A thing by its name ("Person"), which writes its own field. Its second level has that field as
-// it is written (`person:`), and the fields that belong to it
-function toThingItem(field: FieldDefinition, parts: FieldDefinition[]): MenuItem {
-  const own = toFieldItem(field);
-  return { ...own, label: field.label, fields: [own, ...parts.map(toFieldItem)] };
+// A thing by its name ("Person"), which writes its own field: the first of the fields that are
+// listed with it. Its second level has that field as it is written (`person:`), and the others
+function toThingItem(label: string, listed: FieldDefinition[]): MenuItem {
+  const fields = listed.map(toFieldItem);
+  return { ...fields[0], label, fields };
 }
 
 function toFieldItem(field: FieldDefinition): MenuItem {
@@ -152,17 +158,17 @@ function toFieldItem(field: FieldDefinition): MenuItem {
 
 // The ways to search what is tagged in the text: a record that the tags were linked to, every tag
 // of the kind, and a word inside the tags
-function toWays({ name, label, kind, search, suggest }: FieldDefinition): MenuWay[] {
+function toWays({ name, label, kind, search: { documents }, suggest }: FieldDefinition): MenuWay[] {
   const isTagged = kind !== 'metadata' && kind !== 'year' && kind !== 'translation';
   const hasRecords = isTagged && suggest?.from === 'records';
-  // "Any occupation" is any person: no way of its own
-  const hasAny = isTagged && kind !== 'property' && suggest !== undefined && canSearchAny(search.documents);
+  const hasAny = isTagged && suggest !== undefined && canSearchAny(documents);
+  // The words of a value are looked for inside the mentions of the classes of the field
+  const hasWords = documents?.by === 'mention' || (documents?.by === 'concept' && documents.classes !== undefined);
   const named = label.toLowerCase();
   const ways: (MenuWay | false)[] = [
     hasRecords && { label: `A known ${named}`, code: `${name}:`, edit: { do: 'field', name } },
     hasAny && { label: `Any ${named}`, code: `${name}:*`, edit: { do: 'term', text: `${name}:*`, field: name } },
-    hasRecords && search.documents?.by === 'annotation'
-      && { label: `A word in ${named} mentions`, code: `${name}:*…*`, edit: { do: 'field', name, wildcards: true } },
+    hasWords && { label: `A word in ${named} mentions`, code: `${name}:*…*`, edit: { do: 'field', name, wildcards: true } },
   ];
   return ways.filter((way) => way !== false);
 }

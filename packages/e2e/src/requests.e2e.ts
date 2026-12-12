@@ -1,7 +1,7 @@
 import { expect, test as it, type Locator, type Page, type Route } from '@playwright/test';
 import {
-  addToSearch, expectTabsCounted, facet, facetLabels, facetValue, facetValues, isServerFunction, pills, resultTab, resultTabs, results,
-  search, searchField, shownTabCount, snippets, suggestionList,
+  addToSearch, expectTabsCounted, facet, facetLabels, facetValue, facetValues, isServerFunction, pills, results, resultTab, resultTabs,
+  rowNamed, search, searchField, shownTabCount, snippets, suggestionList,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -193,15 +193,14 @@ describe('requests', () => {
     });
   });
 
-  // The server in front of the index takes a request of some 10,000 bytes, and answers a larger
-  // one with an error page of its own (DECISIONS.md, task 22). When it takes more again, the last
-  // of these tests fails: then `maxRequestBytes` is the number to change, and that test can go
-  describe('that would be larger than the search server takes', () => {
-    const tooLarge = 'This search is too large for the search server.';
-
+  // The server in front of the index answers a request that is larger than it takes with an
+  // error page of its own. From 9 to 11 December 2026 that was 10,000 bytes, and these requests
+  // were sent in parts (DECISIONS.md, task 22); since then it takes 1 MB (`requestLimit.ts`),
+  // and they go as one. What they are for is the same: the page shows what they ask for
+  describe('that name very many values', () => {
     // What Lodewijk saw on 9 December: a tab without a search asks for all values of its filters
     for (const [tab, labels] of Object.entries({ persons: ['Place', 'Occupation', 'Status'], polities: ['Place', 'Ruler', 'Polity type'] })) {
-      it(`are sent in parts for the filters of a tab without a search: the ${tab}`, async ({ page }) => {
+      it(`get their answer for the filters of a tab without a search: the ${tab}`, async ({ page }) => {
         await page.goto(`/search?tab=${tab}`);
         await expectTabsCounted(page);
 
@@ -213,42 +212,38 @@ describe('requests', () => {
       });
     }
 
-    it('are sent in parts for the globe of the persons, with the thousands of birthplaces that have no record', async ({ page }) => {
+    it('get their answer for the globe of the persons, with the thousands of birthplaces that have no record', async ({ page }) => {
       await page.goto('/search?tab=persons');
-      const globe = facet(page, 'Map').getByTestId('results-globe');
+      const globe = facet(page, 'Place map').getByTestId('results-globe');
 
       await expect(globe.locator('canvas')).toBeVisible();
       expect(Number(await globe.getAttribute('data-places'))).toBeGreaterThan(5000);
     });
 
-    it('are not sent for the one search that can’t be made smaller, which says so; the other tabs are counted', async ({ page }) => {
-      // The top of the occupations has some 600 occupations below it, and the documents are
-      // searched for each of them in their text
+    it('get their answer for the largest group of concepts: every occupation below the top one is searched in the text', async ({ page }) => {
+      // Some 600 occupations, each named in the search of the documents. With the limit of
+      // 10,000 bytes this search was not sent, and the Documents tab had "?" as its count
       await page.goto('/search?tab=persons');
       await expectTabsCounted(page);
-      await addToSearch(facet(page, 'Occupation').getByRole('row', { name: 'occupations by activity group', exact: true })).click();
+      await addToSearch(facet(page, 'Occupation').getByRole('row', { name: rowNamed('occupations by activity group') })).click();
       await expect(pills(page)).toHaveText([/occupations by activity group/]);
       await expectTabsCounted(page);
 
-      // The persons have the group in the ways to their occupations: one value
       expect(await shownTabCount(page, 'Persons')).toMatch(/\d/);
-      expect(await shownTabCount(page, 'Documents')).toBe('?');
+      expect(await shownTabCount(page, 'Documents')).toMatch(/\d/);
 
       await resultTab(page, 'Documents').click();
-      await expect(page.getByTestId('results-of-tab').getByRole('alert').filter({ hasText: tooLarge })).toContainText('Pick a narrower concept');
-      // The filters are counted for the same search: each says the same
-      for (const label of facetLabels) {
-        await expect(facet(page, label).getByRole('alert')).toContainText(tooLarge);
-      }
+      await expect(results(page)).toHaveCount(10);
+      await expect(messages(page)).toHaveCount(0);
       await expect(page.getByText('Internal Server Error')).toHaveCount(0);
     });
 
     it('find the documents of a group of occupations below the top', async ({ page }) => {
       await page.goto('/search?tab=persons');
       await expectTabsCounted(page);
-      const top = facet(page, 'Occupation').getByRole('row', { name: 'occupations by activity group', exact: true });
+      const top = facet(page, 'Occupation').getByRole('row', { name: rowNamed('occupations by activity group') });
       await top.locator('button[slot="chevron"]').click();
-      await addToSearch(facet(page, 'Occupation').getByRole('row', { name: 'commerce and finance', exact: true })).click();
+      await addToSearch(facet(page, 'Occupation').getByRole('row', { name: rowNamed('commerce and finance') })).click();
       await expect(pills(page)).toHaveText([/commerce and finance/]);
       await expectTabsCounted(page);
 

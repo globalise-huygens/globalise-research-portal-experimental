@@ -1,12 +1,12 @@
 import { expect, test as it } from '@playwright/test';
 import {
-  expectTabsCounted, expectUrlParams, queryProblems, queryReading, resultTab, resultTabs, search, searchField,
+  expectTabsCounted, expectUrlParams, queryProblems, queryReading, resultTab, resultTabs, search, searchField, toReadingPattern,
 } from './searchPage.ts';
 
 const describe = it.describe;
 
-const example = '(place:Batavia event:Payment)~5 year:1680-1690';
-const exampleReading = 'Documents with “Batavia” (as a place) within 5 words of a payment, from 1680–1690';
+const example = '(place:Batavia event:Arriving)~5 year:1680-1690';
+const exampleReading = 'Documents with “Batavia” (as a place) within 5 words of the event “Arriving”, from 1680–1690';
 
 // The line of task 10: the query of the bar in a sentence (glob-portal-infomodel#122, section 2.3).
 describe('reading of the query', () => {
@@ -44,7 +44,8 @@ describe('reading of the query', () => {
   it('reads a picked suggestion as its record, and a typed value as the words of a mention', async ({ page }) => {
     await page.goto(`/search?q=${encodeURIComponent('@{place|place%3AGLOB2_894|Jakarta} place:batavia')}`);
 
-    await expect(queryReading(page)).toHaveText('Documents with the place “Jakarta” and “batavia” (as a place)');
+    // By identity and by name: what the data links to the record, and the word in a tagged name
+    await expect(queryReading(page)).toHaveText('Documents with the place “Jakarta” (linked mentions) and “batavia” (as a place)');
   });
 
   it('has no reading for a query with an error, and reads the query again when it is corrected', async ({ page }) => {
@@ -63,7 +64,7 @@ describe('reading of the query', () => {
 
   it('goes with an emptied bar', async ({ page }) => {
     await page.goto('/search?q=peper');
-    await expect(queryReading(page)).toHaveText('Documents with “peper”');
+    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N variants)'));
 
     await page.getByRole('button', { name: 'Clear search' }).click();
 
@@ -77,7 +78,7 @@ describe('reading of the query', () => {
 
     await page.goBack();
 
-    await expect(queryReading(page)).toHaveText('Documents with “peper”');
+    await expect(queryReading(page)).toHaveText(toReadingPattern('Documents with “peper” (+N variants)'));
   });
 
   it('is for the documents: another tab has no reading, and the page stays where it is', async ({ page }) => {
@@ -101,7 +102,7 @@ describe('reading of the query', () => {
   it('is what the search bar is described by', async ({ page }) => {
     await page.goto('/search?q=peper');
 
-    await expect(searchField(page)).toHaveAccessibleDescription('Documents with “peper”');
+    await expect(searchField(page)).toHaveAccessibleDescription(toReadingPattern('Documents with “peper” (+N variants)'));
   });
 
   describe('on a phone', () => {

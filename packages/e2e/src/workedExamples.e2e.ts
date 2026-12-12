@@ -1,6 +1,7 @@
 import { expect, test as it, type Locator, type Page } from '@playwright/test';
 import {
-  expectTabsCounted, queryProblems, queryReading, resultDates, results, resultTab, resultTitles, search, snippets, tabCount, tabLabels,
+  expectTabsCounted, queryProblems, queryReading, resultDates, results, resultTab, resultTitles, search, searchField, snippets, suggestions,
+  tabCount, tabLabels, typeForSuggestions,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -31,17 +32,17 @@ const toYears = (date: string) => (date.match(/\d{4}/g) ?? []).map(Number);
  * first of them is here without its region, as task 3 has it.
  */
 describe('the worked examples of #122', () => {
-  it('payments near Batavia in 1680-1690: documents of those years, with Batavia and the payment marked', async ({ page }) => {
-    await searchFromBar(page, '(place:Batavia event:Payment)~5 year:1680-1690');
+  it('arrivals near Batavia in 1680-1690: documents of those years, with Batavia and the arrival marked', async ({ page }) => {
+    await searchFromBar(page, '(place:Batavia event:Arriving)~5 year:1680-1690');
 
     await expect(resultTab(page, 'Documents')).toHaveAttribute('aria-selected', 'true');
-    await expect(queryReading(page)).toHaveText('Documents with “Batavia” (as a place) within 5 words of a payment, from 1680–1690');
+    await expect(queryReading(page)).toHaveText('Documents with “Batavia” (as a place) within 5 words of the event “Arriving”, from 1680–1690');
     await expect(results(page)).toHaveCount(10);
     expect(toNumber(await tabCount(page, 'Documents'))).toBeGreaterThan(100);
     // Words near each other are about the text of documents: no other tab searches them
     expect(await tabsNotSearched(page)).toEqual(tabLabels.filter((label) => label !== 'Documents'));
 
-    // Both sides are marked: the place, and the word of the payment next to it
+    // Both sides are marked: the place, and the word of the arrival next to it
     await expect(marks(page).filter({ hasText: /^batavia$/i }).first()).toBeVisible();
     await expect(marks(page).filter({ hasNotText: /batavia/i }).first()).toBeVisible();
     // Every document has a date that overlaps the years
@@ -74,11 +75,31 @@ describe('the worked examples of #122', () => {
   });
 
   it('a specific person and everything about him: opens on the documents, and the Persons tab shows the record', async ({ page }) => {
-    await searchFromBar(page, 'person:"Hendrick Swaardecroon"');
+    // #122 writes the example as `person:"Hendrick Swaardecroon"` and means the record, "picked
+    // from the autocomplete": the pill, which finds every mention that is linked to him
+    await page.goto('/search');
+    await typeForSuggestions(page, 'Hendrick Swaardecroon');
+    await suggestions(page, 'Hendrick Swaardecroon').click();
+    await searchField(page).press('Enter');
+    await expectTabsCounted(page);
 
     await expect(resultTab(page, 'Documents')).toHaveAttribute('aria-selected', 'true');
+    await expect(queryReading(page)).toHaveText('Documents with the person “Hendrick Swaardecroon” (linked mentions)');
     await expect(results(page)).toHaveCount(10);
-    expect(toNumber(await tabCount(page, 'Documents'))).toBeGreaterThan(50);
+    const linked = toNumber(await tabCount(page, 'Documents'));
+    expect(linked).toBeGreaterThan(1000);
+    await expect(marks(page).first()).toBeVisible();
+    expect(await tabCount(page, 'Persons')).toBe('1');
+
+    // As it is written, without picking, it is his name in this spelling: fewer documents
+    await search(page, 'person:"Hendrick Swaardecroon"');
+    await expectTabsCounted(page);
+
+    await expect(queryReading(page)).toHaveText('Documents with “Hendrick Swaardecroon” (as a person)');
+    await expect(results(page)).toHaveCount(10);
+    const named = toNumber(await tabCount(page, 'Documents'));
+    expect(named).toBeGreaterThan(50);
+    expect(named).toBeLessThan(linked);
     await expect(marks(page).first()).toHaveText(/hendrick|swaardecroon/i);
     expect(await tabCount(page, 'Persons')).toBe('1');
 
@@ -133,7 +154,8 @@ describe('the worked examples of #122', () => {
     await searchFromBar(page, 'doctype:letter settlement:Ternate slav*');
 
     await expect(queryProblems(page)).toHaveCount(0);
-    await expect(queryReading(page)).toHaveText('Documents with the document type “letter”, the settlement “Ternate” and words starting with “slav”');
+    await expect(queryReading(page))
+      .toHaveText('Documents with the document type “letter” (with narrower ones), the settlement “Ternate” and words starting with “slav”');
     await expect(results(page)).toHaveCount(10);
     await expect(marks(page).first()).toHaveText(/^slav/i);
     await expect(results(page).first()).toContainText('Ternate');

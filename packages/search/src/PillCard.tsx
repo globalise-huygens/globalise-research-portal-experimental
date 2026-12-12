@@ -63,7 +63,8 @@ export default function PillCard({ token, isValue, barRef, offset, onWrite, onCl
               <Toggle id="specific" size="compact" className={classes.way}>{specific.label}</Toggle>
               <Toggle id="any" size="compact" className={classes.way}>{any.label}</Toggle>
             </ToggleGroup>
-            <p className={classes.explanation} data-test="pill-way">{ways[way]?.explanation}</p>
+            {/* Said when the other way is chosen: it changes with it */}
+            <p className={classes.explanation} aria-live="polite" data-test="pill-way">{ways[way]?.explanation}</p>
           </>
         )}
       </Dialog>

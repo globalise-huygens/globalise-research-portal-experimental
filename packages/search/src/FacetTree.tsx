@@ -1,18 +1,7 @@
 import { createContext, CSSProperties, useContext, useMemo, useState } from 'react';
 import { Checkbox, ExpandCollapseIcon, IconAdd, Tooltip } from '@globalise/design';
 import { useFilterFacetSelection } from '@knaw-huc/faceted-search-react';
-import {
-  Tree,
-  TreeItem,
-  TreeItemContent,
-  TreeLoadMoreItem,
-  Button,
-  Collection,
-  Virtualizer,
-  ListLayout,
-  type Key,
-  type Selection,
-} from 'react-aria-components';
+import { Tree, TreeItem, TreeItemContent, TreeLoadMoreItem, Button, Collection, Virtualizer, ListLayout, type Key, type Selection, VisuallyHidden } from 'react-aria-components';
 import type { FacetItem } from './elasticsearch/facetItems';
 import { toNumberText } from './utils/pages';
 import { createTreeSelection, type TickState } from './utils/treeSelection';
@@ -121,7 +110,9 @@ function FacetTreeItem({ item, expandedKeys, hasLevels, onAdd, toRecordUri }: Fa
   return (
     <TreeItem
       id={item.id}
+      // Typing finds a row by its label; its name also has the number, which is said while arrowing
       textValue={item.label}
+      aria-label={`${item.label}, ${toCountText(item.count)}`}
       hasChildItems={item.children && item.children.length > 0}
     >
       <TreeItemContent>
@@ -163,7 +154,8 @@ function FacetTreeItemContent({ item, level, hasLevels, hasChildren, isExpanded,
         {item.label}
         {item.also && <span className={classes.also} data-test="also-named"> {item.also}</span>}
       </span>
-      <span aria-label="Amount of results">{toNumberText(item.count)}</span>
+      {/* The number, and for a screen reader what it is a number of: a label on a span is none */}
+      <span><span data-test="facet-count">{toNumberText(item.count)}</span><VisuallyHidden>{item.count === 1 ? ' result' : ' results'}</VisuallyHidden></span>
     </span>
   );
 
@@ -196,3 +188,6 @@ function FacetTreeItemContent({ item, level, hasLevels, hasChildren, isExpanded,
     </div>
   );
 }
+
+// The number of a value as it is said: "92,780 results"
+const toCountText = (count: number) => `${toNumberText(count)} ${count === 1 ? 'result' : 'results'}`;

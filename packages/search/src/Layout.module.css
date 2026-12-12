@@ -18,6 +18,10 @@
     --bar-offset: var(--bar-height, 6rem);
     --tabs-offset: var(--tabs-height, 3rem);
     --sticky-offset: calc(var(--bar-offset) + var(--tabs-offset));
+    /* How much of the view the bar and the row of the tabs cover while they are shown. What takes
+       the focus under them comes into view that far down: going back with Shift+Tab it was
+       behind them */
+    --under-sticky: calc(var(--bar-height, 6rem) + var(--tabs-height, 3rem));
 
     display: flex;
     width: 100%;
@@ -63,6 +67,18 @@
         top: calc(0px - var(--bar-height, 6rem));
     }
 
+    /* A view that is lower than the bar and the tabs are high together, as a page at 400% is:
+       there they are at the top of the page and do not stick, or they would cover what is read */
+    @media (height < 20rem) {
+        --bar-offset: 0px;
+        --tabs-offset: 0px;
+        --under-sticky: 0px;
+
+        .bar {
+            position: static;
+        }
+    }
+
     .under-bar {
         min-width: 0;
     }
@@ -70,6 +86,10 @@
     /* The variants on a phone, under the bar */
     .variants {
         padding: 0 var(--search-pad);
+
+        :is(a, button, input, [tabindex]) {
+            scroll-margin-top: var(--under-sticky);
+        }
 
         &:empty {
             display: none;

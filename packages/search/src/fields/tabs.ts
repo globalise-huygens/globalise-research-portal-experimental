@@ -20,8 +20,6 @@ export type TabDefinition = {
   dates?: { begin: string; end: string };
   // What the years of a result are, when that is not plain: said above them
   datesLabel?: string;
-  // The years of a result are read from its record, in place of the dates of the index
-  yearsFromRecords?: true;
   // What a result says under its name (glob-portal-infomodel#159): the fields with its types, as
   // the ways to them (hierarchy/paths.ts)
   details?: readonly string[];
@@ -39,13 +37,13 @@ export type TabDefinition = {
 };
 
 /**
- * The index of the documents: the one of 9 December 2026, with a token per word for its annotations
- * (`ner:Place`, `event:Payment`), the translations and the document types. The alias `documents`
- * stays on the index before it until the portal is ready for this one, and a next version is
- * announced (DECISIONS.md, decision 354): this is the one name to change, to that version or back
- * to the alias.
+ * The index of the documents: the one of 10 December 2026, whose text has tokens for the classes
+ * of what is tagged, for the event ontology and for the records and concepts that the tags are
+ * linked to (fields/annotationTypes.ts). The alias `documents` stays on an earlier index until the
+ * portal is ready for this one (DECISIONS.md, decisions 354 and 385): this is the one name to
+ * change, to a next version or back to the alias.
  */
-export const documentsIndex = 'annotated-documents.2026.12.09';
+export const documentsIndex = 'annotated-documents.2026.12.10';
 
 // Every index holds the dates of a document or record in the same two fields
 const dates = { begin: 'dateBegin', end: 'dateEnd' };
@@ -83,10 +81,9 @@ export const tabDefinitions: Record<Tab, TabDefinition> = {
   ships: {
     label: 'Ships', results: 'ships', icon: 'ship', index: 'ship-objects',
     dates,
-    // The index has few of the dates of a ship: not its wreck, and not its voyages, which are
-    // records of their own. The years are the first and the last of all of them, read from the records
+    // The dates of the index: those of the record of a ship and of its voyages. The years that a
+    // row shows are the ones that the Date filter and the order of the list go by
     datesLabel: 'active',
-    yearsFromRecords: true,
     globe: 'place',
     details: ['shipClassification'],
   },

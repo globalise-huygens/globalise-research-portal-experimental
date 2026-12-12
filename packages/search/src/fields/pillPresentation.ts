@@ -37,6 +37,17 @@ export function getPillIcon(pillType: string): SVGElement | undefined {
   return svg ? getSVGElement(svg) : undefined;
 }
 
+/** The icon of a suggestion of this type, named as its field is: "Document type", not `doctype` */
+export function getSuggestionIcon(type: string): SVGElement | undefined {
+  const icon = getPillIcon(type);
+  const field = toFieldName(type);
+  const label = field && findField(field)?.label;
+  if (label) {
+    icon?.setAttribute('aria-label', label);
+  }
+  return icon;
+}
+
 /** The colour of a pill of this type: the colour of its annotations in the texts */
 export function getPillColor(pillType: string): string | undefined {
   const entityType = toEntityType(pillType);

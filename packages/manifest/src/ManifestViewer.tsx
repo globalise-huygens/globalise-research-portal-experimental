@@ -11,12 +11,12 @@ import { ManifestTranscriptionViewer } from './transcription/ManifestTranscripti
 export type ManifestViewerProps = ManifestViewerComponents & { showSearchHitNavigation?: boolean };
 
 export function ManifestViewer(
-  { topLeft, share, showSearchHitNavigation = true }: ManifestViewerProps,
+  { topLeft, share, bottomStart, showSearchHitNavigation = true }: ManifestViewerProps,
 ) {
 
   const components = useMemo(
-    () => ({ topLeft, share }),
-    [topLeft, share],
+    () => ({ topLeft, share, bottomStart }),
+    [topLeft, share, bottomStart],
   );
 
   return (

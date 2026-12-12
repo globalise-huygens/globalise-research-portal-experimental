@@ -31,6 +31,12 @@ describe(toSuggestRequest.name, () => {
     expect(toSuggestRequest(value('profession', ''))).toEqual({ text: '', field: 'profession' });
   });
 
+  it('asks for a field with a short list from the first letter on: a settlement, a language', () => {
+    expect(toSuggestRequest(value('settlement', ''))).toEqual({ text: '', field: 'settlement' });
+    expect(toSuggestRequest(value('settlement', 'b'))).toEqual({ text: 'b', field: 'settlement' });
+    expect(toSuggestRequest(value('language', 'f'))).toEqual({ text: 'f', field: 'language' });
+  });
+
   it('asks for a longer list when one was asked for', () => {
     expect(toSuggestRequest(words('swaard'), 1)).toEqual({ text: 'swaard', more: 1 });
     expect(toSuggestRequest(value('person', 'swaa'), 2)).toEqual({ text: 'swaa', field: 'person', more: 2 });
@@ -70,11 +76,11 @@ describe(toSuggestions.name, () => {
       expect(options.map(({ label, section }) => [section, label])).toEqual([
         [undefined, 'Search for the word “swaard”'],
         ['Persons', 'Hendrick Swaardecroon'],
-        ['Persons', 'Any person whose name contains “swaard”'],
+        ['Persons', 'Any person whose name has a word starting with “swaard”'],
       ]);
     });
 
-    it('searches with the first one, writes a pill for a record, and a field with the word for "any … whose name contains"', () => {
+    it('searches with the first one, writes a pill for a record, and for a search by name the field with the word and a wildcard', () => {
       const [asTyped, record, nameContains] = toSuggestions(words('swaard'), found).options;
 
       expect(asTyped.pick).toEqual({ do: 'search' });
@@ -82,7 +88,8 @@ describe(toSuggestions.name, () => {
         detail: '266 documents', type: 'person',
         pick: { do: 'pill', type: 'person', id: 'person:Person_26454', label: 'Hendrick Swaardecroon' },
       });
-      expect(nameContains.pick).toEqual({ do: 'write', text: 'person:swaard ' });
+      // What the label says: `person:swaard` would be the whole word "swaard" alone
+      expect(nameContains).toMatchObject({ detail: 'person:swaard*', pick: { do: 'write', text: 'person:swaard* ' } });
     });
 
     it('has no list when there is nothing to pick', () => {
@@ -97,7 +104,9 @@ describe(toSuggestions.name, () => {
       expect(all.options[0].label).toBe('Search for the words “hendrick swaa”');
       expect(all.from).toBe(6);
       expect(last.from).toBe(6 + 'peper '.length);
-      expect(last.options[2].label).toBe('Any person whose name contains “swaard”');
+      expect(last.options[2].label).toBe('Any person whose name has a word starting with “swaard”');
+      // No search by name for more words: the last one is not whole yet, and a phrase of them finds nothing
+      expect(all.options.map(({ label }) => label)).toEqual(['Search for the words “hendrick swaa”', 'Hendrick Swaardecroon']);
     });
 
     it('offers the ways to search for persons, and "any person", for a word that names the field', () => {
@@ -105,9 +114,12 @@ describe(toSuggestions.name, () => {
         'Search for the word “person”',
         'Person by name',
         'Person by occupation',
-        'Person by status',
         'Person by ethno-religious appellation',
+        'Person by status',
         'Any person',
+        // The word also starts the label of another field
+        'Person attribute: …',
+        'Any person attribute',
       ]);
       const options = toSuggestions(words('pers')).options;
       expect(options[2].pick).toEqual({ do: 'write', text: 'profession:', thenSuggest: true });
@@ -115,7 +127,7 @@ describe(toSuggestions.name, () => {
     });
 
     it('offers a field and "any" of it by a word that starts its name, other name or label', () => {
-      expect(labels(words('ship'))).toEqual(['Search for the word “ship”', 'Ship: …', 'Any ship']);
+      expect(labels(words('ship'))).toEqual(['Search for the word “ship”', 'Ship: …', 'Any ship', 'Ship type: …', 'Any ship type']);
       expect(labels(words('occup'))).toContain('Occupation: …');
       // A polity is not in the text itself, so there is no "any polity"
       expect(labels(words('polity'))).toEqual(['Search for the word “polity”', 'Polity: …']);
@@ -184,14 +196,21 @@ describe(toSuggestions.name, () => {
     it('says what "as typed" finds for a name, and keeps two words as they are typed', () => {
       const persons = (text: string) => toSuggestions(value('person', text), { text, groups: [{ field: 'person', suggestions: [swaardecroon] }] });
 
-      expect(persons('swaa').options[0].label).toBe('Any person whose name contains “swaa”');
+      // Enter searches the word as it is typed, which is a whole word; the start of a word is a line of its own
+      expect(persons('swaa').options[0]).toMatchObject({ label: 'Any person with the word “swaa” in the name', detail: 'person:swaa' });
+      expect(persons('swaa').options[1]).toMatchObject({
+        label: 'Any person whose name has a word starting with “swaa”', pick: { do: 'write', text: 'person:swaa* ' },
+      });
       expect(persons('hendrick swaa').options[0].label).toBe('Search as typed');
+      // A word that is derived from the name of a place is no name: as typed, and no line for names
+      const origin = toSuggestions(value('origin', 'java'), { text: 'java', groups: [{ field: 'origin', suggestions: [swaardecroon] }] });
+      expect(origin.options.map(({ label }) => label)).toEqual(['Search as typed', 'Hendrick Swaardecroon']);
     });
 
     it('offers the ways to search for persons after `person:`, without the one that is written', () => {
       expect(labels(value('person', ''))).toEqual([
         'Type a value for “person:”',
-        'Person by occupation', 'Person by status', 'Person by ethno-religious appellation', 'Any person',
+        'Person by occupation', 'Person by ethno-religious appellation', 'Person by status', 'Any person',
       ]);
     });
 
@@ -244,14 +263,15 @@ describe('after NOT IN', () => {
 
     expect(toSuggestRequest(container('pla'))).toBeUndefined();
     expect(options.map(({ label }) => label)).toEqual([
-      'Pick what the text is not tagged as', 'Person', 'Place', 'Origin', 'Ship', 'Organisation', 'Voyage', 'Event',
+      'Pick what the text is not tagged as', 'Person', 'Occupation', 'Person attribute', 'Ethno-religious appellation', 'Status',
+      'Place', 'Associated place', 'Ship', 'Ship type', 'Organisation', 'Commodity', 'Document reference', 'Event',
     ]);
     expect(options[0].pick).toEqual({ do: 'search' });
-    expect(options[2]).toMatchObject({ detail: 'NOT IN place', type: 'place', pick: { do: 'write', text: 'place ' } });
+    expect(options[6]).toMatchObject({ detail: 'NOT IN place', type: 'place', pick: { do: 'write', text: 'place ' } });
   });
 
   it('keeps the kinds whose name starts with what is typed, and has no list when none does', () => {
-    expect(labels(container('p'))).toEqual(['Search as typed', 'Person', 'Place']);
+    expect(labels(container('p'))).toEqual(['Search as typed', 'Person', 'Occupation', 'Person attribute', 'Place']);
     expect(labels(container('org'))).toEqual(['Search as typed', 'Organisation']);
     expect(labels(container('year'))).toEqual([]);
   });

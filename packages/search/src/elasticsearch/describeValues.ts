@@ -47,15 +47,25 @@ export default async function describeValues(
       } : undefined);
     case 'records':
       return describeRecords(elastic, facet.pill, values, asked);
-    case 'schemes': {
-      const labels = await findSchemeLabels([...values, ...asked.filter(isThesaurusAddress)]);
-      // The pill of a scheme has its id as the index has it, which is how the concepts name it
-      return (value) => {
-        const label = labels.get(value);
-        return label ? { label, pill: facet.pill && toPill(facet.pill, value, label) } : undefined;
-      };
-    }
+    case 'schemes':
+      return describeSchemes(values, asked);
   }
+}
+
+/**
+ * How concept schemes and collections are shown: by the label of their record in the thesaurus.
+ * They can't be added to the search: the search bar has no field for them. `values` and `asked`
+ * are as for `describeValues`.
+ */
+export async function describeSchemes(
+  values: readonly string[],
+  asked: readonly string[] = [],
+): Promise<(value: string) => ShownValue | undefined> {
+  const labels = await findSchemeLabels([...values, ...asked.filter(isThesaurusAddress)]);
+  return (value) => {
+    const label = labels.get(value);
+    return label ? { label } : undefined;
+  };
 }
 
 /**

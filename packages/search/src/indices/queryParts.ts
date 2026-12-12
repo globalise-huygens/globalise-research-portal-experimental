@@ -15,6 +15,32 @@ export function oneOf(queries: Query[]): Query {
   return queries.length === 1 ? queries[0] : { bool: { should: queries, minimum_should_match: 1 } };
 }
 
+// As many bytes as the values of one `terms` query have together, at most. The highlighter of
+// the annotated text joins the values of such a query into one term, which the index refuses
+// above 32,766 bytes ("bytes can be at most 32766 in length"): the search finds its documents,
+// and their snippets fail. Measured on 11 December 2026 with the concepts below *commodities*
+const maxTermsBytes = 30_000;
+
+/**
+ * Any of these values in a field: `terms` queries of at most `maxTermsBytes` each. One query for
+ * all but the largest groups of concepts.
+ */
+export function anyTerm(field: string, values: readonly string[]): Query {
+  const parts: string[][] = [];
+  let size = 0;
+  for (const value of values) {
+    // A byte for what is between two values
+    const bytes = new TextEncoder().encode(value).length + 1;
+    if (parts.length === 0 || size + bytes > maxTermsBytes) {
+      parts.push([]);
+      size = 0;
+    }
+    parts.at(-1)!.push(value);
+    size += bytes;
+  }
+  return oneOf(parts.map((part) => ({ terms: { [field]: part } })));
+}
+
 /** A boost on a pill, whatever the pill is compiled to */
 export function boosted(query: Query, boost: number | undefined): Query {
   return boost === undefined ? query : { bool: { must: [query], boost } };

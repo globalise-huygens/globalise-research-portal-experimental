@@ -39,7 +39,7 @@ type SecondLevel = {
  * second level again, and takes its field out of the bar where that has no value yet.
  *
  * The menu folds while the value of a field is typed in the bar (`person:jan`): the groups become
- * one line that says where one is ("Mentions › Person"), and the second level stays, so that the
+ * one line that says where one is ("Mentions & records › Person"), and the second level stays, so that the
  * suggestions of the bar, which open under the menu, are not far from what is typed. It unfolds
  * when the value is done, a suggestion that is picked or a value that is taken away, and with
  * "Build a search". Words that are typed leave the menu as it is: its items are for those.
@@ -89,6 +89,11 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
   const openRow = open && menu.find(({ items }) => items.includes(open.thing ?? open.field));
   // The items are one stop for Tab: the item that had the focus last, and at first the first
   const [tabStop, setTabStop] = useState(menu[0].items[0]);
+  // While the menu is folded the groups are not drawn. Where the stop was in them, the first
+  // button of the second level takes Tab, so that what is on screen is within reach of the keyboard
+  const openFields = open?.thing?.fields && open.thing.fields.length > 1 ? open.thing.fields : undefined;
+  const hasStop = !isFolded || (openFields?.includes(tabStop) ?? false);
+  const firstStop = hasStop ? undefined : openFields ? 'field' : open?.field.ways ? 'way' : 'value';
   const itemsRef = useRef<HTMLDivElement>(null);
   const secondLevelRef = useRef<HTMLDivElement>(null);
   const hoverTimer = useRef<number>(undefined);
@@ -164,7 +169,7 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
       aria-pressed={!thing && !item.fields && (item.ways || item.hasTree) ? item === open?.field : undefined}
       data-shown={item === shown || undefined}
       data-open={item === open?.thing || (thing !== undefined && item === open?.field) || undefined}
-      excludeFromTabOrder={item !== tabStop}
+      excludeFromTabOrder={item !== tabStop && !(firstStop === 'field' && item === openFields?.[0])}
       onPress={() => choose(item, thing)}
       onFocus={() => {
         setTabStop(item);
@@ -219,18 +224,19 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
 
         {open && (
           <div ref={secondLevelRef} className={classes.secondLevel} data-test="query-builder-second-level">
-            {open.thing?.fields && open.thing.fields.length > 1 && (
+            {open.thing && openFields && (
               <Group className={classes.row} aria-label={`The fields of ${open.thing.label.toLowerCase()}`}>
                 <div className={classes.label}>{open.thing.label}</div>
-                <div className={classes.items}>{open.thing.fields.map((field) => toButton(field, open.thing))}</div>
+                <div className={classes.items}>{openFields.map((field) => toButton(field, open.thing))}</div>
               </Group>
             )}
             {open.field.ways && (
               <Group className={classes.row} aria-label="Ways to search">
                 <div className={classes.label}>Search for</div>
                 <div className={classes.items}>
-                  {open.field.ways.map((way) => (
-                    <Button key={way.code} className={classes.item} excludeFromTabOrder onPress={() => onEdit(way.edit)}>
+                  {open.field.ways.map((way, at) => (
+                    <Button key={way.code} className={classes.item} excludeFromTabOrder={firstStop !== 'way' || at > 0}
+                      onPress={() => onEdit(way.edit)}>
                       <span className={classes.way}>{way.label}</span>
                       {way.code}
                     </Button>
@@ -238,7 +244,9 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
                 </div>
               </Group>
             )}
-            {open.field.hasTree && <ValueTree key={open.field.field} field={open.field.field!} onPick={onEdit}/>}
+            {open.field.hasTree && (
+              <ValueTree key={open.field.field} field={open.field.field!} takesTab={firstStop === 'value'} onPick={onEdit}/>
+            )}
           </div>
         )}
       </div>
@@ -254,8 +262,8 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
               <span className={classes.forPointer}>Point at an item to see what it does, and click it to add it to your search.</span>
               <span className={classes.forTouch}>Tap an item to add it to your search; this line then says what it does.</span>
               {' '}A <strong>keyword</strong> is
-              searched in all of the text. A <strong>mention</strong> is what is tagged in it: one known person or place,
-              any of a kind, or a word inside them.
+              searched in all of the text. A <strong>mention</strong> is a person, a place or another thing that the
+              texts are tagged with: it is searched in the texts, and in the reference data on the other tabs.
             </>
           )}
         </p>

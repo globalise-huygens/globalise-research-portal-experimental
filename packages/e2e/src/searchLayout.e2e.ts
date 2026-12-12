@@ -1,7 +1,7 @@
 import { expect, test as it, type Locator, type Page } from '@playwright/test';
 import {
-  expectResultsLoaded, expectTabsCounted, facet, facetSearch, pageSize, queryReading, resultOrder, resultRange, results, resultTab, resultTabs,
-  selectedFilters, tabLabels,
+  expectResultsLoaded, expectTabsCounted, facet, facetSearch, pageSize, queryReading, resultOrder, resultRange, results, resultTab,
+  resultTabs, rowNamed, selectedFilters, tabLabels,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -265,7 +265,7 @@ describe('search layout', () => {
       for (const path of ['/search?tab=persons&q=qqqxyzzy', '/search?tab=persons']) {
         await page.goto(path);
         await expectTabsCounted(page);
-        await expect(facet(page, 'Map')).toBeVisible();
+        await expect(facet(page, 'Place map')).toBeVisible();
         const list = filterList(page);
 
         // To its end, also once the globe, which comes last and late, has made the list longer
@@ -282,12 +282,12 @@ describe('search layout', () => {
       await open(page, '/search?tab=persons');
       const list = filterList(page);
       const field = await box(page.getByTestId('facet-search'));
-      await expect(facet(page, 'Map').locator('canvas')).toBeAttached();
+      await expect(facet(page, 'Place map').locator('canvas')).toBeAttached();
       expect(await list.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(200);
 
       await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
 
-      await expect(facet(page, 'Map').locator('canvas')).toBeInViewport();
+      await expect(facet(page, 'Place map').locator('canvas')).toBeInViewport();
       await expect(facet(page, 'Date').getByTestId('histogram')).not.toBeInViewport();
       expect((await box(page.getByTestId('facet-search'))).y).toBe(field.y);
       // The page itself has not moved
@@ -403,7 +403,7 @@ describe('search layout', () => {
 
       await expect(facetSearch(page)).toBeFocused();
       await page.keyboard.type('texel');
-      await expect(facet(page, 'Place').getByRole('row', { name: 'Texel', exact: true })).toBeVisible();
+      await expect(facet(page, 'Any place').getByRole('row', { name: rowNamed('Texel') })).toBeVisible();
       // The field under the tabs has what was typed, when the panel is closed
       await page.getByRole('button', { name: 'Close filters' }).click();
       await expect(page.getByTestId('open-facet-search')).toHaveText('texel');

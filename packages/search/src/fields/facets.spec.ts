@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { facets as routerFacets, isTabFacetKey } from '@globalise/router';
-import { byRecordType, facetsByStateKey, findFacet, pillOfRecordType, tabFacets, toStateKey } from './facets';
+import { byRecordType, facetsByStateKey, findFacet, pillOfRecordType, stateKeysOfFormer, tabFacets, toStateKey } from './facets';
 import { findField, findSearch } from './fieldRegistry';
 import { isRecordsTab, tabDefinitions, tabs, type Tab } from './tabs';
 
@@ -39,6 +39,22 @@ describe('the facets of the tabs', () => {
     expect(facetsByStateKey.has('ships.colour')).toBe(false);
   });
 
+  it('have the thesaurus of the Concepts tab as one tree: the schemes, with the concepts below them', () => {
+    expect(tabFacets.concepts.map(({ label }) => label)).toEqual(['Concept scheme', 'Collection']);
+    expect(findFacet('concepts', 'scheme')).toMatchObject({
+      type: 'recordTree', field: 'conceptPath.tree', pill: 'concept', ofResults: true,
+      // A scheme is a group above the tops of the tree. It is not added to the search: the search
+      // bar has no field for a scheme (Lodewijk, 12 December)
+      groups: { field: 'conceptScheme.tree' },
+    });
+  });
+
+  it('know the key of a facet that another one took the place of, which is no facet itself', () => {
+    expect([...stateKeysOfFormer]).toEqual([['concepts.broader', 'concepts.scheme']]);
+    expect(facetsByStateKey.has('concepts.broader')).toBe(false);
+    expect(findFacet('concepts', 'broader')).toBeUndefined();
+  });
+
   // "Add to search" writes a value as a pill; the tab of the facet has to find results for it
   it('add their values to the search as a field that their own tab searches', () => {
     for (const { tab, facet } of everyFacet) {
@@ -49,11 +65,16 @@ describe('the facets of the tabs', () => {
     }
   });
 
-  // Lodewijk, 8 December: a + for every filter but the globe
-  it('all have a field that their values are added to the search as', () => {
-    // But the filter that is not listed: the place of a dot of the globe
+  // Lodewijk, 8 December: a + for every filter but the globe. And, 12 December, but the two
+  // voyage places of a ship: no field is a place as the departure or the arrival of a voyage, and
+  // `place:` found more ships than the row counted
+  it('all have a field that their values are added to the search as, but what one tab alone holds', () => {
+    // Nor the country of a place and the collection of a concept: what one tab alone holds
+    const withoutField = ['ships: departure', 'ships: arrival', 'places: country', 'concepts: collection'];
+    // And but the filter that is not listed: the place of a dot of the globe
     for (const { tab, facet } of everyFacet.filter(({ facet }) => !(facet.type === 'terms' && facet.hidden))) {
-      expect(facet.pill, `${tab}: ${facet.key}`).toBeDefined();
+      const name = `${tab}: ${facet.key}`;
+      expect(facet.pill !== undefined, name).toBe(!withoutField.includes(name));
     }
   });
 

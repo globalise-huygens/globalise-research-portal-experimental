@@ -1,4 +1,5 @@
-import { expect, test as it, type Locator, type Page } from '@playwright/test';
+import { expect, test as it, type Page } from '@playwright/test';
+import { detail, menu, menuButton, menuItem, menuRow, openMenu, secondLevel, tree, treeValue } from './queryBuilderPage.ts';
 import {
   expectUrlParams, pills, queryProblems, queryReading, results, searchField, suggestionList, suggestions, textOf,
 } from './searchPage.ts';
@@ -8,18 +9,23 @@ const describe = it.describe;
 const rows = {
   Keywords: ['"exact phrase"', '"loose phrase"~1', '* any letters', '? one letter', 'similar~1'],
   Combine: ['AND', 'OR', 'NOT', '( )', 'within N words', 'not as a …'],
-  Mentions: ['Person', 'Place', 'Ship', 'Organisation', 'Event', 'Concept'],
+  'Mentions & records': ['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event'],
   'Document metadata': ['title:', 'year:', 'doctype:', 'archive:', 'inventory:', 'settlement:', 'language:'],
   Translation: ['translation:( … )'],
 };
 
-// The second level of a thing: its own field, and the fields that belong to it
+// The second level of a thing: its own field, and the fields that are listed with it
 const fieldsOf = {
-  Person: ['person:', 'profession:', 'status:', 'identity:', 'role:'],
-  Place: ['place:', 'origin:', 'country:', 'polity:'],
-  Ship: ['ship:', 'voyage:'],
-  Concept: ['concept:', 'scheme:', 'collection:'],
+  Person: ['person:', 'profession:', 'attribute:', 'identity:', 'status:', 'origin:'],
+  Place: ['place:', 'origin:', 'organisation:', 'polity:'],
+  Ship: ['ship:', 'shiptype:'],
+  'Organisation / polity': ['organisation:', 'polity:'],
+  Concept: ['concept:', 'commodity:', 'document:'],
 };
+
+// The field that a thing writes, and is told about as
+const fieldOfThing: Record<string, string> = { 'Organisation / polity': 'organisation:' };
+const toFieldOfThing = (thing: string) => fieldOfThing[thing] ?? `${thing.toLowerCase()}:`;
 
 // The + menu of task 9: the query builder of the search bar (glob-portal-infomodel#122, section 2.2).
 describe('query builder', () => {
@@ -124,7 +130,7 @@ describe('query builder', () => {
     await expect(suggestions(page).nth(2)).toBeVisible();
 
     // One line that says where one is, and the second level of the person
-    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions › Person · Document metadata · Translation');
+    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions & records › Person · Document metadata · Translation');
     await expect(menuItem(page, 'Place')).toHaveCount(0);
     await expect(detail(page)).toHaveCount(0);
     await expect(secondLevel(page).getByRole('button', { name: /A word in person mentions/ })).toBeVisible();
@@ -165,7 +171,7 @@ describe('query builder', () => {
 
     // A value that is typed by hand folds the menu too, and taking it away unfolds it
     await page.keyboard.type('place:bat');
-    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions › Person · Document metadata · Translation');
+    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions & records › Person · Document metadata · Translation');
     for (const _letter of 'place:bat') {
       await page.keyboard.press('Backspace');
     }
@@ -222,12 +228,12 @@ describe('query builder', () => {
       await menuItem(page, 'Place').click();
       await expect(searchField(page)).toHaveText(/place:$/);
       await menuItem(page, 'origin:').click();
-      await expect(detail(page)).toContainText('A word that is named after a place, such as Javaan');
+      await expect(detail(page)).toContainText('A word derived from the name of a place, such as Javaan or Engels, in the texts only');
       await page.keyboard.type('javaan');
 
       // While the value is typed the menu is folded: the line about the item is gone, and the
       // second level still shows which field of the place is written
-      await expect(page.getByTestId('query-builder-trail')).toContainText('Mentions › Place');
+      await expect(page.getByTestId('query-builder-trail')).toContainText('Mentions & records › Place');
       await expect(detail(page)).toHaveCount(0);
       await expect(secondLevel(page).getByRole('button', { name: 'origin:', exact: true })).toBeVisible();
       expect(await textOf(page)).toBe('paard origin:javaan');
@@ -253,7 +259,7 @@ describe('query builder', () => {
       await expect(queryProblems(page)).toBeHidden();
     });
 
-    it('lists the events as a tree: a category opens its types, and a type is written in the bar', async ({ page }) => {
+    it('lists the events as a tree: a category opens its classes, and a class is written in the bar', async ({ page }) => {
       await openMenu(page);
 
       await menuItem(page, 'Event').click();
@@ -261,29 +267,63 @@ describe('query builder', () => {
       // The values are picked in the menu, so the bar does not list them too
       await expect(searchField(page)).toHaveText('event:');
       await expect(tree(page).first().getByRole('button').first()).toHaveText(/Movement & transport/);
-      // The six categories of the event ontology that the index has event types for
-      await expect(tree(page).first().getByRole('button')).toHaveCount(6);
+      // The seven categories of the event ontology
+      await expect(tree(page).first().getByRole('button')).toHaveCount(7);
       await expect(suggestionList(page)).toBeHidden();
 
-      await treeValue(page, 'Possession, trade, finances').click();
-      await expect(treeValue(page, 'Possession, trade, finances')).toHaveAttribute('aria-expanded', 'true');
+      await treeValue(page, 'Movement & transport').click();
+      await expect(treeValue(page, 'Movement & transport')).toHaveAttribute('aria-expanded', 'true');
       await expect(tree(page).nth(1).getByRole('button')).toHaveText([
-        'All of “Possession, trade, finances”', 'Acquisition', 'Declared acquisition', 'Payment', 'Purchase', 'Production', 'Possession', 'Obligation',
+        'All of “Movement & transport”', 'Translocation', 'Leaving', 'Arriving', 'Voyage', 'Transportation', 'Being at a place',
       ]);
       // The dynamic events of the category, and after a line the static events that they lead to
-      await expect(tree(page).nth(1)).toHaveText(/dynamic\s*Acquisition.*Purchase\s*Production\s*static\s*Possession\s*Obligation$/);
+      await expect(tree(page).nth(1)).toHaveText(/dynamic\s*Translocation.*Voyage\s*Transportation\s*static\s*Being at a place$/);
       // What the two kinds are, in a tooltip as those of the viewer
       await tree(page).nth(1).getByText('static', { exact: true }).hover();
       await expect(page.getByRole('tooltip')).toHaveText(/situations that hold for some time/);
       await expect(page.getByRole('tooltip')).toHaveClass(/tooltip/);
 
-      await treeValue(page, 'Payment').click();
-      expect(await textOf(page)).toBe('event:Payment ');
+      await treeValue(page, 'Arriving').click();
+      expect(await textOf(page)).toBe('event:Arriving ');
+      await page.keyboard.press('End');
+
+      // A class of more than one word is written by its name in the ontology
+      await treeValue(page, 'Being at a place').click();
+      expect(await textOf(page)).toBe('event:Arriving event:BeingAtAPlace ');
       await page.keyboard.press('End');
 
       // A whole category
-      await treeValue(page, 'All of “Possession, trade, finances”').click();
-      expect(await textOf(page)).toBe('event:Payment event:"Possession, trade, finances" ');
+      await treeValue(page, 'All of “Movement & transport”').click();
+      expect(await textOf(page)).toBe('event:Arriving event:BeingAtAPlace event:"Movement & transport" ');
+      await expect(queryProblems(page)).toBeHidden();
+    });
+
+    it('lists the thesaurus as a tree from the kinds of concepts that are tagged, and writes a concept with the field of its kind', async ({ page }) => {
+      await openMenu(page);
+
+      await menuItem(page, 'Concept').click();
+
+      await expect(searchField(page)).toHaveText('concept:');
+      await expect(tree(page).first().getByRole('button')).toHaveText([
+        'Occupations', 'Person attributes', 'Ethnic, religious and caste categories', 'Statuses', 'Ship types', 'Commodities', 'Documents',
+      ]);
+
+      // The occupations of the thesaurus are spread over several tops: they are one kind here
+      await treeValue(page, 'Occupations').click();
+      await expect(tree(page).nth(1).getByRole('button').first()).toHaveText('All of “Occupations”');
+      await expect(treeValue(page, 'occupations by activity group')).toBeVisible();
+      await expect(treeValue(page, 'rank')).toBeVisible();
+
+      // A kind with one top starts right below it
+      await treeValue(page, 'Ship types').click();
+      await expect(treeValue(page, 'watercraft')).toHaveCount(0);
+      await tree(page).nth(1).getByTestId('query-builder-value').first().click();
+
+      // A concept of a kind is a pill of the field of that kind, and all of a kind is every mention of it
+      expect(await textOf(page)).toMatch(/^@\{shiptype\|thesaurus%3A[^}]+\} $/);
+      await page.keyboard.press('End');
+      await treeValue(page, 'All of “Ship types”').click();
+      expect(await textOf(page)).toMatch(/^@\{shiptype\|[^}]+\} shiptype:\* $/);
       await expect(queryProblems(page)).toBeHidden();
     });
 
@@ -305,13 +345,13 @@ describe('query builder', () => {
 
   describe('with a part of the query selected', () => {
     it('puts the selection within N words, with the number selected to change it', async ({ page }) => {
-      await openMenu(page, 'place:Batavia event:Payment year:1680');
-      await select(page, 0, 'place:Batavia event:Payment'.length);
+      await openMenu(page, 'place:Batavia event:Arriving year:1680');
+      await select(page, 0, 'place:Batavia event:Arriving'.length);
 
       await menuItem(page, 'within N words').click();
       await page.keyboard.type('9');
 
-      expect(await textOf(page)).toBe('(place:Batavia event:Payment)~9 year:1680');
+      expect(await textOf(page)).toBe('(place:Batavia event:Arriving)~9 year:1680');
     });
 
     it('makes the selection a loose phrase, with the number selected to change it', async ({ page }) => {
@@ -332,7 +372,8 @@ describe('query builder', () => {
       await menuItem(page, 'not as a …').click();
 
       await expect(suggestions(page)).toHaveText([
-        /Pick what the text is not tagged as/, /Person/, /Place/, /Origin/, /Ship/, /Organisation/, /Voyage/, /Event/,
+        /Pick what the text is not tagged as/, /Person/, /Occupation/, /Person attribute/, /Ethno-religious appellation/, /Status/,
+        /Place/, /Associated place/, /Ship/, /Ship type/, /Organisation/, /Commodity/, /Document reference/, /Event/,
       ]);
 
       await suggestions(page, 'Place').click();
@@ -423,7 +464,7 @@ describe('query builder', () => {
     });
   });
 
-  it('builds (place:Batavia event:Payment)~5 year:1680-1690 with the menu, its tree and the suggestions, and runs it', async ({ page }) => {
+  it('builds (place:Batavia event:Arriving)~5 year:1680-1690 with the menu, its tree and the suggestions, and runs it', async ({ page }) => {
     await openMenu(page);
 
     await menuItem(page, 'within N words').click();
@@ -432,22 +473,23 @@ describe('query builder', () => {
     // Batavia is a name of the place Jakarta
     await suggestions(page, 'Jakarta').click();
     await menuItem(page, 'Event').click();
-    await treeValue(page, 'Possession, trade, finances').click();
-    await treeValue(page, 'Payment').click();
+    await treeValue(page, 'Movement & transport').click();
+    await treeValue(page, 'Arriving').click();
     // A year is about the whole document: it is written after the brackets that the cursor is in
     await menuItem(page, 'year:').click();
     await page.keyboard.type('1680-1690');
 
-    expect(await textOf(page)).toMatch(/^\(@\{place\|place%3AGLOB2_894\|Jakarta\} event:Payment \)~5 year:1680-1690$/);
+    expect(await textOf(page)).toMatch(/^\(@\{place\|place%3AGLOB2_894\|Jakarta\} event:Arriving \)~5 year:1680-1690$/);
     // The line under the bar reads what was built
-    await expect(queryReading(page)).toHaveText('Documents with the place “Jakarta” within 5 words of a payment, from 1680–1690');
+    await expect(queryReading(page))
+      .toHaveText('Documents with the place “Jakarta” (linked mentions) within 5 words of the event “Arriving”, from 1680–1690');
 
     await page.keyboard.press('Enter');
 
     await expect(queryProblems(page)).toBeHidden();
     await expect(results(page).first()).toBeVisible();
     await expect(page.getByTestId('snippet').first()).toBeVisible();
-    await expectUrlParams(page, { q: '(@{place|place%3AGLOB2_894|Jakarta} event:Payment )~5 year:1680-1690' });
+    await expectUrlParams(page, { q: '(@{place|place%3AGLOB2_894|Jakarta} event:Arriving )~5 year:1680-1690' });
     // A search closes the menu
     await expect(menu(page)).toBeHidden();
   });
@@ -457,7 +499,9 @@ describe('query builder', () => {
 
     await expect(menu(page).getByRole('heading', { level: 2 })).toHaveText('Build a search');
     await expect(menu(page).getByRole('heading', { level: 3 })).toHaveText(Object.keys(rows));
-    await expect(menuRow(page, 'Mentions')).toContainText('What is tagged in the text');
+    // A mention is searched in the texts and in the reference data (Lodewijk, 12 December)
+    await expect(menuRow(page, 'Mentions & records')).toContainText('where the texts are tagged with it, and in the reference data on the other tabs');
+    await expect(menu(page).getByRole('heading', { level: 3, name: 'Reference data' })).toHaveCount(0);
     await expect(menuItem(page, 'Place').locator('svg')).toBeVisible();
     await expect(menuItem(page, 'title:').locator('svg')).toHaveCount(0);
   });
@@ -470,12 +514,12 @@ describe('query builder', () => {
     await expect(detail(page)).toContainText('Point at an item to see what it does');
     // The wording for a finger is for a screen without a pointer
     await expect(detail(page).getByText('Tap an item')).toBeHidden();
-    await expect(detail(page)).toContainText('A keyword is searched in all of the text. A mention is what is tagged in it');
+    await expect(detail(page)).toContainText('A mention is a person, a place or another thing that the texts are tagged with: it is searched in the texts, and in the reference data on the other tabs.');
     for (const item of items) {
       await menuItem(page, item).focus();
 
       // A thing is told about as its field is written
-      await expect(detail(page).locator('p code')).toHaveText(rows.Mentions.includes(item) ? `${item.toLowerCase()}:` : item);
+      await expect(detail(page).locator('p code')).toHaveText(rows['Mentions & records'].includes(item) ? toFieldOfThing(item) : item);
       await expect(detail(page).locator('p')).toHaveText(/ \S.{20,}\.$/);
       await expect(detail(page).getByRole('button', { name: /^Try / })).toBeVisible();
     }
@@ -484,21 +528,21 @@ describe('query builder', () => {
     await menuItem(page, 'Person').click();
     await menuItem(page, 'identity:').hover();
 
-    await expect(detail(page)).toContainText('The ethno-religious appellation of a person: how the Company labelled');
-    await expect(detail(page).getByRole('button')).toHaveText('Try identity:Chinees');
+    await expect(detail(page)).toContainText("An ethno-religious appellation, in the texts and in the reference data: the Company's terms, not people's own.");
+    await expect(detail(page).getByRole('button')).toHaveText('Try identity:moor');
   });
 
   it('searches for the example of an item with one click', async ({ page }) => {
     await openMenu(page, 'paard');
 
     await menuItem(page, 'within N words').hover();
-    await detail(page).getByRole('button', { name: 'Try (place:Batavia event:Payment)~5' }).click();
+    await detail(page).getByRole('button', { name: 'Try (place:Bantam event:Arriving)~5' }).click();
 
-    await expectUrlParams(page, { q: '(place:Batavia event:Payment)~5' });
+    await expectUrlParams(page, { q: '(place:Bantam event:Arriving)~5' });
     await expect(results(page).first()).toBeVisible();
     await expect(page.getByTestId('snippet').first()).toBeVisible();
     await expect(menu(page)).toBeHidden();
-    expect(await textOf(page)).toBe('(place:Batavia event:Payment)~5');
+    expect(await textOf(page)).toBe('(place:Bantam event:Arriving)~5');
     // The query before is a step back
     await page.goBack();
     await expectUrlParams(page, { q: 'paard' });
@@ -579,6 +623,7 @@ describe('query builder', () => {
       await menuItem(page, 'Person').focus();
       await page.keyboard.press('Enter');
       await menuItem(page, 'Person').focus();
+      // Past the rows of the document metadata and the translation
       for (let line = 0; line < 3; line++) {
         await page.keyboard.press('ArrowDown');
       }
@@ -616,7 +661,7 @@ describe('query builder', () => {
       await menuItem(page, 'settlement:').focus();
       await page.keyboard.press('Tab');
 
-      await expect(detail(page).getByRole('button', { name: 'Try settlement:Ternate' })).toBeFocused();
+      await expect(detail(page).getByRole('button', { name: 'Try settlement:Bantam' })).toBeFocused();
 
       // Back to the item that had the focus, not to the first
       await page.keyboard.press('Shift+Tab');
@@ -625,7 +670,7 @@ describe('query builder', () => {
       await page.keyboard.press('Tab');
       await page.keyboard.press('Enter');
 
-      await expectUrlParams(page, { q: 'settlement:Ternate' });
+      await expectUrlParams(page, { q: 'settlement:Bantam' });
       await expect(searchField(page)).toBeFocused();
     });
 
@@ -668,7 +713,7 @@ describe('query builder', () => {
 
       // The second level is scrolled into view: the menu is half the screen high
       await menuItem(page, 'Ship').click();
-      await expect(menuItem(page, 'voyage:')).toBeInViewport();
+      await expect(menuItem(page, 'shiptype:')).toBeInViewport();
       // Escape closes the suggestions first, and the menu only after them
       await expect(suggestionList(page)).toBeVisible();
       await page.keyboard.press('Escape');
@@ -684,49 +729,6 @@ describe('query builder', () => {
     });
   });
 });
-
-function menuButton(page: Page): Locator {
-  return page.getByTestId('query-builder-toggle');
-}
-
-function menu(page: Page): Locator {
-  return page.getByTestId('query-builder');
-}
-
-function menuRow(page: Page, label: string): Locator {
-  return menu(page).getByRole('group', { name: label, exact: true });
-}
-
-function menuItem(page: Page, label: string): Locator {
-  return menu(page).getByRole('button', { name: label, exact: true });
-}
-
-// What opens under the groups for a thing or a field that is clicked
-function secondLevel(page: Page): Locator {
-  return page.getByTestId('query-builder-second-level');
-}
-
-// The lines of the tree of values of a field, from the top
-function tree(page: Page): Locator {
-  return page.getByTestId('query-builder-tree');
-}
-
-function treeValue(page: Page, label: string): Locator {
-  return tree(page).getByRole('button', { name: label, exact: true });
-}
-
-// The line under the items, about the item under the pointer or with the focus
-function detail(page: Page): Locator {
-  return page.getByTestId('query-builder-detail');
-}
-
-// Opens the search page, with a query or without, and the menu. The bar is there once the page works
-async function openMenu(page: Page, query?: string) {
-  await page.goto(query === undefined ? '/search' : `/search?q=${encodeURIComponent(query)}`);
-  await expect(searchField(page)).toBeVisible();
-  await menuButton(page).click();
-  await expect(menu(page)).toBeVisible();
-}
 
 // Selects a part of the query with the keyboard: so many characters, from so far into the query
 async function select(page: Page, from: number, length: number) {

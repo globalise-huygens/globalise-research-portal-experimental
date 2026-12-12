@@ -1,6 +1,6 @@
 /**
  * The concepts of a concept pill, by their id in the thesaurus: those that match its value, and
- * those with the concepts below them as far as they were looked up (for the text of the documents)
+ * for the text of the documents those with the concepts below them that a text is tagged with
  */
 export type ResolvedConcepts = {
   ids: string[];
@@ -17,8 +17,8 @@ export type ResolvedQuery = {
   names: Record<string, string[]>;
   // The picked record, or the records with a name, for the records that name them
   records: Record<string, RecordReference[]>;
-  // The values of a field whose label has the text of the pill: the schemes of the thesaurus,
-  // which the index names by their id
+  // The values of a field that the pill stands for, by their id: the places that a polity names
+  // as its own
   values: Record<string, string[]>;
 };
 

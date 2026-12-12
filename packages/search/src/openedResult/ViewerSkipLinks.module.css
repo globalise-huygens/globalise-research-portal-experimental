@@ -1,0 +1,40 @@
+/* Where the link is drawn from: the start of the viewer, without a height of its own */
+.place {
+    position: relative;
+    z-index: 30;
+    height: 0;
+}
+
+/* As a button of the viewer that is selected: round and white. Over the top of the sidebar.
+   Each of them at the same place: only the one with the focus is seen */
+.skip {
+    position: absolute;
+    border: 0;
+    cursor: pointer;
+    top: var(--s8, 8px);
+    left: var(--s8, 8px);
+    padding: var(--s8, 8px) var(--s16, 16px);
+    border-radius: 999px;
+    background: var(--color-white, #fff);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+    color: var(--color-neutral-900, #262626);
+    font-family: var(--font-sans, "Noto Sans", sans-serif);
+    font-size: var(--text-sm, 0.875rem);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &[data-focus-visible] {
+        outline: 2px solid var(--color-ring, #2e9cdb);
+        outline-offset: 2px;
+    }
+
+    /* Without the focus it is there for the keyboard and a screen reader, and not to be seen */
+    &:not(:focus) {
+        overflow: hidden;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        clip-path: inset(50%);
+    }
+}

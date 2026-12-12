@@ -44,6 +44,15 @@ export function toRecordId(id: string): { documentId: string; localId: string } 
 }
 
 /**
+ * The id of a picked record in its index, for a query by id. None for an id that has none (a
+ * hand-made pill whose id ends in `/`): Elasticsearch refuses an empty id.
+ */
+export function toDocumentIds(id: string): string[] {
+  const { documentId } = toRecordId(id);
+  return documentId ? [documentId] : [];
+}
+
+/**
  * Whether a picked record is one of ours. A place that the gazetteer does not have is picked by
  * its address elsewhere (`http://sws.geonames.org/2673730/`, from the filter of places): the
  * records name it by that address, and the texts by its name alone.
@@ -51,19 +60,20 @@ export function toRecordId(id: string): { documentId: string; localId: string } 
 export const isOwnRecord = (id: string) => !id.includes('://') || isInternalUri(id);
 
 /**
- * Whether "any …" (`ship:*`) can be searched for a field. Not for records that are not annotated
- * themselves, and not for a concept field that also has a place in the text: "any concept" has no meaning
+ * Whether "any …" (`ship:*`) can be searched for a field. Not for records that have no class of
+ * their own in the text (the polities), and not for a concept field without one: "any concept"
+ * has no meaning
  */
 export function canSearchAny(search: DocumentsSearch | undefined): boolean {
   switch (search?.by) {
     // A field that the documents don't search
     case undefined:
-    case 'names':
+    case 'link':
     case 'annotationType':
     case 'token':
       return false;
     case 'concept':
-      return Boolean(search.anyAnnotationType) || !search.token;
+      return search.classes !== undefined || !search.inText;
     default:
       return true;
   }

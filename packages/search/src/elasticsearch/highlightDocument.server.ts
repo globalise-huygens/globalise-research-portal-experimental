@@ -18,6 +18,7 @@ import type { QueryExpansions } from '../indices/indexTypes';
 import { cachePromise } from './cachePromise';
 import fetchQueryExpansion, { toAllExpansions } from '../queryExpansion/fetchQueryExpansion';
 import getExpandableTerms from '../queryExpansion/getExpandableTerms';
+import { failIfNotWhole } from './searchMessages';
 
 export type DocumentHighlights = {
   hits: HtrHit[];
@@ -132,6 +133,8 @@ async function fetchAnnotatedText(request: ManifestSearchState): Promise<FoundDo
     highlight: { fields: { annotatedText: toHitsHighlight(docDbId) } },
     query: query ?? undefined,
   });
+  // A part of the index that failed has the document or has not: no hits is then no answer
+  failIfNotWhole(result);
   const [hit] = result.hits.hits;
   const marked = hit?.highlight?.annotatedText ?? [];
   return marked.length === 0 ? undefined : { marked, annotatedText: hit._source?.annotatedText ?? marked[0] };

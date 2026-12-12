@@ -29,6 +29,16 @@ export function queryReading(page: Page): Locator {
   return page.getByTestId('query-reading');
 }
 
+/**
+ * A sentence of the line under the bar as a pattern, for a query that was searched: a plain word
+ * says how many variants are searched with it, and that number is the expansion service's. Write
+ * `+N` where the number is: 'Documents with “peper” (+N variants)'
+ */
+export function toReadingPattern(sentence: string): RegExp {
+  const escaped = sentence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${escaped.replace(/\\\+N variants/g, '\\+\\d+ variants?')}$`);
+}
+
 // The picked suggestions in the search bar
 export function pills(page: Page): Locator {
   return searchField(page).locator('.cm-entity');
@@ -111,6 +121,11 @@ export function facetHeadings(page: Page): Locator {
   return page.getByTestId('facet').locator('> button[slot="trigger"]');
 }
 
+// The name of the row of a value with this label: the label and its number ("soldier, 1,204 results")
+export function rowNamed(label: string): RegExp {
+  return new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, [\\d,]+ results?$`);
+}
+
 export function facetValue(page: Page, facetLabel: string, value: string): Locator {
   return facet(page, facetLabel).getByRole('row', { name: value });
 }
@@ -123,13 +138,14 @@ export function facetValues(page: Page, facetLabel: string): Locator {
 // The label of each value that a facet lists
 export async function facetValueLabels(page: Page, facetLabel: string): Promise<string[]> {
   await expect(facetValues(page, facetLabel).first()).toBeVisible();
-  // A row is named by the label of its value
-  return facetValues(page, facetLabel).evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label') ?? ''));
+  // A row is named by the label of its value and its number ("soldier, 1,204 results")
+  return facetValues(page, facetLabel).evaluateAll((rows) =>
+    rows.map((row) => (row.getAttribute('aria-label') ?? '').replace(/, [\d,]+ results?$/, '')));
 }
 
 // How many results a value of a facet has, with the query and the other filters
 export async function facetCount(value: Locator): Promise<number> {
-  const count = value.getByLabel('Amount of results');
+  const count = value.getByTestId('facet-count');
   await expect(count).toHaveText(/\d/);
   return Number((await count.innerText()).replaceAll(',', ''));
 }
@@ -144,6 +160,16 @@ export async function tick(value: Locator) {
 // The "+" of a value of a facet, which writes the value in the search bar
 export function addToSearch(value: Locator): Locator {
   return value.getByTestId('add-to-search');
+}
+
+/**
+ * Presses the "+" of a value with the keyboard. For a row that has just come into the list (after
+ * a search in the filters, or far down a list): a click of the pointer goes to where the row was
+ * when the click started, and the list is still settling then, so the click can miss its button.
+ * It did so in most runs, on search-vibe as on this branch (DECISIONS.md, task 12, second run).
+ */
+export async function pressAddToSearch(value: Locator) {
+  await addToSearch(value).press('Enter');
 }
 
 // The search field above the facets

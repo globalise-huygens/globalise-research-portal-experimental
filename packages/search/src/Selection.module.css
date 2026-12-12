@@ -13,6 +13,11 @@
     scrollbar-color: var(--color-neutral-600, #666) transparent;
     scrollbar-width: thin;
 
+    /* A chip that takes the focus comes into view under the bar and the tabs (Layout.module.css) */
+    button {
+        scroll-margin-top: calc(var(--under-sticky, 9rem) + var(--s8, 8px));
+    }
+
     .facets {
         display: flex;
         min-width: 0;

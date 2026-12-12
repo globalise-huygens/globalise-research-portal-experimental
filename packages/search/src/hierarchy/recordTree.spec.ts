@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type FacetItem, maxListedValues } from '../elasticsearch/facetItems';
-import { buildRecordTree, listTree, withSelected } from './recordTree';
+import { buildRecordTree, groupTree, listTree, toWays, withSelected } from './recordTree';
 
 const labels: Record<string, string> = {
   'c:trade': 'commerce', 'c:merchant': 'merchant', 'c:chief': 'chief merchant', 'c:rank': 'rank', 'c:clerk': 'clerk',
@@ -122,5 +122,63 @@ describe(listTree.name, () => {
     expect(total).toBe(count);
     expect(items).toHaveLength(maxListedValues);
     expect(items[0].id).toBe(last);
+  });
+});
+
+describe(groupTree.name, () => {
+  // Two schemes: the occupations with two top concepts, of which rank is in the glossary too, and
+  // the glossary with that one alone
+  const groupsOf = new Map([['c:trade', ['s:occupations']], ['c:rank', ['s:occupations', 's:glossary']]]);
+  const schemeLabels: Record<string, string> = { 's:occupations': 'Occupations', 's:glossary': 'Glossary' };
+  const describeGroup = (id: string) => (schemeLabels[id] ? { label: schemeLabels[id], pill: `scheme:${id}` } : undefined);
+  const tops = buildRecordTree(counted, { describe: describeLevel });
+  const group = (results: [string, number][]) => groupTree(tops, { groupsOf }, new Map(results), describeGroup);
+
+  it('puts each top under the groups that it is in, with the number of results of the group', () => {
+    expect(outline(group([['s:occupations', 14], ['s:glossary', 5]]))).toEqual([
+      ['Occupations', 14, [['commerce', 10, [['merchant', 8, [['chief merchant', 3]]], ['clerk', 2]]], ['rank', 5, [['chief merchant', 3]]]]],
+      // The glossary has one top in the index as a whole: what is below it is right below the group
+      ['Glossary', 5, [['chief merchant', 3]]],
+    ]);
+  });
+
+  it('names an item below a group by the group and the way to it, and a group by itself', () => {
+    const [occupations, glossary] = group([['s:occupations', 14], ['s:glossary', 5]]);
+
+    expect(occupations).toMatchObject({ id: 's:occupations', pill: 'scheme:s:occupations' });
+    expect(occupations.children!.map(({ id }) => id)).toEqual(['s:occupations|c:trade', 's:occupations|c:rank']);
+    expect(occupations.children![0].children![0].id).toBe('s:occupations|c:trade|c:merchant');
+    // The level of the one top is not shown, and is still in the way
+    expect(glossary.children!.map(({ id }) => id)).toEqual(['s:glossary|c:rank|c:chief']);
+  });
+
+  it('lists the group with the most results first, and a group without a label by its id', () => {
+    expect(group([['s:glossary', 5], ['s:occupations', 14], ['s:unknown', 20]]).map(({ label }) => label))
+      .toEqual(['s:unknown', 'Occupations', 'Glossary']);
+  });
+
+  it('keeps a top that is in no group that is shown as a top, after the groups', () => {
+    expect(outline(group([['s:glossary', 5]]))).toEqual([
+      ['Glossary', 5, [['chief merchant', 3]]],
+      ['commerce', 10, [['merchant', 8, [['chief merchant', 3]]], ['clerk', 2]]],
+    ]);
+  });
+
+  it('has a group without a top among the results as a row without levels', () => {
+    expect(groupTree([], { groupsOf }, new Map([['s:occupations', 2]]), describeGroup)).toEqual([
+      { id: 's:occupations', label: 'Occupations', count: 2, children: [], pill: 'scheme:s:occupations' },
+    ]);
+  });
+});
+
+describe(toWays.name, () => {
+  const isGroup = (level: string) => level.startsWith('s:');
+
+  it('is the way of a level below a group without its group, and nothing for a group itself', () => {
+    expect(toWays(['s:occupations|c:trade|c:merchant', 's:glossary'], isGroup)).toEqual(['c:trade|c:merchant']);
+  });
+
+  it('leaves a way without a group as it is: a value of the tree as it was', () => {
+    expect(toWays(['c:trade|c:merchant', 'c:rank'], isGroup)).toEqual(['c:trade|c:merchant', 'c:rank']);
   });
 });

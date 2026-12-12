@@ -1,21 +1,15 @@
 import type { Client } from '@elastic/elasticsearch';
 import type { MsearchRequestItem } from '@elastic/elasticsearch/lib/api/types';
+import { maxRequestBytes } from './requestLimit';
 import { searchTooLargeMessage } from './searchMessages';
+
+export { maxRequestBytes };
 
 /*
  * What the search server takes in a request, and how the larger requests of the search are made to
  * fit. The pages load this file in the browser too, with the indexes that they use
  * (indices/index.ts): nothing here is of Node alone, and nothing loads the client.
  */
-
-/**
- * As many bytes as the search server takes in the body of a request, zipped as the client sends
- * it (client.server.ts). The server in front of the index answers a larger request with an error
- * page of its own, before the index sees it. Measured on 9 December 2026: it always takes 10,000
- * bytes and never 11,000; between those it depends on the headers (DECISIONS.md, task 22). It took
- * 1 MB before: when it does again, this is the number to change.
- */
-export const maxRequestBytes = 10_000;
 
 // What a request that is made to fit aims for: a little under what the server takes
 const maxBatchBytes = 0.9 * maxRequestBytes;
@@ -79,4 +73,20 @@ export class RequestTooLargeError extends Error {
     super(searchTooLargeMessage);
     this.name = 'RequestTooLargeError';
   }
+}
+
+/**
+ * The number of hits of one search of an `_msearch`. Elasticsearch answers a search that failed
+ * with an error in its place; that is a failure here, so that it is not shown, and not kept, as
+ * "nothing found". So is an answer that a part of the index did not give: its number is that of
+ * the other parts. A search that was not sent (`searchTogether`) has no answer, and no hits.
+ */
+export function toTotal(response: unknown): number {
+  const { error, hits, _shards: shards } = (response ?? {}) as {
+    error?: { reason?: string }; hits?: { total?: number | { value: number } }; _shards?: { failed?: number };
+  };
+  if (error || (shards?.failed ?? 0) > 0) {
+    throw new Error(`A count failed: ${error?.reason ?? 'a part of the index did not answer'}`);
+  }
+  return typeof hits?.total === 'number' ? hits.total : hits?.total?.value ?? 0;
 }

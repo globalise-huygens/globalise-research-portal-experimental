@@ -6,13 +6,13 @@ import type { FoundSuggestion } from './suggestionTypes';
 // Each kind of suggestion has its own tests; here they answer with what the test gives them
 const records = vi.hoisted(() => vi.fn());
 const concepts = vi.hoisted(() => ({ findConcepts: vi.fn(), getConceptHierarchy: vi.fn() }));
-const documents = vi.hoisted(() => ({ findTitles: vi.fn(), findValues: vi.fn() }));
+const documents = vi.hoisted(() => ({ findTitles: vi.fn(), findValues: vi.fn(), findLanguages: vi.fn() }));
 vi.mock('./recordSuggestions.server', () => ({ default: records }));
 vi.mock('./conceptSuggestions.server', () => concepts);
 vi.mock('./documentSuggestions.server', () => documents);
 vi.mock('./countDocuments.server', () => ({ default: (_elastic: Client, sources: string[]) => Promise.resolve(sources.map(() => 5)) }));
 
-const elastic = {} as Client;
+const elastic = {} as unknown as Client;
 
 // With which field and options the lookups were asked
 type RecordCall = [Client, field: string, index: string, text: string, size: number];
@@ -28,6 +28,7 @@ describe(findSuggestions.name, () => {
     concepts.findConcepts.mockResolvedValue([]);
     documents.findTitles.mockResolvedValue([]);
     documents.findValues.mockResolvedValue([]);
+    documents.findLanguages.mockResolvedValue([]);
   });
 
   describe('for words', () => {
@@ -76,11 +77,11 @@ describe(findSuggestions.name, () => {
     });
 
     it('finds an event by its Dutch name, with the number of its documents', async () => {
-      const { groups } = await findSuggestions(elastic, { text: 'betaling' });
+      const { groups } = await findSuggestions(elastic, { text: 'aankomst' });
 
       expect(groups).toEqual([{ field: 'event', suggestions: [
-        expect.objectContaining({ label: 'Payment', documents: 5 }),
-        expect.objectContaining({ label: 'Possession, trade, finances', documents: 5 }),
+        expect.objectContaining({ label: 'Arriving', documents: 5 }),
+        expect.objectContaining({ label: 'Movement & transport', documents: 5 }),
       ] }]);
     });
 
@@ -149,6 +150,27 @@ describe(findSuggestions.name, () => {
       expect(records).not.toHaveBeenCalled();
     });
 
+    // Lodewijk, 12 December: a field with a short, closed list shows it right after the field
+    it('lists all of a short list without a value and for one letter: the settlements, the languages', async () => {
+      const settlements = Array.from({ length: 35 }, (_, at) => suggestion('settlement', `Settlement ${at}`, { documents: 100 - at }));
+      documents.findValues.mockResolvedValue(settlements);
+      documents.findLanguages.mockResolvedValue([suggestion('language', 'Dutch', { value: 'Dutch', documents: 335_695 })]);
+
+      const all = await findSuggestions(elastic, { text: '', field: 'settlement' });
+      expect(all.groups[0].suggestions).toHaveLength(35);
+      // All of them: no longer list to ask for, also not while letters are typed
+      expect(all.hasMore).toBeUndefined();
+      expect((await findSuggestions(elastic, { text: 's', field: 'settlement' })).groups[0].suggestions).toHaveLength(35);
+      expect((await findSuggestions(elastic, { text: 'se', field: 'settlement' })).hasMore).toBeUndefined();
+      expect((documents.findValues.mock.calls as unknown[][]).map((call) => [call[3], call[4]])).toEqual([['', 200], ['s', 200], ['se', 200]]);
+
+      expect((await findSuggestions(elastic, { text: '', field: 'language' })).groups[0].suggestions[0]).toMatchObject({ label: 'Dutch', documents: 335_695 });
+      expect(documents.findLanguages.mock.calls[0].slice(1)).toEqual(['language', 'language', '', 200]);
+      // Words without a field suggest no settlement and no language
+      await findSuggestions(elastic, { text: 'dutch' });
+      expect(documents.findLanguages).toHaveBeenCalledTimes(1);
+    });
+
     it('has nothing for a field that is none, or that has no suggestions', async () => {
       expect((await findSuggestions(elastic, { text: 'swaa', field: 'nofield' })).groups).toEqual([]);
       expect((await findSuggestions(elastic, { text: '1680', field: 'year' })).groups).toEqual([]);
@@ -156,21 +178,33 @@ describe(findSuggestions.name, () => {
   });
 
   describe('opened', () => {
-    it('gives the event types of a category, each with its documents', async () => {
-      const { hierarchy, groups } = await findSuggestions(elastic, { text: '', open: { field: 'event', id: 'category:possession' } });
+    it('gives the event classes of a category, each with its documents', async () => {
+      const { hierarchy, groups } = await findSuggestions(elastic, { text: '', open: { field: 'event', id: 'category:movement' } });
 
       expect(groups).toEqual([]);
-      expect(hierarchy?.of).toMatchObject({ label: 'Possession, trade, finances', documents: 5 });
+      expect(hierarchy?.of).toMatchObject({ label: 'Movement & transport', documents: 5 });
       expect(hierarchy?.narrower.map(({ label }) => label))
-        .toEqual(['Acquisition', 'Declared acquisition', 'Payment', 'Purchase', 'Production', 'Possession', 'Obligation']);
+        .toEqual(['Translocation', 'Leaving', 'Arriving', 'Voyage', 'Transportation', 'Being at a place']);
     });
 
-    it('asks the hierarchy of a concept by the paths of its field, and has none for a field without one', async () => {
-      await findSuggestions(elastic, { text: '', open: { field: 'status', id: 'thesaurus:free' } });
+    it('asks the hierarchy of a concept for its field as the registry has it, and has none for a field without one', async () => {
+      await findSuggestions(elastic, { text: '', open: { field: 'status', id: 'thesaurus:free', inTree: true } });
 
-      expect(concepts.getConceptHierarchy.mock.calls[0][1]).toMatchObject({ name: 'status', paths: [{ index: 'person-objects', field: 'personStatus.tree' }] });
+      const [, field, id, options] = concepts.getConceptHierarchy.mock.calls[0] as [Client, object, string, object];
+      expect(field).toEqual({
+        name: 'status', heading: 'Statuses', roots: ['b62d8b24-6d20-4067-adb6-f7ca79e0caf3'], persons: ['personStatus.tree'], inText: true,
+      });
+      expect([id, options]).toEqual(['thesaurus:free', { inTree: true }]);
       expect((await findSuggestions(elastic, { text: '', open: { field: 'person', id: 'thesaurus:free' } })).hierarchy).toBeUndefined();
       expect((await findSuggestions(elastic, { text: '', open: { field: 'nofield', id: 'thesaurus:free' } })).hierarchy).toBeUndefined();
+    });
+
+    it('gives all of the thesaurus the kinds of concepts that the texts are tagged with, and not the types of the documents', async () => {
+      await findSuggestions(elastic, { text: '', field: 'concept' });
+
+      const [, field] = concepts.findConcepts.mock.calls[0] as [Client, { groups: { name: string; groups?: object }[] }];
+      expect(field.groups.map(({ name }) => name)).toEqual(['profession', 'attribute', 'identity', 'status', 'shiptype', 'commodity', 'document']);
+      expect(field.groups.every(({ groups }) => groups === undefined)).toBe(true);
     });
   });
 });

@@ -27,19 +27,30 @@ export function findPageTranslations(document: LinkedArtNode): PageTranslation[]
  * The page that each snippet of the translation of a document is on: the page whose translation
  * has its text. `snippets` are in the order of the text, so each is looked for after the one
  * before: further on the same page, then on the pages after it. A text that is on two pages is
- * then found on each in turn. A snippet whose text is on no page, as one that runs from a page
- * into the next is, has no page.
+ * then found on each in turn. A snippet that runs from a page into the next is on the page of its
+ * first marked word, as a snippet of the text itself is on the scan of its first hit (Lodewijk, 12
+ * December 2026: such a snippet had no scan). A snippet whose text is on no page has no page.
  */
 export function locateTranslationSnippets(snippets: readonly Snippet[], translations: readonly PageTranslation[]): (string | undefined)[] {
   const texts = translations.map(({ text }) => withSingleSpaces(text));
   let searchFrom = { page: 0, offset: 0 };
-  return snippets.map(({ text }) => {
+  return snippets.map(({ text, hits }) => {
     const wanted = withSingleSpaces(text);
     for (let page = searchFrom.page; page < texts.length; page++) {
-      const found = texts[page].indexOf(wanted, page === searchFrom.page ? searchFrom.offset : 0);
+      const from = page === searchFrom.page ? searchFrom.offset : 0;
+      const found = texts[page].indexOf(wanted, from);
       if (found !== -1) {
         searchFrom = { page, offset: found + wanted.length };
         return translations[page].page;
+      }
+      // From the end of this page into the next
+      const next = page + 1;
+      const across = next < texts.length ? `${texts[page]} ${texts[next]}`.indexOf(wanted, from) : -1;
+      if (across !== -1 && across < texts[page].length) {
+        // Where its first marked word starts: on this page, or after the end of it
+        const hitAt = across + withSingleSpaces(text.slice(0, hits[0]?.start ?? 0)).length;
+        searchFrom = { page: next, offset: across + wanted.length - texts[page].length - 1 };
+        return translations[hitAt < texts[page].length ? page : next].page;
       }
     }
     return undefined;

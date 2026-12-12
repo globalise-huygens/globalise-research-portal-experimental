@@ -8,8 +8,9 @@ import { getPathLabel } from './labels.server';
 import { createTimedCache, oneHour } from './timedCache';
 import { validateFacets, getSearchQuery, GlobaliseSearchStateSchema } from './elastic.server';
 import type { FacetItem } from './facetItems';
-import { searchTimeout, toTimeoutMessage } from './searchMessages';
+import { failIfNotWhole, searchTimeout, toTimeoutMessage } from './searchMessages';
 import { findFacet, type HierarchyFacet, pathSeparator } from '../fields/facets';
+import { maxLevels } from '../hierarchy/pathQueries';
 import { indexKeys, indices } from '../indices';
 
 type HierarchyFacetItemsRequest = z.infer<typeof HierarchyFacetItemsRequestSchema>;
@@ -93,7 +94,8 @@ async function getHierarchyFacetItems(data: HierarchyFacetItemsRequest): Promise
       items: {
         terms: {
           field,
-          size: 10000,
+          // Every level: the archive has 8,451 of them, and a tree that is cut says so nowhere
+          size: maxLevels,
           order: {
             _count: 'desc',
           },
@@ -106,6 +108,7 @@ async function getHierarchyFacetItems(data: HierarchyFacetItemsRequest): Promise
   if (result.timed_out) {
     throw new Error(toTimeoutMessage(data.query));
   }
+  failIfNotWhole(result);
 
   const buckets = (result.aggregations?.items as AggregationsStringTermsAggregate)
     ?.buckets as AggregationsStringTermsBucket[] | undefined;

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { maxSnippets, shownSnippets } from '../indices/documents/snippets';
 
 /**
@@ -71,4 +72,15 @@ export function readOpenedResult(): OpenedResult | undefined {
  */
 export function getOpenedSearchHref(): string | undefined {
   return readOpenedResult()?.search;
+}
+
+// Nothing tells a page that the value changed: it is written when a result is followed, which
+// leaves the page that reads it
+const stopListening = () => undefined;
+const neverChanges = () => stopListening;
+const notOnTheServer = () => undefined;
+
+/** `getOpenedSearchHref` for a component: undefined on the server, and the address once the page is in the browser */
+export function useOpenedSearchHref(): string | undefined {
+  return useSyncExternalStore(neverChanges, getOpenedSearchHref, notOnTheServer);
 }

@@ -8,11 +8,16 @@ import type { GeoJsonProperties, Feature, FeatureCollection, Point, LineString }
 export type WorldMapProps<P extends GeoJsonProperties = GeoJsonProperties> = {
   className?: string;
   style?: CSSProperties;
+  // What the map shows, for a screen reader: the map is a picture, which only a pointer can use
+  label?: string;
   places?: FeatureCollection<Point, P>;
   voyages?: FeatureCollection<LineString, P>;
   // The radius of the dot of a place, in pixels; 5 without it. As a function: of each place, for
   // dots whose size says something, such as a number of documents
   placeRadius?: number | ((place: Feature<Point, P>) => number);
+  // Which places are selected: their dots are white with a dark ring. A change of it draws the
+  // globe as it is turned and zoomed, where a change of the places starts it anew
+  isPlaceSelected?: (place: Feature<Point, P>) => boolean;
   renderPopoverPlace?: (place: Feature<Point, P>) => ReactNode;
   renderPopoverVoyage?: (voyage: Feature<LineString, P>) => ReactNode;
   onClickPlace?: (place: Feature<Point, P>) => void;
@@ -27,9 +32,11 @@ export type WorldMapHandler = {
 export default function WorldMap<P extends GeoJsonProperties = GeoJsonProperties>({
   className,
   style,
+  label = 'World map',
   places,
   voyages,
   placeRadius,
+  isPlaceSelected,
   renderPopoverPlace,
   renderPopoverVoyage,
   onClickPlace,
@@ -103,9 +110,16 @@ export default function WorldMap<P extends GeoJsonProperties = GeoJsonProperties
     }
   }
 
+  // The selection of the last render, for the globe that is drawn anew for other places
+  const isPlaceSelectedRef = useRef(isPlaceSelected);
+  useEffect(() => {
+    isPlaceSelectedRef.current = isPlaceSelected;
+    mapInteractionRef.current?.selectPlaces(isPlaceSelected);
+  }, [isPlaceSelected]);
+
   useEffect(() => {
     if (canvasRef.current) {
-      mapInteractionRef.current = drawMap(canvasRef.current, places, voyages, placeRadius);
+      mapInteractionRef.current = drawMap(canvasRef.current, places, voyages, placeRadius, isPlaceSelectedRef.current);
     }
   }, [places, voyages, placeRadius]);
 
@@ -119,7 +133,7 @@ export default function WorldMap<P extends GeoJsonProperties = GeoJsonProperties
 
   return (
     <div className={cn(classes.worldMap, className)} style={style}>
-      <canvas ref={canvasRef} aria-label="World map"
+      <canvas ref={canvasRef} role="img" aria-label={label}
         onMouseMove={handleHover} onMouseLeave={handleLeave} onClick={handleClick}/>
 
       <span ref={setPopoverAnchor} className={classes.anchor} aria-hidden="true"

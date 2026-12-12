@@ -50,7 +50,8 @@
 
 .count {
     margin-left: 0.4rem;
-    color: var(--color-neutral-400, #a3a3a3);
+    /* 4.5 to 1 against the panel, at this size */
+    color: #a8a8a8;
     font-size: var(--text-xs, 0.75rem);
     font-variant-numeric: tabular-nums;
     font-weight: 400;

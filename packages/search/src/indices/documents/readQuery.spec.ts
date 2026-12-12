@@ -23,20 +23,20 @@ describe(readQuery.name, () => {
     ['person:"Hendrick Swaardecroon"', 'Documents with “Hendrick Swaardecroon” (as a person)'],
     ['title:missive', 'Documents with “missive” in the title'],
     ['ship:*', 'Documents with any ship'],
-    ['event:Payment', 'Documents with a payment'],
+    ['event:Arriving', 'Documents with the event “Arriving”'],
     ['event:"Movement & transport"', 'Documents with an event of the category “Movement & transport”'],
-    ['@{person|Person_100901|Hendrick%20Swaardecroon}', 'Documents with the person “Hendrick Swaardecroon”'],
+    ['@{person|person:Person_100901|Hendrick%20Swaardecroon}', 'Documents with the person “Hendrick Swaardecroon” (linked mentions)'],
     ['year:1680', 'Documents from 1680'],
     ['year:1680-1690', 'Documents from 1680–1690'],
-    ['(place:Batavia event:Payment)~5', 'Documents with “Batavia” (as a place) within 5 words of a payment'],
+    ['(place:Batavia event:Arriving)~5', 'Documents with “Batavia” (as a place) within 5 words of the event “Arriving”'],
     [
       '(slaa* OR slav* place:*javaans*)~5',
       'Documents with (words starting with “slaa” or words starting with “slav”) within 5 words of a place containing “javaans”',
     ],
     ['batavia NOT IN place:*', 'Documents with “batavia” (not as a place)'],
     ['batavia NOT IN place', 'Documents with “batavia” (not as a place)'],
-    ['occupation:koopman', 'Documents with the occupation “koopman”'],
-    ['ethnicity:Chinees', 'Documents with the ethno-religious appellation “Chinees”'],
+    ['occupation:koopman', 'Documents with the occupation “koopman” (as a word or a concept, with narrower concepts)'],
+    ['ethnicity:Chinees', 'Documents with the ethno-religious appellation “Chinees” (as a word or a concept, with narrower concepts)'],
     [
       'translation:((pepper cloves)~5) place:Batavia',
       'Documents with “pepper” within 5 words of “cloves” in the English translation, and “Batavia” (as a place)',
@@ -46,21 +46,38 @@ describe(readQuery.name, () => {
     expect(read(source)).toBe(sentence);
   });
 
+  it('says how many spelling variants are searched with a plain word, and with no other word', () => {
+    const counts: Record<string, number> = { peper: 30, nagelen: 1, batavia: 11 };
+    const withVariants = (source: string) =>
+      readQuery(getQuery(source, { fields: fieldRegistry }).query ?? undefined, { countVariants: (word) => counts[word.toLowerCase()] ?? 0 });
+
+    expect(withVariants('peper nagelen kaneel'))
+      .toBe('Documents with “peper” (+30 variants), “nagelen” (+1 variant) and “kaneel”');
+    expect(withVariants('(Peper banda)~5 NOT nagelen'))
+      .toBe('Documents with “Peper” (+30 variants) within 5 words of “banda”, but not “nagelen” (+1 variant)');
+    // As the search: no variants in quotes, in a field, with a wildcard or on either side of NOT IN
+    expect(withVariants('"peper" place:batavia title:peper peper* batavia NOT IN place')).toBe(
+      'Documents with the exact word “peper”, “batavia” (as a place), “peper” in the title, words starting with “peper”, and “batavia” (not as a place)',
+    );
+  });
+
   it('reads the example of the task', () => {
-    expect(read('(place:Batavia event:Payment)~5 year:1680-1690'))
-      .toBe('Documents with “Batavia” (as a place) within 5 words of a payment, from 1680–1690');
+    expect(read('(place:Batavia event:Arriving)~5 year:1680-1690'))
+      .toBe('Documents with “Batavia” (as a place) within 5 words of the event “Arriving”, from 1680–1690');
   });
 
   it('reads the other worked examples of #122', () => {
     expect(read('doctype:letter settlement:Ternate slav*'))
-      .toBe('Documents with the document type “letter”, the settlement “Ternate” and words starting with “slav”');
-    expect(read('profession:"Military occupations"')).toBe('Documents with the occupation “Military occupations”');
-    expect(read('concept:binna')).toBe('Documents with the concept “binna”');
+      .toBe('Documents with the document type “letter” (with narrower ones), the settlement “Ternate” and words starting with “slav”');
+    expect(read('profession:"Military occupations"'))
+      .toBe('Documents with the occupation “Military occupations” (as a word or a concept, with narrower concepts)');
+    expect(read('concept:binna')).toBe('Documents with a concept named “binna” (linked mentions, with narrower concepts)');
   });
 
-  it('has no sentence for a query that the documents don’t search: one with a field that is about records alone', () => {
-    expect(read('country:Indonesia')).toBe('');
-    expect(read('batavia scheme:occupations')).toBe('');
+  // `country:` and `scheme:` were fields of the records alone until 12 December 2026
+  it('reads a name that is no field any more as the words that it is searched as', () => {
+    expect(read('country:Indonesia')).toBe('Documents with “country:Indonesia”');
+    expect(read('batavia scheme:occupations')).toBe('Documents with “batavia” and “scheme:occupations”');
   });
 
   it('has no sentence for no query', () => {
@@ -145,52 +162,95 @@ describe(readQuery.name, () => {
 
   describe('fields', () => {
     it('reads the words inside an annotation as that kind of thing', () => {
-      expect(read('role:koopman')).toBe('Documents with “koopman” (as a role in the text)');
-      expect(read('origin:javaan')).toBe('Documents with “javaan” (as an origin)');
+      expect(read('ship:hollandia')).toBe('Documents with “hollandia” (as a ship)');
+      expect(read('origin:javaan')).toBe('Documents with “javaan” (as an associated place)');
       expect(read('person:adria*')).toBe('Documents with a person starting with “adria”');
       expect(read('person:adriaen~1')).toBe('Documents with a person like “adriaen” (at most 1 letter different)');
     });
 
-    it('reads a picked suggestion as the record or the concept', () => {
-      expect(read('@{place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}')).toBe('Documents with the place “Batavia”');
-      expect(read('@{profession|d1e8f0a2|koopman}')).toBe('Documents with the occupation “koopman”');
-      expect(read('@{polity|polity:Polity_10|Siam}')).toBe('Documents with the polity “Siam”');
+    it('reads a picked record as a search by identity: the mentions that are linked to it', () => {
+      expect(read('@{place|https://id.globalise.nl/hdl:20.500.14722/place:GLOB2_894|Batavia}'))
+        .toBe('Documents with the place “Batavia” (linked mentions)');
+      // Of the words that are derived from the name of a place, only those
+      expect(read('@{origin|place:GLOB2_1795|Java}')).toBe('Documents with the associated place “Java” (linked derived words)');
+      expect(read('@{polity|polity:Polity_10|Siam}')).toBe('Documents with the polity “Siam” (linked mentions)');
+      expect(read('(@{person|person:Person_1|Jan%20Coen} batavia)~5'))
+        .toBe('Documents with the person “Jan Coen” (linked mentions) within 5 words of “batavia”');
+    });
+
+    it('reads a name that is written as a search by name, and never as a record', () => {
+      expect(read('person:"Jan Coen"')).toBe('Documents with “Jan Coen” (as a person)');
+      expect(read('place:batavia')).toBe('Documents with “batavia” (as a place)');
+    });
+
+    it('reads a picked concept with what is searched with it: the concepts below it', () => {
+      expect(read('@{profession|d1e8f0a2|koopman}')).toBe('Documents with the occupation “koopman” (linked mentions, with narrower concepts)');
+      expect(read('@{commodity|thesaurus:c1|peper}')).toBe('Documents with the commodity “peper” (linked mentions, with narrower concepts)');
+      expect(read('@{concept|thesaurus:c1|peper}')).toBe('Documents with the concept “peper” (linked mentions, with narrower concepts)');
+    });
+
+    it('reads a concept that is written by the two ways it is searched, and a wildcard as the words alone', () => {
+      expect(read('commodity:peper')).toBe('Documents with the commodity “peper” (as a word or a concept, with narrower concepts)');
+      expect(read('profession:*coopm*')).toBe('Documents with an occupation containing “coopm”');
+      // All of the thesaurus has no class of mentions: the concepts with the label
+      expect(read('concept:koopman')).toBe('Documents with a concept named “koopman” (linked mentions, with narrower concepts)');
+      expect(read('concept:koop*')).toBe('Documents with a concept starting with “koop” (linked mentions, with narrower concepts)');
+    });
+
+    it('reads a polity that is written as every polity with that name', () => {
+      // By its names, among which the index has those of its dynasties and rulers
+      expect(read('polity:Siam')).toBe('Documents with a polity with “Siam” among its names or rulers (linked mentions)');
+      expect(read('polity:Mat*')).toBe('Documents with a polity starting with “Mat” (linked mentions)');
     });
 
     it('reads a picked suggestion of a type that is no field as its label', () => {
-      expect(read('@{commodity|c1|peper}')).toBe('Documents with “peper”');
+      expect(read('@{voyage|v1|retour}')).toBe('Documents with “retour”');
     });
 
     it('gives the field to each part of a value in brackets', () => {
-      expect(read('event:(Payment OR Purchase) peper')).toBe('Documents with (a payment or a purchase) and “peper”');
-      expect(read('event:(Payment Purchase)')).toBe('Documents with a payment and a purchase');
+      expect(read('event:(Buying OR Selling) peper')).toBe('Documents with (the event “Buying” or the event “Selling”) and “peper”');
+      expect(read('event:(Buying Selling)')).toBe('Documents with the event “Buying” and the event “Selling”');
       expect(read('settlement:(Ternate OR Ambon)')).toBe('Documents with the settlement “Ternate” or the settlement “Ambon”');
-      expect(read('profession:(koopman NOT soldaat)')).toBe('Documents with the occupation “koopman”, but not the occupation “soldaat”');
+      expect(read('doctype:(letter NOT missive)'))
+        .toBe('Documents with the document type “letter” (with narrower ones), but not the document type “missive” (with narrower ones)');
     });
 
-    it('keeps the words in brackets together where they are searched inside one mention', () => {
-      expect(read('person:(jan pietersz)')).toBe('Documents with (“jan” and “pietersz”) (as a person)');
+    it('reads words of a mention that all have to be found as a mention each, and alternatives together', () => {
+      // The text has no ends of a mention: both words are tagged, wherever they are
+      expect(read('person:(jan pietersz)')).toBe('Documents with “jan” (as a person) and “pietersz” (as a person)');
+      // A part without a letter is not searched, and not read
+      expect(read('person:(jan -)')).toBe('Documents with “jan” (as a person)');
+      // Near something else each of them is near it
+      expect(read('(person:(jan pietersz) batavia)~10'))
+        .toBe('Documents with “jan” (as a person), “pietersz” (as a person) and “batavia” within 10 words of each other');
       expect(read('place:(batavia OR jacatra)')).toBe('Documents with (“batavia” or “jacatra”) (as a place)');
     });
 
-    it('reads any of the values where the search takes any of them, whatever is between them', () => {
-      expect(read('polity:(Siam Mataram)')).toBe('Documents with the polity “Siam” or the polity “Mataram”');
-      expect(read('type:(person place)')).toBe('Documents with the annotation type “person” or the annotation type “place”');
-      // In the text an event is one place, so two events are either of them
-      expect(read('(event:(Payment Purchase) peper)~5')).toBe('Documents with (a payment or a purchase) within 5 words of “peper”');
-      expect(read('batavia NOT IN event:(Payment Purchase)'))
-        .toBe('Documents with “batavia” (not as part of (a payment or a purchase))');
+    it('reads a pill of a field whose values are no pills as the field with its label', () => {
+      expect(read('@{event|Arriving|Arriving}')).toBe('Documents with the event “Arriving”');
+      expect(read('@{title|x|Generale%20missive}')).toBe('Documents with “Generale missive” in the title');
+      expect(read('@{year|1700|1700}')).toBe('');
     });
 
-    it('reads an event type by its label, in English or Dutch, and an event without a category', () => {
-      expect(read('event:betaling')).toBe('Documents with a payment');
-      expect(read('event:Acquisition')).toBe('Documents with an acquisition');
-      expect(read('event:"Other event"')).toBe('Documents with another event');
+    it('reads any of the values where the search takes any of them, whatever is between them', () => {
+      expect(read('polity:(Siam Mataram)'))
+        .toBe('Documents with a polity with “Siam” among its names or rulers (linked mentions) or a polity with “Mataram” among its names or rulers (linked mentions)');
+      expect(read('type:(person place)')).toBe('Documents with the annotation type “person” or the annotation type “place”');
+      // In the text an event is one place, so two events are either of them
+      expect(read('(event:(Buying Selling) peper)~5')).toBe('Documents with (the event “Buying” or the event “Selling”) within 5 words of “peper”');
+      expect(read('batavia NOT IN event:(Buying Selling)'))
+        .toBe('Documents with “batavia” (not as part of (the event “Buying” or the event “Selling”))');
+    });
+
+    it('reads an event class by its label, however it is written: by its name, or by its label in English or Dutch', () => {
+      expect(read('event:betaling')).toBe('Documents with the event “Financial transaction”');
+      expect(read('event:BeingAtAPlace')).toBe('Documents with the event “Being at a place”');
+      expect(read('event:"Improved state"')).toBe('Documents with the event “Improved state”');
       expect(read('event:*')).toBe('Documents with any event');
     });
 
     it('reads the fields of the documents', () => {
-      expect(read('doctype:letter')).toBe('Documents with the document type “letter”');
+      expect(read('doctype:letter')).toBe('Documents with the document type “letter” (with narrower ones)');
       expect(read('inventory:1053')).toBe('Documents with the inventory “1053”');
       expect(read('archive:"kamer zeeland"')).toBe('Documents with “kamer zeeland” in the archive');
       expect(read('archive:(kamer zeeland) peper')).toBe('Documents with “kamer” in the archive, “zeeland” in the archive, and “peper”');
@@ -204,15 +264,15 @@ describe(readQuery.name, () => {
 
     it('reads “any” of a field', () => {
       expect(read('doctype:*')).toBe('Documents with any document type');
-      expect(read('origin:*')).toBe('Documents with any origin');
+      expect(read('origin:*')).toBe('Documents with any associated place');
       expect(read('translation:* place:Batavia')).toBe('Documents with an English translation and “Batavia” (as a place)');
     });
 
-    it('reads “any” of a property of persons as any person, which is what is searched', () => {
-      expect(read('profession:*')).toBe('Documents with any person');
-      expect(read('identity:*')).toBe('Documents with any person');
-      expect(read('role:*')).toBe('Documents with any person');
-      expect(read('batavia NOT IN profession:*')).toBe('Documents with “batavia” (not as a person)');
+    it('reads “any” of what the texts say of persons as that kind of mention', () => {
+      expect(read('profession:*')).toBe('Documents with any occupation');
+      expect(read('identity:*')).toBe('Documents with any ethno-religious appellation');
+      expect(read('commodity:*')).toBe('Documents with any commodity');
+      expect(read('batavia NOT IN profession:*')).toBe('Documents with “batavia” (not as an occupation)');
     });
 
     it('reads a search in the translation', () => {
@@ -255,9 +315,9 @@ describe(readQuery.name, () => {
       expect(read('containing(foo, missive)')).toBe('');
     });
 
-    it('has no sentence for a pill as the value of a title, which is searched in the text', () => {
+    it('has no sentence for a pill as the value of a title, which the bar reports; a pill of the title itself is read as the title', () => {
       expect(read('title:@{place|p1|Jakarta}')).toBe('');
-      expect(read('@{title|t1|Generale%20missive}')).toBe('Documents with “Generale missive”');
+      expect(read('@{title|t1|Generale%20missive}')).toBe('Documents with “Generale missive” in the title');
     });
   });
 

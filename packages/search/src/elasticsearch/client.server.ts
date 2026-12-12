@@ -6,7 +6,7 @@ const url = 'https://search.globalise.nl';
 const elastic = new Client({
   node: url,
   headers: { 'accept-encoding': 'gzip' },
-  // The search server takes a small request only (requestSize.server.ts). A search with many
+  // The search server takes a request of 1 MB at most (requestLimit.ts). A search with many
   // values (the concepts below a broad one, the labels of a page of facets) is sent zipped, which
   // is a third of its size, and a request that is still too large is not sent (`SizedConnection`)
   compression: true,

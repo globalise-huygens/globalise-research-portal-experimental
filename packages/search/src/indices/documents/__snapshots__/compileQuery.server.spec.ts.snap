@@ -64,7 +64,7 @@ exports[`the queries of task 2 > compiles (peper OR nagelen) AND Banda 1`] = `
 }
 `;
 
-exports[`the queries of task 2 > compiles (place:Batavia event:Payment)~5 1`] = `
+exports[`the queries of task 2 > compiles (place:Batavia event:Arriving)~5 1`] = `
 {
   "intervals": {
     "annotatedText": {
@@ -76,7 +76,7 @@ exports[`the queries of task 2 > compiles (place:Batavia event:Payment)~5 1`] = 
                 "overlapping": {
                   "match": {
                     "analyzer": "keyword",
-                    "query": "ner:Place",
+                    "query": "nerClass:loc_name",
                   },
                 },
               },
@@ -94,7 +94,7 @@ exports[`the queries of task 2 > compiles (place:Batavia event:Payment)~5 1`] = 
           {
             "match": {
               "analyzer": "keyword",
-              "query": "event:Payment",
+              "query": "events:Arriving",
             },
           },
         ],
@@ -135,7 +135,7 @@ exports[`the queries of task 2 > compiles (slaa* OR slav* place:*javaans*)~5 1`]
                 "overlapping": {
                   "match": {
                     "analyzer": "keyword",
-                    "query": "ner:Place",
+                    "query": "nerClass:loc_name",
                   },
                 },
               },
@@ -169,41 +169,13 @@ exports[`the queries of task 2 > compiles *javaans* 1`] = `
 }
 `;
 
-exports[`the queries of task 2 > compiles @{person|Person_100901|Hendrick%20Swaardecroon} 1`] = `
+exports[`the queries of task 2 > compiles @{person|person:Person_100901|Hendrick%20Swaardecroon} 1`] = `
 {
   "intervals": {
     "annotatedText": {
-      "all_of": {
-        "filter": {
-          "overlapping": {
-            "match": {
-              "analyzer": "keyword",
-              "query": "ner:Person",
-            },
-          },
-        },
-        "intervals": [
-          {
-            "any_of": {
-              "intervals": [
-                {
-                  "match": {
-                    "max_gaps": 0,
-                    "ordered": true,
-                    "query": "Hendrick Swaardecroon",
-                  },
-                },
-                {
-                  "match": {
-                    "max_gaps": 0,
-                    "ordered": true,
-                    "query": "Hendrik Swaardecroon",
-                  },
-                },
-              ],
-            },
-          },
-        ],
+      "match": {
+        "analyzer": "keyword",
+        "query": "person:Person_100901",
       },
     },
   },
@@ -219,7 +191,7 @@ exports[`the queries of task 2 > compiles batavia NOT IN place 1`] = `
           "not_overlapping": {
             "match": {
               "analyzer": "keyword",
-              "query": "ner:Place",
+              "query": "nerClass:loc_name",
             },
           },
         },
@@ -248,7 +220,7 @@ exports[`the queries of task 2 > compiles batavia NOT IN place:* 1`] = `
           "not_overlapping": {
             "match": {
               "analyzer": "keyword",
-              "query": "ner:Place",
+              "query": "nerClass:loc_name",
             },
           },
         },
@@ -270,9 +242,41 @@ exports[`the queries of task 2 > compiles batavia NOT IN place:* 1`] = `
 
 exports[`the queries of task 2 > compiles ethnicity:Chinees 1`] = `
 {
-  "terms": {
-    "annotatedText": [
-      "personId:c0000000-0000-0000-0000-000000000003",
+  "bool": {
+    "minimum_should_match": 1,
+    "should": [
+      {
+        "terms": {
+          "annotatedText": [
+            "thesaurus:c0000000-0000-0000-0000-000000000003",
+          ],
+        },
+      },
+      {
+        "intervals": {
+          "annotatedText": {
+            "all_of": {
+              "filter": {
+                "overlapping": {
+                  "match": {
+                    "analyzer": "keyword",
+                    "query": "nerClass:eth_rel",
+                  },
+                },
+              },
+              "intervals": [
+                {
+                  "match": {
+                    "max_gaps": 0,
+                    "ordered": true,
+                    "query": "Chinees",
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
     ],
   },
 }
@@ -280,40 +284,19 @@ exports[`the queries of task 2 > compiles ethnicity:Chinees 1`] = `
 
 exports[`the queries of task 2 > compiles event:"Movement & transport" 1`] = `
 {
-  "bool": {
-    "minimum_should_match": 1,
-    "should": [
-      {
-        "term": {
-          "annotatedText": {
-            "value": "event:Voyage",
-          },
-        },
-      },
-      {
-        "term": {
-          "annotatedText": {
-            "value": "event:Move",
-          },
-        },
-      },
-      {
-        "term": {
-          "annotatedText": {
-            "value": "event:PhysicalLocativeStatus",
-          },
-        },
-      },
-    ],
+  "term": {
+    "annotatedText": {
+      "value": "eventClass:thesaurus:1259f09e-5379-4629-beb1-0cc94fb413de",
+    },
   },
 }
 `;
 
-exports[`the queries of task 2 > compiles event:Payment 1`] = `
+exports[`the queries of task 2 > compiles event:Arriving 1`] = `
 {
   "term": {
     "annotatedText": {
-      "value": "event:Payment",
+      "value": "events:Arriving",
     },
   },
 }
@@ -336,16 +319,36 @@ exports[`the queries of task 2 > compiles occupation:koopman 1`] = `
     "minimum_should_match": 1,
     "should": [
       {
-        "match_phrase": {
-          "professionIdPaths": "c0000000-0000-0000-0000-000000000001",
+        "terms": {
+          "annotatedText": [
+            "thesaurus:c0000000-0000-0000-0000-000000000001",
+            "thesaurus:c0000000-0000-0000-0000-000000000002",
+          ],
         },
       },
       {
-        "terms": {
-          "annotatedText": [
-            "personId:c0000000-0000-0000-0000-000000000001",
-            "personId:c0000000-0000-0000-0000-000000000002",
-          ],
+        "intervals": {
+          "annotatedText": {
+            "all_of": {
+              "filter": {
+                "overlapping": {
+                  "match": {
+                    "analyzer": "keyword",
+                    "query": "nerClass:prf",
+                  },
+                },
+              },
+              "intervals": [
+                {
+                  "match": {
+                    "max_gaps": 0,
+                    "ordered": true,
+                    "query": "koopman",
+                  },
+                },
+              ],
+            },
+          },
         },
       },
     ],
@@ -451,23 +454,52 @@ exports[`the queries of task 2 > compiles person:"Hendrick Swaardecroon" 1`] = `
   "intervals": {
     "annotatedText": {
       "all_of": {
-        "filter": {
-          "overlapping": {
-            "match": {
-              "analyzer": "keyword",
-              "query": "ner:Person",
-            },
-          },
-        },
         "intervals": [
           {
-            "match": {
-              "max_gaps": 0,
-              "ordered": true,
-              "query": "Hendrick Swaardecroon",
+            "all_of": {
+              "filter": {
+                "overlapping": {
+                  "match": {
+                    "analyzer": "keyword",
+                    "query": "nerClass:per_name",
+                  },
+                },
+              },
+              "intervals": [
+                {
+                  "match": {
+                    "max_gaps": 0,
+                    "ordered": true,
+                    "query": "Hendrick",
+                  },
+                },
+              ],
+            },
+          },
+          {
+            "all_of": {
+              "filter": {
+                "overlapping": {
+                  "match": {
+                    "analyzer": "keyword",
+                    "query": "nerClass:per_name",
+                  },
+                },
+              },
+              "intervals": [
+                {
+                  "match": {
+                    "max_gaps": 0,
+                    "ordered": true,
+                    "query": "Swaardecroon",
+                  },
+                },
+              ],
             },
           },
         ],
+        "max_gaps": 0,
+        "ordered": true,
       },
     },
   },
@@ -483,7 +515,7 @@ exports[`the queries of task 2 > compiles person:adriaan 1`] = `
           "overlapping": {
             "match": {
               "analyzer": "keyword",
-              "query": "ner:Person",
+              "query": "nerClass:per_name",
             },
           },
         },
@@ -506,7 +538,7 @@ exports[`the queries of task 2 > compiles ship:* 1`] = `
 {
   "term": {
     "annotatedText": {
-      "value": "ner:HumanMadeObject",
+      "value": "nerClass:ship",
     },
   },
 }
@@ -585,7 +617,7 @@ exports[`the queries of task 2 > compiles translation:((pepper cloves)~5) place:
                 "overlapping": {
                   "match": {
                     "analyzer": "keyword",
-                    "query": "ner:Place",
+                    "query": "nerClass:loc_name",
                   },
                 },
               },

@@ -1,10 +1,13 @@
 import { escapePattern, type AnyQuery, type EntityQuery, type FieldQuery, type TreeQuery } from '@knaw-huc/searchfield';
 import type { QueryDslIntervalsContainer, QueryDslQueryContainer } from '@elastic/elasticsearch/api/types';
-import { eventTypes, findAnnotationType, findEventTypes, toAnnotationToken } from '../../fields/annotationTypes';
+import {
+  anyEventTokens, type EntityClass, findAnnotationType, findEventToken, type RecordLink, toAnnotationToken, toClassToken,
+  toConceptToken, toRecordToken,
+} from '../../fields/annotationTypes';
 import { type DocumentsSearch, findField, toFieldName } from '../../fields/fieldRegistry';
 import { hasPart } from '../../elasticsearch/joinedValues';
 import { overlapsYears } from '../../elasticsearch/yearRange';
-import { boosted, distribute, hasWords, lower, lowerPattern, noMatch, oneOf, patternQuery, unmarked } from '../queryParts';
+import { anyTerm, boosted, distribute, hasWords, lower, lowerPattern, noMatch, oneOf, patternQuery, unmarked } from '../queryParts';
 import { canSearchAny, isOwnRecord, toLookupKey, toPillValue, toRecordId, type PillValue } from '../pills';
 import { nothingResolved, type ResolvedConcepts, type ResolvedQuery } from '../resolvedQuery';
 
@@ -32,9 +35,9 @@ const noConcepts: ResolvedConcepts = { ids: [], withNarrower: [] };
  * comes from the field registry.
  *
  * The text with its annotations is in `annotatedText`. An annotation is indexed as tokens at the
- * position of each of its words (`ner:Place`, `event:Payment`, `placeId:GLOB2_894`,
- * `personId:<concept id>`), so "inside an annotation", "near" and NOT IN are `intervals` queries
- * on that one field.
+ * position of each of its words (`nerClass:loc_name`, `place:GLOB2_894`, `events:Arriving`,
+ * `thesaurus:<concept id>`; fields/annotationTypes.ts), so "inside a mention", "near" and NOT IN
+ * are `intervals` queries on that one field.
  */
 export default function compileQuery(query: TreeQuery, options: CompileOptions = {}): Query {
   return new Compiler(options).query(query, { field: annotatedText, expand: true });
@@ -107,7 +110,7 @@ class Compiler {
         return { intervals: { [annotatedText]: { ...this.interval(query, scope), boost: query.boost } } };
       default: {
         const unhandled: never = query;
-        throw new Error(`Unsupported query: ${JSON.stringify(unhandled)}`);
+        throw new Error(`Unsupported query type: ${String((unhandled as { type?: unknown }).type)}`);
       }
     }
   }
@@ -137,7 +140,7 @@ class Compiler {
       }
       case 'proximity':
       case 'near': {
-        const clauses = query.clauses.filter(hasWords).map((clause) => this.interval(clause, scope));
+        const clauses = query.clauses.filter(hasWords).flatMap((clause) => this.eachMention(clause)).map((clause) => this.interval(clause, scope));
         return clauses.length > 1
           ? { all_of: { intervals: clauses, max_gaps: query.distance, ordered: false } }
           : anyOf(clauses);
@@ -165,9 +168,19 @@ class Compiler {
         throw new Error(`'${query.type}' is not supported inside ( … )~N`);
       default: {
         const unhandled: never = query;
-        throw new Error(`Unsupported query: ${JSON.stringify(unhandled)}`);
+        throw new Error(`Unsupported query type: ${String((unhandled as { type?: unknown }).type)}`);
       }
     }
+  }
+
+  // Words of a field of mentions that all have to be found are a mention each. Near other things
+  // (`(person:(jan pietersz) batavia)~5`) each of them is near: one stretch from the first to
+  // the last of them would have no end
+  private eachMention(clause: TreeQuery): TreeQuery[] {
+    if (clause.type !== 'field' || clause.clause.type !== 'and' || this.searchOf(clause.field)?.by !== 'mention') {
+      return [clause];
+    }
+    return clause.clause.clauses.filter(hasWords).flatMap((part) => this.eachMention({ ...clause, clause: part }));
   }
 
   private fieldQuery(query: FieldQuery, scope: Scope): Query {
@@ -179,15 +192,24 @@ class Compiler {
 
     const { clause } = query;
     switch (search.by) {
-      case 'annotation':
-      case 'names':
+      // Words that all have to be found are each a mention of their own: the text has no mark
+      // for where a mention starts and ends, so "in one mention" can't be asked
+      case 'mention': {
+        if (clause.type !== 'and') {
+          return { intervals: { [annotatedText]: this.fieldInterval(query) } };
+        }
+        // Without a word among them (`person:(- -)`) there is nothing to find, as for words alone
+        const parts = clause.clauses.filter(hasWords);
+        return parts.length > 0 ? { bool: { must: parts.map((part) => this.fieldQuery({ ...query, clause: part }, scope)) } } : noMatch;
+      }
+      case 'link':
       case 'annotationType':
       case 'token':
         return { intervals: { [annotatedText]: this.fieldInterval(query) } };
       case 'concept':
         return distribute(clause, (value) => this.conceptQuery(query.field, search, value));
       case 'event':
-        return distribute(clause, (value) => oneOf(eventTypesOf(value).map(typeTerm)));
+        return distribute(clause, (value) => oneOf(eventTokensOf(value).map(tokenTerm)));
       case 'text':
       case 'keyword':
         return this.metadataQuery(query.field, clause);
@@ -215,22 +237,21 @@ class Compiler {
   private fieldInterval({ field, clause }: FieldQuery): Interval {
     const search = this.searchOf(field);
     switch (search?.by) {
-      case 'annotation':
-        return clause.type === 'entity'
-          ? this.recordInterval(field, search, clause)
-          : inside(this.interval(clause, noVariants), typeToken(search.annotationType));
-      case 'names':
-        return this.namesInterval(field, search.annotationType, clause);
+      case 'mention':
+        return clause.type === 'entity' ? recordInterval(search, clause) : this.mentionInterval(clause, search.classes);
+      case 'link':
+        return anyOf(leaves(clause).flatMap((value) => this.linkedRecords(field, search, value)));
       case 'concept':
-        return anyOf(this.conceptTokens(field, search, clause).map(token));
+        return anyOf(leaves(clause).map((value) => this.conceptInterval(field, search, value)));
       case 'event':
-        return anyOf(leaves(clause).flatMap(eventTypesOf).map(typeToken));
+        return anyOf(leaves(clause).flatMap(eventTokensOf).map(token));
       case 'annotationType':
-        return anyOf(leaves(clause).flatMap((value) => findAnnotationType(textOf(value)) ?? []).map(typeToken));
+        // By its name, which for a pill is its label, as the messages and the line under the bar read it
+        return anyOf(leaves(clause).flatMap((value) => findAnnotationType(labelOf(value)) ?? []).map(toAnnotationToken).map(token));
       case 'token':
-        return anyOf(leaves(clause).map((value) => (value.kind === 'text' && value.pattern
-          ? { wildcard: { pattern: `${search.key}:${value.pattern}`, analyzer: 'keyword' } }
-          : token(`${search.key}:${textOf(value)}`))));
+        return anyOf(leaves(clause).flatMap((value) => search.keys.map((key): Interval => (value.kind === 'text' && value.pattern
+          ? { wildcard: { pattern: `${key}:${value.pattern}`, analyzer: 'keyword' } }
+          : token(`${key}:${textOf(value)}`)))));
       // The translation is another text: the parser reports it inside ( … )~N and after NOT IN
       case 'translation':
         return nowhere;
@@ -242,8 +263,9 @@ class Compiler {
   // A picked suggestion: a specific record or concept
   private pickedQuery(query: EntityQuery): Query {
     const search = query.field ? this.searchOf(query.field) : undefined;
+    // A pill of a type that is no field is searched as text, as a field that is none is
+    // (`foo:bar`): its label as words. The page says so (queryMessages.ts)
     if (!query.field || !search) {
-      // No field searches this type of record: its label as words, as before
       return { match_phrase: { [annotatedText]: { query: query.label } } };
     }
     if (search.by === 'concept') {
@@ -255,57 +277,107 @@ class Compiler {
         ? { term: { [search.picked]: query.id } }
         : keywordQuery(search, toPillValue(query)!);
     }
+    // A pill of a field whose suggestions are no pills (an event, a title; from a link that was
+    // made by hand) is searched as the field with its label: `event:Arriving`, `title:"…"`
+    if (search.by === 'text' || search.by === 'translation') {
+      return { match_phrase: { [search.field]: { query: query.label } } };
+    }
+    if (search.by === 'years') {
+      return noMatch;
+    }
+    if (search.by === 'event') {
+      return this.fieldQuery({ type: 'field', field: query.field, clause: query, span: query.span }, { field: annotatedText, expand: true });
+    }
     return { intervals: { [annotatedText]: this.pickedInterval(query) } };
   }
 
   private pickedInterval(query: EntityQuery): Interval {
     const search = query.field ? this.searchOf(query.field) : undefined;
     switch (search?.by) {
-      case 'annotation':
-        return this.recordInterval(query.field!, search, query);
-      case 'names':
-        return this.namesInterval(query.field!, search.annotationType, query);
+      case 'mention':
+        return recordInterval(search, query);
+      case 'link':
+        return anyOf(this.linkedRecords(query.field!, search, toPillValue(query)!));
       case 'concept':
-        return anyOf(this.conceptTokens(query.field!, search, query).map(token));
+        return this.conceptInterval(query.field!, search, toPillValue(query)!);
+      // As the field with the pill as its value: the token of an event or of an id
+      case 'event':
+      case 'annotationType':
+      case 'token':
+        return this.fieldInterval({ type: 'field', field: query.field!, clause: query, span: query.span });
+      // A pill of a type that is no field: its label as words (`pickedQuery`)
       default:
         return phrase(query.label);
     }
   }
 
-  // A record by its id in the text, or else by every spelling of its record inside an annotation
-  // of its type. What is no record of ours (a place outside the gazetteer) has no id in the text:
-  // it is found by its name, as the value of the pill
-  private recordInterval(field: string, search: Extract<DocumentsSearch, { by: 'annotation' }>, record: EntityQuery): Interval {
-    if (!search.idToken || !isOwnRecord(record.id)) {
-      return this.namesInterval(field, search.annotationType, record);
+  /**
+   * The value of a field of mentions, as words that are each tagged as one of the classes. The
+   * words of a phrase follow each other and are each tagged: `place:"van batavia"` is not the
+   * untagged *van* before a place. Words that all have to be found (`person:(jan pietersz)`) are
+   * each tagged, wherever they are: the index has no mark for the start and the end of a mention.
+   */
+  private mentionInterval(clause: TreeQuery, classes: readonly EntityClass[]): Interval {
+    const tagged = (words: Interval) => inside(words, classTokens(classes));
+    switch (clause.type) {
+      case 'term':
+      case 'phrase': {
+        // As the index splits them: at a space, and at a hyphen or another sign inside a word
+        const words = clause.value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((word) => tagged(phrase(word)));
+        if (words.length === 0) {
+          return nowhere;
+        }
+        const proximity = clause.type === 'phrase' ? clause.proximity : undefined;
+        return words.length === 1
+          ? words[0]
+          : { all_of: { intervals: words, max_gaps: proximity ?? 0, ordered: proximity === undefined } };
+      }
+      case 'or':
+        return anyOf(clause.clauses.map((part) => this.mentionInterval(part, classes)));
+      case 'and':
+        return { all_of: { intervals: clause.clauses.filter(hasWords).map((part) => this.mentionInterval(part, classes)), ordered: false } };
+      case 'proximity':
+      case 'near':
+        return {
+          all_of: { intervals: clause.clauses.filter(hasWords).map((part) => this.mentionInterval(part, classes)), max_gaps: clause.distance, ordered: false },
+        };
+      // A pill of a field of its own, between the brackets
+      case 'entity':
+        return this.pickedInterval(clause);
+      // A word with a wildcard or a `~`: one word
+      default:
+        return tagged(this.interval(clause, noVariants));
     }
-    const byId = token(`${search.idToken}:${toRecordId(record.id).localId}`);
-    return search.idInType ? inside(byId, typeToken(search.annotationType)) : byId;
   }
 
-  private namesInterval(field: string, annotationType: string, clause: TreeQuery): Interval {
-    const names = leaves(clause).flatMap((value) => this.resolved.names[toLookupKey(field, value)] ?? [labelOf(value)]);
-    return inside(anyOf(names.map((name) => phrase(name))), typeToken(annotationType));
+  // Where the text is linked to the records of a field without a class of its own: to the picked
+  // record, or to each of the records with the name that is written (resolveQuery.server.ts)
+  private linkedRecords(field: string, { link }: Extract<DocumentsSearch, { by: 'link' }>, value: PillValue): Interval[] {
+    if (value.kind === 'record') {
+      return isOwnRecord(value.id) ? [linkToken(link, value.id)] : [];
+    }
+    return (this.resolved.records[toLookupKey(field, value)] ?? []).map(({ id }) => linkToken(link, id));
   }
 
-  // Documents with the concept or a narrower one: by the paths of concept ids of the document, and
-  // by the concept ids in the text, which also mark where it is mentioned
+  // Documents with the concept or a narrower one: by the paths of concept ids of the document, by
+  // the concepts that the words of the text are linked to, which also mark where it is mentioned,
+  // and for a value that is written by its words inside a mention of the classes of the field
   private conceptQuery(field: string, search: Extract<DocumentsSearch, { by: 'concept' }>, value: PillValue): Query {
     const { ids, withNarrower } = this.resolved.concepts[toLookupKey(field, value)] ?? noConcepts;
     const inPaths = (search.paths ?? []).flatMap((path) => ids.map((id) => ({ match_phrase: { [path]: id } })));
-    const inText = search.token && withNarrower.length > 0
-      ? [{ terms: { [annotatedText]: withNarrower.map((id) => `${search.token}:${id}`) } }]
-      : [];
-    return oneOf([...inPaths, ...inText]);
+    const inText = search.inText && withNarrower.length > 0 ? [anyTerm(annotatedText, withNarrower.map(toConceptToken))] : [];
+    const asWords = wordsInside(search, value);
+    return oneOf([...inPaths, ...inText, ...(asWords ? [{ intervals: { [annotatedText]: asWords } }] : [])]);
   }
 
-  private conceptTokens(field: string, search: Extract<DocumentsSearch, { by: 'concept' }>, clause: TreeQuery): string[] {
-    if (!search.token) {
+  // Where the text mentions the concept or a narrower one
+  private conceptInterval(field: string, search: Extract<DocumentsSearch, { by: 'concept' }>, value: PillValue): Interval {
+    if (!search.inText) {
       throw new Error(`'${field}:' is not in the text, so it is not supported inside ( … )~N or after NOT IN`);
     }
-    return leaves(clause)
-      .flatMap((value) => this.resolved.concepts[toLookupKey(field, value)]?.withNarrower ?? [])
-      .map((id) => `${search.token}:${id}`);
+    const concepts = this.resolved.concepts[toLookupKey(field, value)]?.withNarrower ?? [];
+    const asWords = wordsInside(search, value);
+    return anyOf([...concepts.map(toConceptToken).map(token), ...(asWords ? [asWords] : [])]);
   }
 
   // `ship:*`: any annotation of the kind of the field, or any document with a value in the field
@@ -327,11 +399,11 @@ class Compiler {
       case 'translation':
         return unmarked({ wildcard: { [search.field]: { value: '*' } } });
       case 'concept':
-        return search.anyAnnotationType
-          ? typeTerm(search.anyAnnotationType)
+        return search.classes
+          ? oneOf(search.classes.map(toClassToken).map(tokenTerm))
           : oneOf((search.paths ?? []).map((path) => ({ exists: { field: path } })));
       default:
-        return oneOf(this.anyTypes(search).map(typeTerm));
+        return oneOf(anyTokens(search).map(tokenTerm));
     }
   }
 
@@ -341,25 +413,11 @@ class Compiler {
     if (!search || !canSearchAny(search) || search.by === 'translation') {
       return nowhere;
     }
-    const types = this.anyTypes(search);
-    if (types.length === 0) {
+    const tokens = anyTokens(search);
+    if (tokens.length === 0) {
       throw new Error(`'${query.field}:*' is not in the text, so it is not supported inside ( … )~N or after NOT IN`);
     }
-    return anyOf(types.map(typeToken));
-  }
-
-  // The annotation types that "any …" of a field stands for
-  private anyTypes(search: DocumentsSearch): string[] {
-    switch (search.by) {
-      case 'annotation':
-        return [search.annotationType];
-      case 'concept':
-        return search.anyAnnotationType ? [search.anyAnnotationType] : [];
-      case 'event':
-        return eventTypes.map(({ type }) => type);
-      default:
-        return [];
-    }
+    return anyOf(tokens.map(token));
   }
 
   private variants(value: string, scope: Scope): string[] {
@@ -379,10 +437,55 @@ function leaves(clause: TreeQuery): PillValue[] {
 }
 
 const textOf = (value: PillValue) => (value.kind === 'record' ? toRecordId(value.id).localId : value.text);
+
+// Where the text is linked to a record, by the id of the record
+const linkToken = (link: RecordLink, id: string): Interval => token(toRecordToken(link, toRecordId(id).localId));
+
+/**
+ * A picked record: the words that the index links to it, whatever they are tagged as. These are
+ * the mentions that the object card of the record lists, so the search and the card agree. Not
+ * the spellings of its record: a name as words is a search of its own (`person:"…"`). A field
+ * for one class of mentions (`origin:`) keeps to the links on that class. What is no record of
+ * ours (a place outside the gazetteer) is linked nowhere.
+ */
+function recordInterval({ classes, link, linkedInClasses }: Extract<DocumentsSearch, { by: 'mention' }>, record: EntityQuery): Interval {
+  if (!link || !isOwnRecord(record.id)) {
+    return nowhere;
+  }
+  const linked = linkToken(link, record.id);
+  return linkedInClasses ? inside(linked, classTokens(classes)) : linked;
+}
 const labelOf = (value: PillValue) => (value.kind === 'record' ? value.label : value.text);
 
-function eventTypesOf(value: PillValue): string[] {
-  return findEventTypes(labelOf(value)) ?? [];
+// The token of the event class or category that a value names; none for another value
+function eventTokensOf(value: PillValue): string[] {
+  const eventToken = findEventToken(labelOf(value));
+  return eventToken ? [eventToken] : [];
+}
+
+// The tokens that "any …" of a field stands for: those of its classes, or of every event
+function anyTokens(search: DocumentsSearch): string[] {
+  switch (search.by) {
+    case 'mention':
+      return search.classes.map(toClassToken);
+    case 'concept':
+      return (search.classes ?? []).map(toClassToken);
+    case 'event':
+      return anyEventTokens;
+    default:
+      return [];
+  }
+}
+
+// A value that is written, as words inside a mention of the classes of a concept field: a mention
+// that is linked to no concept, or to one with another label. Not for a picked concept, which is
+// its concept alone
+function wordsInside({ classes }: Extract<DocumentsSearch, { by: 'concept' }>, value: PillValue): Interval | undefined {
+  if (!classes || value.kind !== 'text') {
+    return undefined;
+  }
+  const words: Interval = value.pattern ? { wildcard: { pattern: lower(value.pattern) } } : phrase(value.text);
+  return inside(words, classTokens(classes));
 }
 
 function keywordQuery(
@@ -408,11 +511,12 @@ function keywordQuery(
     : { term: { [field]: { value: text, case_insensitive: true } } };
 }
 
-const typeTerm = (annotationType: string): Query => ({ term: { [annotatedText]: { value: toAnnotationToken(annotationType) } } });
+const tokenTerm = (value: string): Query => ({ term: { [annotatedText]: { value } } });
 
 // An annotation token, which is one exact token in the text
 const token = (value: string): Interval => ({ match: { query: value, analyzer: 'keyword' } });
-const typeToken = (annotationType: string): Interval => token(toAnnotationToken(annotationType));
+// Where the text is tagged as one of the classes
+const classTokens = (classes: readonly EntityClass[]): Interval => anyOf(classes.map(toClassToken).map(token));
 
 // A token that no text has
 const nowhere = token('ner:');

@@ -1,5 +1,5 @@
 import { expect, test as it, type Locator, type Page } from '@playwright/test';
-import { facetCount as countOf, facetValue, queryProblems, results, snippets, tabCount } from './searchPage.ts';
+import { facetCount as countOf, facetValue, queryProblems, queryReading, results, snippets, tabCount } from './searchPage.ts';
 
 const describe = it.describe;
 
@@ -38,18 +38,19 @@ describe('documents query', () => {
     await expect(page.getByTestId('snippet-scan').filter({ hasText: 'English translation' })).toHaveCount(0);
   });
 
-  it('says how a polity is searched, and finds place mentions with its names', async ({ page }) => {
-    await searchFor(page, 'polity:Siam');
+  it('finds a polity where a word is linked to it, and reads it so: not by its name as words', async ({ page }) => {
+    await searchFor(page, 'polity:Mataram');
 
-    await expect(page.getByRole('status').filter({ hasText: 'Polities' }))
-      .toHaveText('Polities aren’t tagged in the text; showing place mentions matching the names of Siam.');
+    await expect(queryReading(page)).toHaveText('Documents with a polity with “Mataram” among its names or rulers (linked mentions)');
+    // No line above the results about another way of searching: there is none
+    await expect(page.getByRole('status').filter({ hasText: /polit/i })).toHaveCount(0);
     await expect(results(page)).toHaveCount(10);
-    await expect(marks(page).first()).toHaveText(/siam|ayutthaya|thonburi|chakri/i);
+    await expect(marks(page).first()).toBeVisible();
   });
 
   it('says which value is no event or annotation type', async ({ page }) => {
     await searchFor(page, 'event:feest');
-    await expect(queryProblems(page)).toContainText('“feest” is not an event type or an event category.');
+    await expect(queryProblems(page)).toContainText('“feest” is not an event class or an event category.');
 
     await searchFor(page, 'type:constructor');
     await expect(queryProblems(page)).toContainText('“constructor” is not an annotation type.');
@@ -60,8 +61,8 @@ describe('documents query', () => {
     await expect(queryProblems(page)).toContainText('“settlement:” takes a word, a phrase or a word with a wildcard, not “Ternate~1”.');
 
     await searchFor(page, 'polity:Matar*');
-    await expect(page.getByRole('status').filter({ hasText: 'Polities' })).toContainText('the names of Matar*.');
-    await expect(marks(page).first()).toHaveText(/mataram/i);
+    await expect(queryReading(page)).toHaveText('Documents with a polity starting with “Matar” (linked mentions)');
+    await expect(marks(page).first()).toBeVisible();
   });
 
   it('narrows the results and the facets to the years of the date filter', async ({ page }) => {

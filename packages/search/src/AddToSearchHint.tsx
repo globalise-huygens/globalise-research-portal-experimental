@@ -28,7 +28,9 @@ export default function AddToSearchHint({ term }: { term: string }) {
         )}
         .
       </span>
-      <span className={classes.note}>It then searches every tab. A tick filters this tab only.</span>
+      {/* A field can be about more than the filter is: `place:` on the ships is a place in any
+          role, the filter a place of departure */}
+      <span className={classes.note}>It then searches every tab, which can find more than this value counts. A tick filters this tab only.</span>
     </span>
   );
 }

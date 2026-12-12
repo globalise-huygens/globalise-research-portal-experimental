@@ -44,6 +44,9 @@ const resolved: ResolvedQuery = {
   values: {
     'scheme|text|occupations': ['thesaurus:scheme-1'],
     'scheme|text|nothing': [],
+    // The places that the records of the polities name as their own
+    'polity|text|siam': ['place:GLOB2_1_HUM_1', 'place:GLOB2_2'],
+    [`polity|record|${siam}`]: ['place:GLOB2_1_HUM_1'],
   },
 };
 
@@ -131,23 +134,28 @@ describe('fields', () => {
     expect(compile(`person:@{person|${swaardecroon}|Hendrick Swaardecroon}`, 'persons')).toEqual({ ids: { values: ['person:Person_26454'] } });
   });
 
-  it('finds the places with a name of a polity', () => {
-    const places = (...names: string[]) => ({
-      bool: { should: names.map((name) => ({ match_phrase: { title: { query: name } } })), minimum_should_match: 1 },
-    });
-    expect(compile('polity:Siam', 'places')).toEqual(places('Ayutthaya', 'Siam'));
-    expect(compile(`@{polity|${siam}|Siam}`, 'places')).toEqual(places('Ayutthaya', 'Siam', 'Thonburi'));
-    // A polity that was not looked up is searched by the name it was written with
-    expect(compile('polity:Mataram', 'places')).toEqual({ match_phrase: { title: { query: 'Mataram' } } });
+  it('finds the places that the record of a polity names, by their id, and not the places with a name of the polity', () => {
+    expect(compile('polity:Siam', 'places')).toEqual({ ids: { values: ['place:GLOB2_1_HUM_1', 'place:GLOB2_2'] } });
+    expect(compile(`@{polity|${siam}|Siam}`, 'places')).toEqual({ ids: { values: ['place:GLOB2_1_HUM_1'] } });
+    // A polity whose record names no place, or that no polity is called: no places
+    expect(compile('polity:Mataram', 'places')).toEqual({ match_none: {} });
   });
 
-  it('finds the persons with a name of a polity as a whole value, whatever its capitals', () => {
-    expect(compile('polity:Siam', 'persons')).toEqual({
+  it('finds the persons of a polity by its name as a whole value: a typed name as it is, a picked polity by every name of its record', () => {
+    // What a row of the Polity filter counts, and so what its + finds
+    expect(compile('polity:Siam', 'persons')).toEqual({ term: { 'personPolity.tree': { value: 'Siam', case_insensitive: true } } });
+    expect(compile('polity:Si*', 'persons')).toEqual({ wildcard: { 'personPolity.tree': { value: 'Si*', case_insensitive: true } } });
+    expect(compile(`@{polity|${siam}|Siam}`, 'persons')).toEqual({
       bool: {
-        should: ['Ayutthaya', 'Siam'].map((name) => ({ term: { 'personPolity.tree': { value: name, case_insensitive: true } } })),
+        should: ['Ayutthaya', 'Siam', 'Thonburi'].map((name) => ({ term: { 'personPolity.tree': { value: name, case_insensitive: true } } })),
         minimum_should_match: 1,
       },
     });
+  });
+
+  it('finds no record for a picked record whose id has no id of a record in it, and asks Elasticsearch for no empty id', () => {
+    // A hand-made pill: `foo/` has nothing after its last slash
+    expect(compile('@{person|foo/|x}', 'persons')).toEqual({ ids: { values: [] } });
   });
 
   it('finds the records with a picked place in a way to their places: the place, or a place within it, also by its address elsewhere', () => {
@@ -159,6 +167,10 @@ describe('fields', () => {
 
   it('finds the records with a place that the gazetteer does not have by its address elsewhere', () => {
     expect(compile(`@{place|${stockholm}|Stockholm}`, 'persons')).toEqual(inWays('place', stockholm));
+    // On the Places tab it is no record: only what the ways to other places name it by, and no
+    // id made of its address, which would be empty and which Elasticsearch refuses
+    expect(compile(`@{place|${stockholm}|Stockholm}`, 'places')).toEqual(inWays('place', stockholm));
+    expect(JSON.stringify(compile(`@{place|${stockholm}|Stockholm}`, 'places'))).not.toContain('"ids"');
   });
 
   // Lodewijk, 8 December: a + for every filter. A row of "Place" on the Places tab is what is
@@ -173,24 +185,6 @@ describe('fields', () => {
     expect(compile(`place:@{place|${amsterdam}|Amsterdam}`, 'places')).toEqual(picked);
     // A typed name is still searched in the names of the places
     expect(compile('place:amsterdam', 'places')).toEqual({ match_phrase: { title: { query: 'amsterdam' } } });
-  });
-
-  it('finds the places of a country by its name as a whole value, whatever its capitals, or by a wildcard', () => {
-    expect(compile('country:indonesia', 'places')).toEqual({ term: { placeCountry: { value: 'indonesia', case_insensitive: true } } });
-    expect(compile('country:"Sri Lanka"', 'places')).toEqual({ term: { placeCountry: { value: 'Sri Lanka', case_insensitive: true } } });
-    expect(compile('country:ind*', 'places')).toEqual({ wildcard: { placeCountry: { value: 'ind*', case_insensitive: true } } });
-    expect(compile('country:(India OR Japan)', 'places')).toEqual(anyOf(['India', 'Japan']
-      .map((value) => ({ term: { placeCountry: { value, case_insensitive: true } } }))));
-    expect(compile('country:*', 'places')).toEqual({ exists: { field: 'placeCountry' } });
-  });
-
-  it('finds the concepts of a scheme or a collection: a picked one by its id, a typed one by the schemes with that label', () => {
-    expect(compile('@{scheme|thesaurus:scheme-2|Commodities}', 'concepts')).toEqual({ terms: { 'conceptScheme.tree': ['thesaurus:scheme-2'] } });
-    expect(compile('scheme:occupations', 'concepts')).toEqual({ terms: { 'conceptScheme.tree': ['thesaurus:scheme-1'] } });
-    expect(compile('scheme:nothing', 'concepts')).toEqual({ match_none: {} });
-    const collection = 'https://id.globalise.nl/hdl:20.500.14722/thesaurus:collection-1';
-    expect(compile(`@{collection|${collection}|Ritual}`, 'concepts')).toEqual({ terms: { conceptCollection: [collection] } });
-    expect(compile('scheme:*', 'concepts')).toEqual({ exists: { field: 'conceptScheme' } });
   });
 
   it('finds the records that name a picked record as a whole value: by its identifier at the end', () => {
@@ -262,8 +256,8 @@ describe('fields', () => {
 
 describe('what a tab can’t search', () => {
   it('is a field of the records of another tab', () => {
-    expect(compile('country:Indonesia', 'persons')).toBeNull();
-    expect(compile('scheme:occupations', 'places')).toBeNull();
+    expect(compile('ship:batavia', 'persons')).toBeNull();
+    expect(compile('profession:koopman', 'places')).toBeNull();
   });
 
   it('is no query at all', () => {

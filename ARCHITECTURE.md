@@ -266,10 +266,14 @@ packages/search/src/suggestions/
   recordSuggestions.server.ts
                             persons, places, ships, organisations, polities: by name
   conceptSuggestions.server.ts
-                            thesaurus concepts, with counts, paths and what is above and below
-  eventSuggestions.ts       event types and categories, from fields/annotationTypes.ts
+                            thesaurus concepts, with counts, paths and what is above and below;
+                            the kinds of concepts at the top of all of the thesaurus
+  eventSuggestions.ts       event classes and categories, from fields/annotationTypes.ts
   documentSuggestions.server.ts
-                            document titles, and values of a field of the documents
+                            document titles, the values of a field of the documents, and their
+                            languages by name. A short list (`listsAll` in the registry: the
+                            settlements, the languages) is given as a whole, also without a
+                            text and for one letter (decision 425)
   countDocuments.server.ts  how many documents a pill finds, many pills in one request
   dutchLabels.server.ts     the Dutch label of a concept, from its record
   nameQuery.ts, matchScore.ts, pillText.ts
@@ -278,26 +282,35 @@ packages/search/src/suggestions/
 ```
 
 - **Where the suggestions of a field come from** is in the field registry (`suggest`): the records
-  of a reference index, thesaurus concepts with the path fields they sit in, the events, the
-  titles, or the values of a field. A field without `suggest` has none. For words without a field
+  of a reference index, thesaurus concepts with the concepts at the top of what the field is
+  about (`roots`), the events, the titles, or the values of a field. A field without `suggest` has none. For words without a field
   the server asks every field that suggests records, events or titles, and the `concept` field.
 - **Names** are found on `title`, which holds every spelling: the text can start any word of a
   name (a `prefix` query), and more words must follow each other (`match_phrase_prefix`, with room
   for 10,000 words that start with the last one; with its usual 50 it only sees the first words of
-  the alphabet). The index has no number of documents per record, so the records that the
-  reference data knows most about are counted (12 for words, 30 after a field; by the levels of
-  their places in `place.tree`, and their dates), and the most found of those are shown.
+  the alphabet). The index of the records has no number of documents per record, so the records
+  that the reference data knows most about are counted (12 for words, 30 after a field; by the
+  levels of their places in `place.tree`, and their dates), and the most found of those are
+  shown. That decides which records are counted, not what a number says.
 - **Counts** are real: `countDocuments` writes each candidate as a pill, compiles it with the
-  compiler of the search and counts all of them in one `_msearch`. The names of a record are
-  handed to it, so that they are not looked up again per pill. Counts and labels are kept for an
-  hour (`elasticsearch/timedCache.ts`); a search that failed inside the `_msearch` is a failure,
+  compiler of the search and counts all of them in one `_msearch`. So the number of a record is
+  the number of documents with a mention that is linked to it: what picking it finds. Counts and
+  labels are kept for an hour (`elasticsearch/timedCache.ts`); a search that failed inside the `_msearch` is a failure,
   not a count of 0.
-- **The hierarchy of concepts** is read from the ways to concepts in the documents and in the
-  persons (`professionIdPaths.tree` of the documents; `personOccupation.tree`, `personStatus.tree`
-  and `personIdentity.tree` of `person-objects`), with a terms aggregation that includes the ways
-  ending in a concept or one step below it. So a suggestion is a concept that a document or a
-  person has. The documents name a concept by its id alone, the persons with `thesaurus:` before
-  it; the ways are read without it. The persons of a concept are counted in `person-objects`.
+- **The hierarchy of concepts** is that of the thesaurus itself, which the server reads once and
+  keeps for an hour (`elasticsearch/thesaurus.server.ts`; see "The Documents query"): the label
+  of every concept, the ways to it, what is right below it, and in how many documents a word is
+  linked to it. A field with concepts has the concepts at the top of what it is about (`roots`
+  in the registry: the occupations are five tops of the thesaurus), and suggests those and what
+  is below them, with the ways from a root on. In the texts only what is tagged is found, so
+  below a concept are the concepts that a text is tagged with, or that have one below them: the
+  sixty with the most in the tree of the + menu, eight in the list of the bar. The field of all
+  of the thesaurus (`concept`) has no roots: its top is the kinds of concepts, one per field
+  with roots and a class in the text, each a line that stands for every mention of the kind
+  (`group:<field>`, written as `field:*`). A concept that the texts are tagged with and that
+  the search server could not count, because a search for it names more concepts than a request
+  takes, is listed without a number. The persons of a concept are counted in `person-objects`,
+  by the fields that the registry names (`persons`).
   The labels of the concepts on a way come from the thesaurus index, the Dutch label from the
   record of the concept (the address the concept card uses), without holding up the answer for it.
 - **The editor knows nothing of this**: it gives `suggest` what is being typed and the key of what
@@ -316,10 +329,11 @@ packages/search/src/suggestions/
 - **Typing on** stops the wait for a lookup and cancels its request in the browser; the editor
   never shows an answer for an earlier text. The server finishes a lookup that it started, and
   keeps the counts.
-- **What can be opened** is checked: the id of a concept, an event category or an event type. A
+- **What can be opened** is checked: the id of a concept, a kind of concepts, an event category or an event class. A
   picked suggestion of an opened list replaces the text that the list it was opened from was for.
 - **After `NOT IN`** the list is the kinds of annotation of the text (`getAnnotationFields` of
-  the registry): a person, a place, an event. That list needs no request.
+  the registry): every field with a class of its own in the text, and the events. That list
+  needs no request.
 
 ## The + menu
 
@@ -329,8 +343,9 @@ section 2.2): everything one can search with, to click a query together.
 ```text
 packages/search/src/
   fields/fieldRegistry.ts   per field its `explanation` and `example`, `earlier` for the fields of
-                            the earlier query language, and `partOf` for a field that belongs to
-                            a thing (`profession:` to `person:`)
+                            the earlier query language, and `listedWith` for the things that the
+                            menu lists it with (`profession:` with Person); `mentionThings`, the
+                            things themselves
   queryBuilder/
     menu.ts                 the rows of the menu: how words match and how terms combine (a list),
                             the mentions per thing with their fields, ways and trees, and the
@@ -352,11 +367,17 @@ packages/searchfield/src/
 - **The menu is data.** An item (`MenuItem`) is its label, its explanation, its example and
   what it writes (`QueryEdit`). `getMenu` makes the rows from the registry, in its order, so a
   field that is added there is in the menu.
-- **The mentions are listed per thing**, as #122 draws the menu. A field of a kind that is
-  tagged in the text is a thing (Person), unless the registry says that it belongs to another
-  (`partOf`): then it is in the second level of that thing (`fields`). A thing writes its own
-  field. The registry also gives a field its ways of searching (`ways`: a known record, any of
-  the kind, a word in the mentions) and says whether its values are a hierarchy (`hasTree`).
+- **The mentions are listed per thing**, as #122 draws the menu, and the things are those of
+  the tabs of the results (`mentionThings` in the registry): Person, Place, Ship, Organisation /
+  polity, Concept, Event. A field says which things it is listed with (`listedWith`), and can be
+  with more than one: a word that is derived from a place name is of persons and of places. A
+  thing is named by its own field, the first of its second level (`fields`), which it writes.
+  The registry also gives a field its ways of searching (`ways`: a known record, any of the
+  kind, a word in the mentions) and says whether its values are a hierarchy (`hasTree`).
+- **The explanations of the mentions are alike** (decision 418): what it is and where it is
+  searched ("in the texts and in the reference data", or "in the texts only"), what a picked
+  value finds, what a typed one finds. `menu.spec.ts` holds them to it: the words about the
+  reference data are there when a tab with records searches the field, and only then.
 - **The second level** is state of `QueryBuilder.tsx`: the thing and the field that were
   clicked. It is under the groups, so the groups do not move when it opens, and it opens on a
   click, not under the pointer, so the results under the menu do not jump.
@@ -364,10 +385,12 @@ packages/searchfield/src/
   suggestions give for a field without a value, a level below a value is what they give when
   that value is opened (`suggestQueryOptions`, the same requests as the search bar makes). So
   the tree has what the suggestions have, counted in the same way, and nothing is fetched
-  before it is opened. A value is written as the suggestions write it: an event as
-  `event:Payment`, a concept as a pill. A field with a tree does not open the list of
+  before it is opened. A value is written as the suggestions write it, with its own field: an
+  event as `event:Arriving`, a concept as a pill of the field of its kind (a commodity that is
+  picked under Concept is a pill of `commodity:`), and a kind as a whole as `commodity:*`. A
+  level of the tree asks for as many values as it shows (`open.inTree`). A field with a tree does not open the list of
   suggestions when it is clicked (`picksElsewhere`): the tree is where its value is picked.
-  The types of a category of events come in two kinds, the dynamic events first and after a
+  The classes of a category of events come in two kinds, the dynamic events first and after a
   line the static ones (`isState` in `fields/annotationTypes.ts`, which the suggestions pass on).
 - **What an item writes is decided in the editor package**, by `toQueryChange`: a function of
   the edit, the text and the selection, which reads the syntax tree of the text for where a
@@ -402,7 +425,7 @@ packages/searchfield/src/
 ## The reading of the query
 
 One line under the bar says in a sentence what the query in the bar asks for (task 10;
-glob-portal-infomodel#122, section 2.3): `(place:Batavia event:Payment)~5 year:1680-1690` is
+glob-portal-infomodel#122, section 2.3): `(place:Batavia event:Arriving)~5 year:1680-1690` is
 "Documents with “Batavia” (as a place) within 5 words of a payment, from 1680–1690".
 
 ```text
@@ -420,7 +443,7 @@ packages/searchfield/src/
 - **The sentence is a function of the query tree and the registry.** `readQuery` reads a field
   by how the documents index searches it (`search.documents.by`: words inside an annotation, a
   concept, an event, a text of the document, a year) and names it by its label. So a field that
-  is added to the registry is read without a change. The event types and categories give an
+  is added to the registry is read without a change. The event classes and categories give an
   event its label (`findEventType`, `findEventCategory` in `fields/annotationTypes.ts`).
 - **A field around brackets is first given to the parts of its value, where the search does
   that** (`spreadFields`): `event:(Payment OR Purchase)` reads as either event. As the compiler
@@ -428,6 +451,14 @@ packages/searchfield/src/
   values (names and ids, and events and concepts inside `( … )~N` or next to `NOT IN`), or not
   at all (the words in a tagged person stay together). Then every node has one reading, and the
   lists decide about brackets and commas (`toList`).
+- **The sentence says how a part is found, and what is searched with it** (`readHow`,
+  `readWord`): "(linked mentions)" for a search by identity, "(as a person)" for a search by
+  name, "(with narrower concepts)" for a concept, "(as a word or a concept, …)" for a typed
+  value in a field with a class of mentions, "a polity named …" where a name is looked up, and
+  "(+12 spelling variants)" for a plain word that is searched with its selected variants.
+  `readQuery` takes the number of variants per word (`countVariants`); `QueryReading` gives it
+  from the selection of the search that was run, and `mapExpandableTerms` (next to
+  `getExpandableTerms`) says which words the search expands.
 - **A sentence says what is searched, or there is none.** `isNotRead` knows what the search
   finds nothing for, or searches in another way than it is written, without a message: quotes
   or brackets without a word, a pill as the value of a title, the earlier `containing(field, …)`
@@ -456,10 +487,12 @@ packages/search/src/
   fields/
     fieldRegistry.ts        per field: name, aliases, label, kind, tabs, and `search.documents`:
                             how the documents index searches it
-    annotationTypes.ts      the annotation types of the text; the event types with their category
+    annotationTypes.ts      the annotations of the text: the classes of what is tagged, the
+                            classes of the event ontology with their category, and the tokens
+                            that the index writes for them and for what a word is linked to
   indices/
     resolveQuery.server.ts  looks up what the pills refer to: concept ids by label, their narrower
-                            concepts, the spellings of records
+                            concepts, the records with a name
     pills.ts, resolvedQuery.ts
                             what the two share: the value of a pill, the key of a lookup
   indices/documents/
@@ -468,34 +501,82 @@ packages/search/src/
     documentsQuery.live.spec.ts
                             checks on the live index (see Tests)
   elasticsearch/
+    thesaurus.server.ts     the thesaurus, read once and kept for an hour: where every concept
+                            sits, and which concepts the texts are tagged with
     yearRange.ts            documents whose dates overlap years: `year:` and the date filter
     searchMessages.ts       how long Elasticsearch searches, and the messages for a search that
                             it stopped or that got no answer
 ```
 
 - **Which index.** `documentsIndex` (`fields/tabs.ts`) names the index of the documents:
-  `annotated-documents.2026.12.09`, the index of 9 December 2026. The alias `documents` stays on
-  the index before it until the portal is ready for the new one, and the two can't both be
-  served: their annotations and date fields differ. It is the one name to change for a next
-  version, or back to the alias (DECISIONS.md, decision 354).
+  `annotated-documents.2026.12.10`, the index of 10 December 2026. The alias `documents` stays on
+  an earlier index until the portal is ready for the new one, and the two can't both be served:
+  their annotations and date fields differ. It is the one name to change for a next version, or
+  back to the alias (DECISIONS.md, decisions 354 and 385).
 - **The text and its annotations are one field.** `annotatedText` holds the words, and the
-  annotations as tokens at each word that is tagged: `ner:Place` for a thing, `event:Payment`
-  for an event, `placeId:GLOB2_894`, `personId:<concept id>`. A name of two words is two tagged
-  words. `toAnnotationToken` (`fields/annotationTypes.ts`) writes the token of a type, and is
-  the one place that knows how. So "inside an annotation" (`person:adriaan`), "near"
-  (`( … )~N`) and `NOT IN` are `intervals` queries on that field, with `overlapping` and
-  `not_overlapping` filters.
-- **The registry says how a field is searched** (`DocumentsSearch`): `annotation` (words inside
-  an annotation of a type; a picked record by its id token, or by the spellings of its record),
-  `names` (polities: place mentions with the names of the record), `concept` (the id paths of the
-  document, and the concept ids in the text), `event`, `text`, `keyword`, `years`, `translation`.
-  A field of the index that appears or changes is a change in the registry.
+  annotations as tokens at each word that is tagged (DECISIONS.md, decision 385):
+
+  | Token | What it says |
+  | --- | --- |
+  | `ner:Person` | the type of a thing: one of seven |
+  | `nerClass:per_name` | its class: one of fifteen. A person is a name, an occupation (`prf`), an attribute |
+  | `place:GLOB_816`, `person:…`, `ship:…`, `group:…`, `polity:…` | the record that the word is linked to, by its id in the index of its records |
+  | `thesaurus:<id>` | the concept of the thesaurus that the word is linked to |
+  | `events:Arriving` | the class of an event in the event ontology: one of 75 |
+  | `eventClass:thesaurus:<id>` | the category of that class: one of seven concepts of the thesaurus |
+
+  A name of two words is two tagged words. `fields/annotationTypes.ts` writes the tokens, and is
+  the one place that knows how. So "inside a mention" (`person:adriaan`), "near" (`( … )~N`) and
+  `NOT IN` are `intervals` queries on that field, with `overlapping` and `not_overlapping`
+  filters.
+- **By identity or by name.** The index gives two ways to find a person, a place, a ship or an
+  organisation, and the search keeps them apart (DECISIONS.md, decision 404):
+  - a suggestion that is picked is a search by identity: the words that the index links to the
+    record (`person:<id>`), whatever they are tagged as. No names are searched with it. These
+    are the mentions that the object card of the record lists as its references;
+  - a value that is typed is a search by name: its words inside a mention of the class of the
+    field (`nerClass:per_name`), linked or not.
+  The line under the bar says which of the two a query is, and the card of a pill offers both.
+- **The registry says how a field is searched** (`DocumentsSearch`): `mention` (by name the
+  words inside a mention of its classes, by identity the words that are linked to the picked
+  record; with `linkedInClasses` only the links on those classes, for `origin:`), `link` (the
+  polities, which the text has no class for: the words that are linked to the picked polity,
+  or to each of the polities with the name that is typed), `concept` (the concepts that the
+  words of the text are linked to, with the concepts below them; for a field with classes also
+  the words inside a mention of them; for `doctype:` the id paths of the document), `event`,
+  `text`, `keyword`, `years`, `translation`. A field of the index that appears or changes is a
+  change in the registry.
 - **Two steps.** The text holds ids and words, not the labels and names a user writes. So
-  `resolveQuery` first looks up the concepts and names of the pills in the reference indexes
-  (`thesaurus-objects`, `person-objects`, `ship-objects`, `organization-objects`, `polity-objects`,
-  and the ways to concepts of `documents` and `person-objects` for narrower concepts), and keeps
-  the answers while the server runs. `compileQuery` then needs no requests, which makes it testable with
-  snapshots.
+  `resolveQuery` first looks up the concepts and the polities with a label or name that is typed
+  (`thesaurus-objects`, `polity-objects`; for the tabs with records also the records of the
+  other indexes), and keeps the answers for an hour. A picked record needs no lookup in the
+  documents: its id is in the text. A name is looked up whole: every polity or concept that has
+  it (300 records, 1,000 concepts at most), and a label that is typed in a field of one kind of
+  concepts among the concepts of that kind (the `roots` of its suggestions). A name that more
+  records have than that is not searched with a part of them: the lookup fails with a message
+  for the user (`toTooManyMessage`), which the tab shows.
+- **Words in a mention are each tagged.** The index tags word by word and has no mark for where
+  a mention starts and ends. So the words of a phrase in a field of mentions follow each other
+  and are each inside the class (`mentionInterval`), and words that all have to be found
+  (`person:(jan pietersz)`) are a mention each, anywhere in the document. What is no word
+  between the brackets of such a field, or of `title:( … )`, is an error in the bar
+  (`queryMessages.ts`): the compiler has a query for everything that the bar lets through, which
+  `compileQuery.server.spec.ts` checks for every way of nesting. `compileQuery` then needs no
+  requests, which makes it testable with snapshots.
+- **A concept is searched with the concepts below it that the texts are tagged with.** The text
+  has a token for a concept itself and none for what is above it, so a search for a group names
+  every concept of the group, and a group of the thesaurus has up to thousands of concepts. `getThesaurus`
+  (`elasticsearch/thesaurus.server.ts`) reads the thesaurus (some 9,300 concepts with the ways
+  to them, in two requests) and counts for each concept the documents that are tagged with it
+  (as many small searches, sent together through `searchTogether`), in about a second, and
+  keeps both for an hour. `findTaggedWithBelow` gives a concept with the tagged concepts below
+  it: on 10 December 2026, 1,478 of the concepts were tagged in the first 3,166 documents. The
+  index can't list its tokens (`_terms_enum` is closed, and the field has no values to count),
+  and a pattern over the ids does not fit (`index.max_regex_length` is 1,000). The largest
+  group, all commodities, is one search since the search server takes 1 MB again (decision
+  409). Its concepts are divided over `terms` queries of at most 30,000 bytes (`anyTerm` in
+  `indices/queryParts.ts`): the highlighter of the annotated text fails on one `terms` query
+  with more than 32,766 bytes of values.
 - **The Elasticsearch client is handed in.** `indices/documents/index.ts` is also loaded in the
   browser (the server functions validate with the list of indexes), so nothing it imports may
   import the client. The server function passes it: `index.compile(query, { elastic, expansions })`.
@@ -512,9 +593,6 @@ packages/search/src/
   translation: some have an empty one. It is a wildcard inside two negations (`unmarked`), so
   that the index marks no word of the translation for it (DECISIONS.md, decision 374).
   `findTranslationField` gives the field to the code that asks for snippets.
-- **The occupations below an occupation** are read from the ways of the persons
-  (`personOccupation.tree`) as well as those of the documents: the index of 9 December has no
-  ways to the occupations of a document (`professionIdPaths` is empty; DECISIONS.md, decision 359).
 - **An answer of a part of the index is a failure.** When a part of the index fails,
   Elasticsearch answers with the results of the other parts. `failIfNotWhole`
   (`elasticsearch/searchMessages.ts`) fails the result list and the snippets for such an
@@ -564,16 +642,18 @@ packages/search/src/
   way as a whole value (`place.tree`), which is what is counted and filtered. The index has no
   field with the whole ways as values.
 - **The registry says how a tab searches a field** (`RecordsSearch`): `record` (the names of the
-  records of the tab; a picked record by its id), `name`, `names` (the records with a name of
-  records in another index, in their own names or as a whole value of a field), `link` (the
+  records of the tab; a picked record by its id), `name`, `names` (the records that name a
+  record of another index by one of its names, as a whole value of a field: the persons of a
+  polity, where the index has no id), `namedBy` (the records of the tab that a record of
+  another index names by their id: the places of a polity, looked up in `resolveQuery`), `link` (the
   records that name a record of another index: the ships with a place, or with an owner),
   `concept` (the records with the concept or a narrower one), `conceptRecord` (the concepts
-  themselves), `years` and `value` (the value as a whole value of a field: the country of a
-  place; with `labelled`, the id of a scheme or a collection of the thesaurus, which a typed
-  value is looked up for by the words of its label). A `record` search with `within` is also
+  themselves) and `years`. A `record` search with `within` is also
   the records within the picked one: a place on the Places tab, as `place:` is on every other
-  tab. A field without a search for a tab can't be searched there; that can be the documents
-  (`country:`, `scheme:`, `collection:` are about records alone, task 19).
+  tab. A field without a search for a tab can't be searched there. The documents search every
+  field: `country:`, `scheme:` and `collection:`, which were about the records of one tab
+  alone (task 19), are gone since decision 424, with the + of their filters; a name that is no
+  field is searched as words, with a note.
 - **A concept or a place is found by the ways to it.** The ways of a record have every level
   above its own value. So a search for a concept finds the records with it or with a concept
   below it, and `place:` finds the records of a place and of the places within it, without a
@@ -676,6 +756,21 @@ packages/search/src/
   The tree counts it for every level with levels below it, in a second request
   (`countItself`). The tree of the Concepts tab has no such rows: its values are the results,
   and it shows only the levels with levels below them (`ofResults`).
+- **The tree of the Concepts tab starts at the schemes of the thesaurus** (`groups` of the
+  facet; DECISIONS.md, decision 397). A scheme is no concept, and the ways of the index start
+  at a top concept: `conceptScheme` says which schemes a concept is in. So the tree of the ways
+  is built as before, and `groupTree` (`hierarchy/recordTree.ts`) puts each top under the
+  schemes that the top itself is in, which `getTreeGroups` (`elasticsearch/treeGroups.server.ts`)
+  reads once an hour: the tops from the ways of one level, their schemes from their records. A
+  scheme has the number of results that are in it, from a second aggregation of the same
+  request; a scheme with one top in the index as a whole has what is below that top right
+  below itself. The value of a scheme is its id, that of a level below it the scheme before the
+  way (`scheme|top|…`), so that a top in two schemes is two rows, ticked together as a record
+  with two ways to it is. The filter (`toGroupedTreeQuery`, `hierarchy/pathQueries.ts`) needs no
+  list of the schemes: it asks for the value and for the value without its first level as ways,
+  of which one finds nothing, and for a value of one level also as a scheme. So a way without a
+  scheme, a value of the filter "Broader concept" that this tree took the place of, is found
+  too; the url reads the key of that filter as this one (`formerKeys`, `url/searchUrlParams.ts`).
 - **The first level of such a tree is a list**, as a `terms` facet is: the persons name 8,458
   places at the first level. The server searches the whole tree for the text of the search
   field (`listTree`), and gives the items with a selected value in them and then the hundred
@@ -713,7 +808,7 @@ packages/search/src/
   `Batavia,Ceylon`. `utils/wildcards.ts` reads a wildcard pattern for both (`rewriteWildcards`).
   A result shows each settlement of its document as a tag of its own (`toDocumentResult`).
 - **The settlements are on the globe of the Documents tab**, each as large as its number of
-  documents. The index has their names, not their places: `places/settlementPlaces.ts` reads the
+  documents, as the places of every other tab are as large as their number of results. The index has their names, not their places: `places/settlementPlaces.ts` reads the
   place of each from `data/settlementPlaces.json`, which `settlements:build`
   (`places/build/settlements.ts`) makes from the records of the documents. `WorldMap` of
   `@globalise/map` takes a radius per place for it (`placeRadius` as a function). The pointer and
@@ -722,10 +817,20 @@ packages/search/src/
 - **The globe** (`ResultsGlobe.tsx`) is the last of the facets of a tab whose definition has
   `globe`, the key of its place facet. `resultPoints.server.ts` counts the places of the results as
   the facet does, and `locateValues` gives each its coordinates: of its record, or of GeoNames.
+  A dot is sized by the number of results of its place (`toSizedRadius`): its area is as many
+  times that of the smallest dot as the place has results, where that fits in 16 pixels, and
+  else its share of the place with the most.
   Of a tree every level is a place, so a dot is a place with the places within it, and a place
-  with two ways to it is one dot. `@globalise/map` draws them. A click sets the facet to that
-  place, so the chip and the url are those of the facet. The Places tab has a facet for it that
-  is not listed (`hidden`): the places themselves. The globe
+  with two ways to it is one dot. `@globalise/map` draws them. **The globe is the place facet as
+  a map** (decision 427): a click adds the place of a dot to what is selected in the facet, or
+  takes it out when it was selected (`places/globeSelection.ts`), so the chips and the url are
+  those of the facet. Two selected places are alternatives, as two ticks are. The dots are the
+  places of the results with every filter, the selected places too (decision 428): the globe
+  says where the results are, and is asked for and turned again after a click on it. The
+  selected dots are white with a dark ring
+  (`isPlaceSelected` of `WorldMap`, drawn by `selectPlaces` of `drawMap` on the globe as it is
+  turned and zoomed; a change of the places starts the globe anew). The Places tab has a facet
+  for it that is not listed (`hidden`): the places themselves. The globe
   is loaded when a tab with one is opened. One finger or the mouse turns it, the wheel zooms
   it, and so do two fingers (`handleDrag.ts` of `@globalise/map`, DECISIONS.md decision 235):
   the drag takes the touches before the zoom behaviour sees them, so it zooms itself and tells
@@ -761,7 +866,7 @@ packages/search/src/
 - **Labels.** The values of the records are ids. `describeValues` gives each value of a list its
   label: a name as it is, a record by `findRecords` (one request for all values of a list, or
   as many as the search server takes them in: see "What the search server takes"; kept for ten
-  minutes), a concept scheme by its record in the thesaurus (kept for a day). A level of
+  minutes), a concept scheme by its record in the thesaurus (`describeSchemes`; kept for a day). A level of
   a tree is described the same way (`describeRecords`), by the id at the end of its way, which
   is the id of its record in its index. A value without a label is not listed; a level without
   one is shown by its id when something below it has a label.
@@ -925,7 +1030,13 @@ packages/search/src/
     `--bar-offset` and `--tabs-offset`.
   - `utils/useTopInView.ts` gives the panel of the filters `--panel-top`: where its place is
     in the view, and no higher than where it sticks. The panel is `--view-height` minus that
-    high at most, so it ends at the end of the screen before it sticks too. It hears of a
+    high at most, so it ends at the end of the screen before it sticks too. The list of the
+    filters in it keeps what was clicked where it is on the screen (`utils/useHeldInPlace.ts`):
+    after a tick or a click on the globe the other filters get other heights, and the list
+    scrolls by as much as the clicked part moved, each time one of its parts changes height,
+    until the list is at rest and no query is fetching, it is scrolled by hand, or ten seconds
+    have passed (decision 418). The list has `overflow-anchor: none`, so that the browser does
+    not anchor it too, and Chromium does what Safari does, which has no scroll anchoring. It hears of a
     change of the bars through an event on the page (`stickyChange`). And `--panel-bottom`:
     how much of the view is under the end of its place. At the end of the results the compact
     footer of the site (upstream #320) comes into view, and the panel gets shorter by that
@@ -984,6 +1095,14 @@ packages/search/src/
   tab is not searched. It gets its text when the search is done; a status that comes onto the
   page with its text in it is often not said. On another page of results the focus goes to the
   top of the list.
+- **Where the keyboard goes on.** What takes the focus under the bar and the tabs comes into
+  view under them: the results, the chips and the variants have a `scroll-margin-top` of
+  `--under-sticky` (Layout.module.css), which is 0 in a view lower than 20rem, where the bar
+  and the tabs do not stick (a page at 400%). When what had the focus is taken off the page
+  (the chip of a filter, "Show fewer"), `utils/useFocusFallback.ts` gives the focus, at the
+  next Tab, to the nearest part around it that is still there, or to the status before the
+  results; a click on the page makes it forget. A result that is opened with Enter is
+  remembered at the key, not at the press that follows (`openedResult/whenOpened.ts`).
 - **The number of results** comes with the page (`track_total_hits`), and gives the last page:
   no further than the 10,000th result, which is as far as Elasticsearch pages.
 - **The snippets of a document** come after the list. The search of the list only says how many
@@ -997,17 +1116,10 @@ packages/search/src/
 - **Loading.** The list is a query (`useQuery`), not a suspense query, so that the page before
   stays while another page or order of the same search loads. A failed page is thrown to
   `RequestErrorBoundary`, which shows "Try again".
-- **The years of a ship** come after the list, as the snippets of a document do. The index has
-  few of the dates of a ship, so a tab with `yearsFromRecords` (the ships) asks `activeYears`
-  (`elasticsearch/activeYears.server.ts`) for the ships of the page: it reads the record of each
-  ship and of each of its voyages from the data of the portal (16 at a time, six seconds for a
-  page, kept for a day; a ship that failed is not tried again for ten minutes), and
-  `indices/records/activeYears.ts` takes the first and the last year of every period in
-  them, but not of their sources. Only a strict name (`ship:…`, `voyage:…`) is made into an
-  address. A ship that could not be read whole is not in the answer. Until the answer is
-  there, and for a ship that is not in it, the row shows the years of the index; the rows keep
-  room for the years, so the list does not move. The order and the Date filter still go by
-  the index.
+- **The years of a record** are the dates of the index (`dateBegin`, `dateEnd`), which the Date
+  filter, `year:` and the order of the list go by: what a row shows is what it is found by.
+  Until 11 December the Ships tab read the years of each ship from its record and the records
+  of its voyages; the index has those dates since 6 December (DECISIONS.md, decision 410).
 - **What the years are** is said above them where the tab has a `datesLabel`: "active" for the
   persons, the ships and the organisations.
 
@@ -1041,8 +1153,8 @@ packages/search/src/
   each retry would start its own time. And it sends them also when the browser says that it is
   offline (`networkMode: 'always'`): it would wait for the network without a word, where a
   request that fails says so. Both are `askedWithinTimeLimit`, which goes in the options of
-  every query that asks with `withinTimeLimit`. A query that can be cancelled (the suggestions, the
-  years of the ships) hands its own signal in, and is not asked again once that is stopped.
+  every query that asks with `withinTimeLimit`. A query that can be cancelled (the suggestions) hands its
+  own signal in, and is not asked again once that is stopped.
 - **What a request can ask for.** Every search request passes `GlobaliseSearchStateSchema`
   (`elastic.server.ts`): a query tree of 200 kB and 200 levels at most, with no part that asks
   the index for every word it has. That is a wildcard of `*` and `?` alone, a regular
@@ -1060,25 +1172,23 @@ packages/search/src/
   other errors, so that the page shows it as it is. The lookups before a search
   (`resolveQuery`), the counts of the suggestions and the hits for the viewer
   have no such limit: they end at the ten seconds of the client and of the page.
-- **What the search server takes.** Since December 2026 the server in front of the index
-  (nginx) answers a request with a body of more than some 10,000 bytes with an error page of
-  its own, within milliseconds, before Elasticsearch sees it (DECISIONS.md, task 22, has the
-  measurements). It took 1 MB before; the cause is on the server, and not ours to repair.
-  `maxRequestBytes` (`requestSize.server.ts`) is that size, of the body as the client zips it.
-  Until the server takes more again, which is when that number changes:
+- **What the search server takes.** The server in front of the index (nginx) answers a request
+  with a body of more than 1 MiB with an error page of its own, within milliseconds, before
+  Elasticsearch sees it. From 9 to 11 December 2026 that was 10,000 bytes (DECISIONS.md, task
+  22 and decision 409). `maxRequestBytes` (`elasticsearch/requestLimit.ts`, a file of its own so
+  that the tests run with a small number) is that size, of the body as the client zips it.
+  Whatever the number is:
   - **A request that names many values is sent in parts.** `toRequestBatches(items, toRequest)`
-    divides the items over requests of 9,000 bytes at most, measured by zipping them: the
-    records of the values of a filter (`findRecords`: the 703 concepts of the statuses are four
-    requests), the counts of the levels of a tree by themselves (`countItself` of
+    divides the items over requests of nine tenths of that size at most, measured by zipping them: the
+    records of the values of a filter (`findRecords`: with the limit of 10,000 bytes the 703 concepts of the statuses
+    were four requests), the counts of the levels of a tree by themselves (`countItself` of
     `recordTreeFacetItems.server.ts`), and the searches of an `_msearch` (`searchTogether`: the
     counts of the tabs and of the suggestions). The parts are sent at once and their answers
     put together, so the callers get what they got from one request.
   - **A request that is still too large is not sent.** `SizedConnection`, the connection of
     the client, fails with `RequestTooLargeError`, whose message is `searchTooLargeMessage`: a
-    message for the user, where the page would otherwise show the HTML of the error page. One
-    search is known to be that large: the top group of the occupations on the Documents tab
-    (some 600 occupations, each searched in the text; an id is 16 bytes however it is zipped).
-    `searchTogether` gives such a search no answer: its tab has "?" as its count, a suggestion
+    message for the user, where the page would otherwise show the HTML of the error page. No
+    search is known to be that large since 11 December. `searchTogether` gives such a search no answer: its tab has "?" as its count, a suggestion
     its number of persons only.
   - **The file is loaded in the browser too**, through the indexes (`indices/index.ts` →
     `resolveQuery.server.ts` → `describeValues.ts` → `findLabels.ts`). So it has nothing of
@@ -1088,11 +1198,10 @@ packages/search/src/
   which shows the message of the error when it is one for the user, and else its own ("This
   search could not be run. …"). The tabs, the snippets of a document and the tree of the + menu
   show `RequestError` or a note themselves (`isError`). A chip says "label not loaded"; the
-  suggestions and the years of a ship are left out, and the page works without them. The viewer
+  suggestions are left out, and the page works without them. The viewer
   shows the document without its hits.
 - **Other limits on the server**: the lookups of a Dutch label (2 s), the text of an inventory
-  number (5 s), the record of a document for its translations, and the records of a page of
-  ships (6 s for all). The spelling variants are asked by the browser (5 s).
+  number (5 s), and the record of a document for its translations. The spelling variants are asked by the browser (5 s).
 - **Not under the limit**: the card of a record (a value of a filter, a pill, a place on the
   globe) reads its record with the query of `@globalise/object-card`, which has no limit; the
   card shows the name and "Loading…" (DECISIONS.md, task 12).
@@ -1179,6 +1288,14 @@ packages/app/src/share/useResolveManifestRoute.ts
   (`locateSnippets`), so a snippet and the viewer agree. For some inventory numbers the database
   counts every scan from 0; `countThroughDocument` places the scans after each other first
   (DECISIONS.md, decision 173).
+- **A scan that two documents share** (decision 429). Where one document ends and the next
+  starts on the same scan, the index has all of the text of that scan in both, so a hit on it
+  is a snippet of both results. With the snippets of a document the server says which of its
+  scans are also in another document (`sharedScans` of `DocumentSnippets`): only its first and
+  its last scan can be, so it asks the index for the documents of the inventory whose name
+  ends on the one or starts on the other (`toNeighbourPatterns`, `toSharedScans` in
+  `indices/documents/sharedScans.ts`; kept for an hour per document). The snippet shows it
+  behind its scan (`Mention.tsx`). Without an answer the snippets come without the note.
 - **The index repeats text.** Where annotations overlap, the text of a document in the index has
   the shared text twice, so a hit after it is further on in the index than in the document, where
   the offset database counts. `findTextRanges` corrects that: `fitLines` checks whether the
@@ -1223,6 +1340,10 @@ packages/search/src/openedResult/
   OpenedResultProvider.tsx  reads it when the page opens (around `Layout`, in Search.tsx)
   useOpenedResult.ts        `useRememberOpened` (a link is followed), `useOpenedResult` (is it
                             this document?) and `useShowOpened` (bring its link into view)
+  whenOpened.ts             the press and the Enter key that follow a link, for what remembers it
+  BackToSearchResults.tsx   the button for the bottom bar of the viewer
+  ViewerSkipLinks.tsx       the first stops of Tab in the viewer: the same way back, and to the
+                            scan navigation and the next search hit of its bottom bar
 ```
 
 - **What is remembered.** Following a snippet of a document or the title of a result writes one
@@ -1256,8 +1377,28 @@ packages/search/src/openedResult/
   search that a result was opened from last in this tab of the browser, for a "back to the
   results" link. A link to that address, the back button and a reload all come back the same
   way. Exploring from the result (other scans, an object card, another inventory number)
-  writes nothing, so the link keeps leading to the result that was opened in the list. Neither
-  the viewer nor the cards have that link yet: it is the dev team's (decisions 337 and 339).
+  writes nothing, so the link keeps leading to the result that was opened in the list. The
+  object cards don't have that link yet (decisions 337 and 339).
+- **The button in the viewer** (task 28; decision 399). The viewer has a place at the start of
+  its bottom bar for what leads back (`bottomStart` of `ManifestViewer`, next to `topLeft` and
+  `share`), and a button for it: `ManifestBackButton` (`packages/manifest/src/layout`), an arrow
+  with a label and a divider, in the button and the styles of the bar; on a phone the arrow
+  alone. The viewer knows nothing of the search: `@globalise/search` depends on the viewer, not
+  the other way round. `BackToSearchResults` (`openedResult/`) fills the place: it reads the
+  address with `useOpenedSearchHref` (the session storage, so nothing on the server and the
+  address once the page is in the browser), shows nothing without one, and goes there with the
+  router (`navigate({ href })`), without loading the page anew. `ManifestPage` of the app hands
+  it to the viewer, as one element for every render: the viewer keeps its parts while its page
+  changes.
+- **The link at the start of the viewer** (decision 418). The bottom bar is the last part of the
+  viewer, and Tab going forward does not get there: a tag in the sidebar or the first tagged
+  word of the scan opens a card, and after the last link of the card the focus is lost (the
+  viewer's). `ViewerSkipLinks` has the first stops of Tab in the viewer, each seen only while
+  it has the focus, as a link that skips to the content of a page; `ManifestPage` puts it
+  before the viewer. "Back to search results" is the same way back; "Skip to the scan
+  navigation" and "Skip to the next search hit" (decision 426) give the focus to that control
+  of the bottom bar, which they find by the name that the viewer gives it (`aria-label`): a
+  name that changes there has to change here, and `openedResult.e2e.ts` says so.
 - A browser that refuses the session storage remembers nothing, and the page opens at its top.
 
 ## What is used from other packages
@@ -1315,7 +1456,8 @@ packages/search/src/queryLog/
   column when it is opened (`addMissingColumns` in `logWriter.server.ts`).
 - **Where.** `SEARCH_LOG_DB` is the path of the database; without it, nothing is logged, as in
   development and the tests. The server opens it at the first search, and creates the table
-  `search_queries` (`id`, `time` in UTC to the minute, `query`, `tab`, `results`, `filtered`). In
+  `search_queries` (`id`, `time` in UTC to the hour, written as its start: `2026-12-08T22:00`;
+  to the minute until 12 December 2026, decision 421; `query`, `tab`, `results`, `filtered`). In
   `docker-compose.yaml` it is `/logs/search-log.db`, on the volume `./logs`, which the user of
   the app (uid 1001 in the container) must be able to write to. When the database can't be
   opened, the server says so and the search goes on without a log; the process tries again at
@@ -1392,7 +1534,8 @@ packages/search/src/queryLog/
 packages/app/src/server.ts  sends /api/mcp-log to it, before the router
 ```
 
-- **What.** Per call: `time` (UTC, to the minute, as the MCP made the call), `tool`,
+- **What.** Per call: `time` (UTC; the MCP gives it to the minute, the log keeps its hour, as the
+  query log does), `tool`,
   `arguments` (the JSON the assistant sent, cut to 1,000 characters), `results` (the number of
   documents, persons or records for the tools that count; null for the others; 10000 from
   `search_documents` means 10,000 or more), `error` (0 or 1), `ms`, and `version` of the MCP.
@@ -1436,7 +1579,9 @@ packages/app/src/server.ts  sends /api/mcp-log to it, before the router
   they mark. They are skipped in `pnpm test`; run them with
   `LIVE_INDEX=true pnpm vitest run packages/search/src/indices/documents/documentsQuery.live.spec.ts`.
   `suggestions/suggestions.live.spec.ts` does the same for the suggestions. The first also
-  checks that every example of the + menu finds documents.
+  checks that every example of the + menu finds documents, and that a picked place and person
+  find exactly the documents with their link. `manual.live.spec.ts` counts the example queries
+  of MANUAL.md, and writes the numbers there with `UPDATE_MANUAL=true`: for a new index.
 - **End-to-end tests** (Playwright, `packages/e2e/src/*.e2e.ts`): run with
   `pnpm --filter @globalise/e2e exec playwright test` against the live index. The config starts the
   app at `http://localhost:5173` (`E2E_URL`) unless it already runs.
@@ -1469,7 +1614,14 @@ packages/app/src/server.ts  sends /api/mcp-log to it, before the router
   - `queryBuilder`: the + menu of task 9: what it lists, the second level of a thing with its
     fields, ways and tree, what an item writes at the cursor and around a selection, the
     suggestions that follow, a query built by clicking, the examples, the search guide, the
-    keyboard, a phone-width screen.
+    keyboard, a phone-width screen. `queryBuilderPage.ts` has what both files find the menu by.
+  - `queryBuilderFinds`: everything that the + menu offers finds something (task 26). The
+    example of every item and of every field of a thing, every way to search a mention, every
+    event class under each category, the kinds of concepts with the concepts right below them,
+    and the tree of every field that has one: each is clicked and searched, and has to list a
+    result. A page is opened with a phrase that finds nothing first, so that a result is one of
+    what the menu wrote. The items are read from the menu; the tests run side by side and take
+    about three minutes.
   - `queryReading`: the line of task 10: the sentence under the bar, what it follows (the typing,
     the + menu, the back button), no line for an error or on another tab, the page that stays
     where it is, the description of the bar, a phone-width screen.
@@ -1484,13 +1636,21 @@ packages/app/src/server.ts  sends /api/mcp-log to it, before the router
     buttons.
   - `workedExamples`: the worked examples of glob-portal-infomodel#122 (section 4), one test
     each, from the query in the bar to what it opens on.
+  - `searchLogic`: task 12, second run: what is offered is what is searched. A picked record
+    finds as many documents as its suggestion says and no more than its object card lists
+    references, by name is another search, a polity by its links, a concept with what is
+    below it, the largest group as one search, the spelling variants in the line under the
+    bar, and the lines for a place without a record and a pill of no field.
   - `requests`: task 12: a request without an answer is stopped after ten seconds with a message
     and "Try again" (the results, the filters, the tabs, the snippets, the viewer), a request
     that fails once is sent again by the page, and one that keeps failing says so in seconds.
     These tests let the requests hang or fail in the browser; four of them wait the ten seconds.
   - `accessibility`: the Lighthouse accessibility score of `/search?q=batavia` (90 or more, for
     a desktop and for a phone), and the names of the bars of the date histogram. Lighthouse is
-    run with `pnpm dlx` at a fixed version: the first run downloads it.
+    run with `pnpm dlx` at a fixed version: the first run downloads it. And the search with the
+    keyboard alone, which Lighthouse does not see: where the focus goes and whether it is in
+    view (under the bars, on a phone, at 320 by 256), the pages, the slider, the tooltip of a
+    tab, the + menu while it is folded.
   - `phone`: the way through the search on a phone of 390 px, by touch: the bar, the tabs, the
     filters in their panel, a document in the viewer; and the globe of the filters with two
     fingers (touches sent through the DevTools protocol of Chromium). And the panel of the
@@ -1514,10 +1674,16 @@ the MCP log `MCP_LOG_DB=<path>`.
 
 ## Status
 
-Tasks 1 to 12 of [TASKS.md](TASKS.md) are done; each has its section above. What is known and
-left is in [DECISIONS.md](DECISIONS.md), under "Known, and left" of each task, and for users in
-[MANUAL.md](MANUAL.md), "What the search does not do yet". What waits for the search index: the
-dates of the ships, and the ways to the occupations of a document. The object indexes have their
-hierarchies since 6 December 2026 (DECISIONS.md, "The new object indexes"). The documents index is
-the one of 9 December 2026, with the translations and the document types (DECISIONS.md, "Task 24");
-a next version is announced, and `documentsIndex` in `fields/tabs.ts` is the name to change for it.
+Tasks 1 to 28 of [TASKS.md](TASKS.md) and the pull requests after them are done; task 12, the
+hardening, was run a second time on 11 December 2026 on all of it together (DECISIONS.md, "Task
+12, second run"). What is known and left is in [DECISIONS.md](DECISIONS.md), under "Known, and
+left" of each task and in decision 412 for what the index does not have, and for users in
+[MANUAL.md](MANUAL.md), "What the search does not do yet".
+
+The documents index is the one of 10 December 2026 (`documentsIndex` in `fields/tabs.ts`), which
+its makers call final: class tokens and links per word, the event ontology, translations,
+languages. It is complete since 12 December (337,872 documents): the numbers of MANUAL.md,
+`settlementPlaces.json` and the end-to-end tests are those of the complete index (DECISIONS.md,
+decision 416). The alias `documents` is still on an earlier index: when it moves,
+`documentsIndex` is the one name to change. The object indexes have their hierarchies since 6
+December 2026, and the dates of the ships since then too.

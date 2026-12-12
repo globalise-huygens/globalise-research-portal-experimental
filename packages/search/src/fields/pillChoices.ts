@@ -28,9 +28,23 @@ export type PillChoices = {
   any?: PillChoice;
 };
 
-/** How a search for everything of a field with a text in its name is called: in the suggestions, and in the card of a pill */
-export function toNameContainsLabel(field: FieldDefinition, text: string): string {
+/** How a search by name for the whole words of a label is called, in the card of a pill: `person:"Jan Coen"` */
+function toNameContainsLabel(field: FieldDefinition, text: string): string {
   return `Any ${field.label.toLowerCase()} whose name contains “${text}”`;
+}
+
+/**
+ * A search by name for what is typed so far, in the suggestions: its label, and the query that
+ * does what the label says. A word that is still being typed is the start of a word of a name
+ * (`person:swaard*` finds Swaardecroon; `person:swaard` is the whole word alone). None for more
+ * than one word.
+ */
+export function toNameSearch(field: FieldDefinition, typed: string): { label: string; text: string } | undefined {
+  // More words, of which the last is still being typed, are no whole words yet: as a phrase
+  // they would find nothing (`person:"hendrick swaa"`)
+  return /^[\p{L}\p{N}]+$/u.test(typed)
+    ? { label: `Any ${field.label.toLowerCase()} whose name has a word starting with “${typed}”`, text: `${field.name}:${typed}*` }
+    : undefined;
 }
 
 export function toPillChoices({ type, id, label }: EntityToken, { isValue = false } = {}): PillChoices {
@@ -49,7 +63,7 @@ export function toPillChoices({ type, id, label }: EntityToken, { isValue = fals
     ...(takesName(field) && !isValue && {
       any: {
         label: toNameContainsLabel(field, label),
-        explanation: `Every ${noun} with these words in the name, not only this one.`,
+        explanation: explainByName(field, noun),
         text: toFieldText(field.name, label),
       },
     }),
@@ -94,13 +108,47 @@ export function isValueOfField(before: string): boolean {
   return before.endsWith(':');
 }
 
+// What the pill itself finds: a search by identity, as the documents search it. For a person, a
+// place and a ship that is the mentions that their object card lists too. The text does not name
+// that card: too much of a term of the portal (Lodewijk, 12 December)
 function explainSpecific(field: FieldDefinition): string {
-  switch (field.suggest?.from) {
-    case 'records':
-      return 'Only this record, however it is written in a text.';
-    case 'concepts':
-      return 'This concept, and every concept below it.';
+  const search = field.search.documents;
+  const onOtherTabs = Object.values(field.search).some((other) => other.by === 'record' && 'within' in other && other.within)
+    ? ' On the other tabs: with the places within it.'
+    : '';
+  switch (search?.by) {
+    case 'mention':
+      if (search.linkedInClasses) {
+        return 'Only this record. In the documents: the words derived from its name that are linked to it.';
+      }
+      // The index links few mentions of an organisation: far fewer than its object card lists
+      return search.link === 'group'
+        ? 'Only this record. In the documents: the few mentions that are linked to it; most mentions of an organisation are not. For its name, use the other way.'
+        : `Only this record. In the documents: the mentions that are linked to it, in any spelling.${onOtherTabs}`;
+    case 'link':
+      return 'Only this record. In the documents: the mentions that are linked to it.';
+    case 'concept':
+      return search.inText
+        ? 'This concept and every concept below it. In the documents: the mentions that are linked to them.'
+        : 'This type and every type below it: the documents of such a type.';
     default:
-      return 'Only what was picked.';
+      return field.suggest?.from === 'records' ? 'Only this record.' : 'Only what was picked.';
+  }
+}
+
+// What the field with the label as its value finds: a search by name, as the documents search it
+function explainByName(field: FieldDefinition, noun: string): string {
+  const search = field.search.documents;
+  switch (search?.by) {
+    case 'mention':
+      return `By name. In the documents: these words inside a tagged ${noun}, linked to a record or not.`;
+    case 'link':
+      return `Every ${noun} with this name. In the documents: the mentions that are linked to one of them.`;
+    case 'concept':
+      return search.classes
+        ? `By name. In the documents: these words inside a tagged ${noun}, and every ${noun} with this label.`
+        : `Every ${noun} with this label, and every concept below it.`;
+    default:
+      return `Every ${noun} with these words in the name, not only this one.`;
   }
 }

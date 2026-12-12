@@ -15,7 +15,12 @@ export type MapInteraction<P extends GeoJsonProperties = GeoJsonProperties> = {
   rotateTo: ([lon, lat]: [number, number]) => void;
   overPlace: (e: MouseEvent) => Feature<Point, P> | null;
   overVoyage: (e: MouseEvent) => Feature<LineString, P> | null;
+  // Draws the places that are selected now as such, on the globe as it is
+  selectPlaces: (isPlaceSelected?: (place: Feature<Point, P>) => boolean) => void;
 };
+
+// The radius of the dot of a selected place, at least: as far as a small dot takes the pointer
+const smallestSelected = 5;
 
 // @ts-expect-error Typing is correct
 const ftLand110m = feature(land110m, land110m.objects.land);
@@ -28,7 +33,10 @@ export default function drawMap<P extends GeoJsonProperties = GeoJsonProperties>
   voyages?: FeatureCollection<LineString, P>,
   // The radius of the dot of a place, in pixels, or of each place by itself
   placeRadius: number | ((place: Feature<Point, P>) => number) = 5,
+  // Which places are selected: their dots are drawn white with a dark ring, on top of the others
+  isPlaceSelected?: (place: Feature<Point, P>) => boolean,
 ): MapInteraction<P> {
+  let isSelected = isPlaceSelected;
   const radiusOf = (place: Feature<Point, P>) => (typeof placeRadius === 'function' ? placeRadius(place) : placeRadius);
   // With a size of their own the largest dots are drawn first, so that a small one is not under a large one
   const sizedPlaces = typeof placeRadius === 'function' && places
@@ -82,6 +90,33 @@ export default function drawMap<P extends GeoJsonProperties = GeoJsonProperties>
       context.setLineDash([5, 3]);
       context.stroke();
     }
+
+    // What is selected, last and so on top: white, as what is selected in the portal, with a dark
+    // ring that shows on the sea and a light one around it that shows on the land. No smaller
+    // than a dot that is easy to find
+    if (places && isSelected) {
+      context.setLineDash([]);
+      for (const place of places.features.filter(isSelected)) {
+        const radius = Math.max(radiusOf(place), smallestSelected);
+        context.beginPath();
+        path.pointRadius(radius + 2)(place);
+        context.fillStyle = '#fff';
+        context.fill();
+        context.beginPath();
+        path.pointRadius(radius)(place);
+        context.lineWidth = 2;
+        context.strokeStyle = '#000';
+        context.stroke();
+      }
+      context.lineWidth = 1;
+      path.pointRadius(typeof placeRadius === 'function' ? 5 : placeRadius);
+    }
+  }
+
+  // Another selection is drawn on the globe as it is turned and zoomed: nothing else changes
+  function selectPlaces(isNowSelected?: (place: Feature<Point, P>) => boolean) {
+    isSelected = isNowSelected;
+    renderAutoScale();
   }
 
   function determineLandScale() {
@@ -90,6 +125,12 @@ export default function drawMap<P extends GeoJsonProperties = GeoJsonProperties>
   }
 
   function rotateTo([lon, lat]: [number, number]) {
+    // Without the turn for who asked for less motion: the globe is there at once
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      projection.rotate([-lon, -lat]);
+      renderLowScale();
+      return;
+    }
     transition()
       .duration(1000 * (projection.scale() / scale))
       .tween('rotate', () => {
@@ -200,5 +241,5 @@ export default function drawMap<P extends GeoJsonProperties = GeoJsonProperties>
     .call(renderAutoScale)
     .node();
 
-  return { rotateTo, overPlace, overVoyage };
+  return { rotateTo, overPlace, overVoyage, selectPlaces };
 }

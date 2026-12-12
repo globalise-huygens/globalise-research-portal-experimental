@@ -4,18 +4,19 @@ import type {
   AggregationsFiltersAggregate, AggregationsFiltersBucket, AggregationsStringTermsAggregate, AggregationsStringTermsBucket,
 } from '@elastic/elasticsearch/lib/api/types';
 import elastic from './client.server';
-import { describeRecords } from './describeValues';
+import { describeRecords, describeSchemes } from './describeValues';
 import {
   validateFacets, getSearchQuery, GlobaliseSearchStateSchema, maxFacetValueLength, maxFacetValues,
 } from './elastic.server';
 import type { FacetItemList } from './facetItems';
 import { toRequestBatches } from './requestSize.server';
-import { searchTimeout, toTimeoutMessage } from './searchMessages';
+import { failIfNotWhole, searchTimeout, toTimeoutMessage } from './searchMessages';
 import { findFacet, type RecordTreeFacet } from '../fields/facets';
 import { itselfQuery, maxLevels } from '../hierarchy/pathQueries';
 import { toLastLevel, toParentPath, toTreeLevel } from '../hierarchy/paths';
-import { buildRecordTree, listTree, withSelected } from '../hierarchy/recordTree';
+import { buildRecordTree, groupTree, listTree, toWays, withSelected } from '../hierarchy/recordTree';
 import { indexKeys, indices } from '../indices';
+import { getTreeGroups } from './treeGroups.server';
 
 const RecordTreeFacetItemsRequestSchema = GlobaliseSearchStateSchema.extend({
   index: z.enum(indexKeys),
@@ -50,25 +51,43 @@ const recordTreeFacetItems = createServerFn({ method: 'POST' })
     };
     const stopped = () => new Error(toTimeoutMessage(data.query));
 
-    // The index has every start of a way as a value of the field: the levels, each with what is at or below it
-    const found = await elastic.search({ ...search, aggs: { levels: { terms: { field: facet.field, size: maxLevels } } } });
+    // The index has every start of a way as a value of the field: the levels, each with what is at
+    // or below it. And for a tree with groups, the groups of the results
+    const [found, groups] = await Promise.all([
+      elastic.search({
+        ...search,
+        aggs: {
+          levels: { terms: { field: facet.field, size: maxLevels } },
+          ...(facet.groups && { groups: { terms: { field: facet.groups.field, size: maxLevels } } }),
+        },
+      }),
+      facet.groups ? getTreeGroups(elastic, index.esIndex, facet) : undefined,
+    ]);
     if (found.timed_out) {
       throw stopped();
     }
-    const buckets = (found.aggregations?.levels as AggregationsStringTermsAggregate).buckets as AggregationsStringTermsBucket[];
-    const ofSearch = new Map(buckets.map((bucket) => [bucket.key as string, bucket.doc_count]));
-    const counted = withSelected(ofSearch, selected);
+    failIfNotWhole(found);
+    const toCounts = (name: string) => new Map(((found.aggregations?.[name] as AggregationsStringTermsAggregate | undefined)?.buckets as AggregationsStringTermsBucket[] | undefined ?? [])
+      .map((bucket) => [bucket.key as string, bucket.doc_count]));
+    const ofSearch = toCounts('levels');
+    // A ticked group stays listed without results, as a ticked level does
+    const ofGroups = toCounts('groups');
+    const knownGroups = new Set([...ofGroups.keys(), ...[...groups?.groupsOf.values() ?? []].flat()]);
+    selected.filter((value) => knownGroups.has(value)).forEach((group) => ofGroups.set(group, ofGroups.get(group) ?? 0));
+    const counted = withSelected(ofSearch, groups ? toWays(selected, (level) => knownGroups.has(level)) : selected);
 
     // The concepts themselves are the results, and not in the tree: only the levels above them are
     // shown, and such a level has no row for itself
     const shown = facet.ofResults ? toParents(counted.keys()) : [...counted.keys()];
     const ofIndex = shown.filter((path) => ofSearch.has(path)).map(toLastLevel);
     const asked = shown.filter((path) => !ofSearch.has(path)).map(toLastLevel);
-    const [own, describe] = await Promise.all([
+    const [own, describe, describeGroup] = await Promise.all([
       facet.ofResults ? undefined : countItself(search, facet.field, ofSearch, selected, stopped),
       describeRecords(elastic, facet.pill, [...new Set(ofIndex)], asked),
+      groups ? describeSchemes([...ofGroups.keys()]) : undefined,
     ]);
-    return listTree(buildRecordTree(counted, { describe, own, onlyParents: facet.ofResults }), { text: data.text, selected });
+    const tree = buildRecordTree(counted, { describe, own, onlyParents: facet.ofResults });
+    return listTree(groups && describeGroup ? groupTree(tree, groups, ofGroups, describeGroup) : tree, { text: data.text, selected });
   });
 
 // The levels with levels below them, by their ways
@@ -96,6 +115,7 @@ async function countItself(
     if (answer.timed_out) {
       throw stopped();
     }
+    failIfNotWhole(answer);
     const itself = (answer.aggregations?.itself as AggregationsFiltersAggregate).buckets as Record<string, AggregationsFiltersBucket>;
     return Object.entries(itself).flatMap(([path, bucket]) => (bucket.doc_count > 0 ? [[path, bucket.doc_count] as const] : []));
   })]);

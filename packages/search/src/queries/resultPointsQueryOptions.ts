@@ -4,7 +4,10 @@ import type { GlobaliseSearchState } from '../utils/getSearchState';
 import type { IndexKey } from '../indices';
 import { askedWithinTimeLimit, withinTimeLimit } from './withinTimeLimit';
 
-/** The places of the results of a search on a tab, for the globe */
+/**
+ * The places of the results of a search on a tab, for the globe: with every filter of the list,
+ * the places that are selected on the globe itself too. The globe says where the results are.
+ */
 export default function resultPointsQueryOptions(index: IndexKey, state: GlobaliseSearchState) {
   return queryOptions({
     queryKey: [...resultPointsQueryKey(index), state.query, state.facets, state.queryExpansions],

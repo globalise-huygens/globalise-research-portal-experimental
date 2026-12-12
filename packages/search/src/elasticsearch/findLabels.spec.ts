@@ -4,6 +4,9 @@ import type { Client } from '@elastic/elasticsearch';
 import findLabels, { findRecords } from './findLabels';
 import { maxRequestBytes, toRequestBytes } from './requestSize.server';
 
+// The limit of 9 December, so that a request of a test is soon too large (requestLimit.ts)
+vi.mock('./requestLimit', () => ({ maxRequestBytes: 10_000 }));
+
 const uri = (id: string) => `https://id.globalise.nl/hdl:20.500.14722/${id}`;
 
 // The search for the records of values: the first part of its query has their ids
