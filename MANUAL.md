@@ -5,10 +5,9 @@ with examples, and to everything on the page that helps you write a query and re
 
 Status: complete for the tasks of [TASKS.md](TASKS.md), and checked against the code on 11
 December 2026 (task 12, second run). The search runs on the documents index of 10 December 2026
-(`annotated-documents.2026.12.10`), which was still being filled then: the numbers of results
-under "Query language" are those of the index of 9 December, without spelling variants unless
-it says otherwise, and "–" where the new index tags in another way; the numbers in the other
-sections are older still, unless a date says otherwise. A test
+(`annotated-documents.2026.12.10`, 337,872 documents): the numbers of results under "Query
+language" were counted on it on 12 December, without spelling variants unless it says
+otherwise; the numbers in the other sections are older, unless a date says otherwise. A test
 (`packages/search/src/manual.spec.ts`) checks that every example under "Query language" is still
 read as this manual says. The search guide of the portal (the content page "Searching",
 glob-portal-infomodel#124) is made from this file.
@@ -97,12 +96,10 @@ Three things to remember:
 
 ## Query language
 
-Each query below was run against the live index on 9 December 2026 (the documents index of that
-day, `annotated-documents.2026.12.09`), with the number of documents it found, without spelling variants (with them a plain word finds more). The search now reads the index of 10 December 2026
-(`annotated-documents.2026.12.10`), which was still being filled when this was written: the
-numbers of the queries on words and on the document as a whole are those of 9 December, and a
-query on what is tagged, which that index tags in another way, has "–" until the new index is
-complete and it is counted again. One command counts them all and writes the numbers here:
+Each query below was run against the live index on 12 December 2026 (the documents index of 10
+December, `annotated-documents.2026.12.10`), with the number of documents it found, without
+spelling variants (with them a plain word finds more). One command counts them all and writes
+the numbers here, for a new index:
 `LIVE_INDEX=true UPDATE_MANUAL=true pnpm exec vitest run packages/search/src/manual.live.spec.ts`. How a query is read is
 tested in `packages/search/src/fields/queryLanguage.spec.ts`; how it is turned into an Elasticsearch
 query is in `packages/search/src/indices/documents/compileQuery.server.ts`, with the query for each
@@ -121,15 +118,15 @@ tested in `packages/search/src/manual.spec.ts`.
 | `paard OR ezel` | one of the words, or both | 6,703 |
 | `paard NOT zadel` | *paard* but not *zadel* | 6,151 |
 | `(paard OR ezel) zadel` | *zadel*, and *paard* or *ezel* | 380 |
-| `paar*` | words that start with *paar* | 39,690 |
-| `*paard*` | words with *paard* in them, anywhere | 29,980 |
+| `paar*` | words that start with *paar* | 39,694 |
+| `*paard*` | words with *paard* in them, anywhere | 29,981 |
 | `p?ard` | `?` is one letter: *paard*, *peard*, … | 6,547 |
 | `paerd~1` | words that differ one letter from *paerd*. `~2` is two letters, and the most | 13,587 |
 | `gouverneur-generaal` | the parts of a word with a hyphen next to each other, as `"gouverneur generaal"` | 67,223 |
 | `"paard zadel"~5` | the phrase, loosely: the words may be up to 5 positions out of place, so also in another order | 54 |
 | `(paard zadel)~5` | both words at most 5 words apart, in any order | 66 |
 | `(paard OR paerd zadel)~5` | *paard* or *paerd* at most 5 words from *zadel* | 80 |
-| `/paa?rd(en)?/` | words that match a regular expression | 20,395 |
+| `/paa?rd(en)?/` | words that match a regular expression | 20,396 |
 | `paard^2 zadel` | both words; *paard* counts twice as much for the order by relevance. The number behind `^` can be any number, also `^0.5` | 373 |
 
 - **How the operators bind**, from tight to loose: `NOT`, `NOT IN`, `AND`, `OR`, and then the space
@@ -154,33 +151,33 @@ don't care about capitals. A value in brackets is each of its parts: `settlement
 
 | Query | Finds documents with | Found |
 | --- | --- | --- |
-| `place:batavia` | *batavia* tagged as the name of a place | – |
-| `person:"Hendrick Swaardecroon"` | this name tagged as the name of a person | – |
-| `ship:mijdrecht` | *mijdrecht* tagged as the name of a ship | – |
-| `profession:koopman` | the occupation *koopman* or a narrower one (*opperkoopman*, …), and the word *koopman* tagged as an occupation | – |
-| `profession:"Military occupations"` | any military occupation | – |
-| `status:slaaf` · `identity:moor` · `attribute:weduwe` | this status, this ethno-religious appellation, this other attribute of a person | – |
-| `commodity:nagelen` · `shiptype:jacht` · `document:instructie` | this commodity, this type of ship, a document of this kind that the text mentions, each with what is below it in the thesaurus | – |
-| `concept:koopman` | a word that is linked to a thesaurus concept with this label, or to a narrower one | – |
-| `event:Arriving` | an arrival. The event classes are listed below | – |
-| `event:"Possession, trade, finances"` | any event of this category | – |
-| `polity:Mataram` | a word that is linked to a polity with this name (see below) | – |
-| `origin:javaan` · `origin:*chine*` · `origin:*` | a word that is derived from the name of a place: *Javaan*, *Chineesen*, *boeginees* (see below) | – |
-| `place:*` · `ship:*` · `event:*` | any tagged place name, ship name, event. Also `person:*`, `organisation:*`, `profession:*`, `commodity:*` and the other fields of what is tagged | – |
-| `(place:Batavia event:Arriving)~5 year:1680-1690` | Batavia as a place within 5 words of an arrival, in a document of those years | – |
-| `(profession:koopman place:Batavia)~5` | a merchant within 5 words of Batavia | – |
-| `batavia NOT IN place` | *batavia* where it is not tagged as the name of a place. Also `NOT IN place:*` | – |
+| `place:batavia` | *batavia* tagged as the name of a place | 185,018 |
+| `person:"Hendrick Swaardecroon"` | this name tagged as the name of a person | 132 |
+| `ship:mijdrecht` | *mijdrecht* tagged as the name of a ship | 63 |
+| `profession:koopman` | the occupation *koopman* or a narrower one (*opperkoopman*, …), and the word *koopman* tagged as an occupation | 154,965 |
+| `profession:"Military occupations"` | any military occupation | 207,278 |
+| `status:slaaf` · `identity:moor` · `attribute:weduwe` | this status, this ethno-religious appellation, this other attribute of a person | 55,658 · 45,463 · 10,533 |
+| `commodity:nagelen` · `shiptype:jacht` · `document:instructie` | this commodity, this type of ship, a document of this kind that the text mentions, each with what is below it in the thesaurus | 29,660 · 47,213 · 21,755 |
+| `concept:koopman` | a word that is linked to a thesaurus concept with this label, or to a narrower one | 154,960 |
+| `event:Arriving` | an arrival. The event classes are listed below | 218,760 |
+| `event:"Possession, trade, finances"` | any event of this category | 301,106 |
+| `polity:Mataram` | a word that is linked to a polity with this name (see below) | 1,081 |
+| `origin:javaan` · `origin:*chine*` · `origin:*` | a word that is derived from the name of a place: *Javaan*, *Chineesen*, *boeginees* (see below) | 5,667 · 50,553 · 264,389 |
+| `place:*` · `ship:*` · `event:*` | any tagged place name, ship name, event. Also `person:*`, `organisation:*`, `profession:*`, `commodity:*` and the other fields of what is tagged | 330,035 · 223,163 · 324,833 |
+| `(place:Batavia event:Arriving)~5 year:1680-1690` | Batavia as a place within 5 words of an arrival, in a document of those years | 2,978 |
+| `(profession:koopman place:Batavia)~5` | a merchant within 5 words of Batavia | 7,105 |
+| `batavia NOT IN place` | *batavia* where it is not tagged as the name of a place. Also `NOT IN place:*` | 16,546 |
 | `title:missive` | *missive* in the title of the document | 55,812 |
 | `year:1680` · `year:1680-1690` | a document whose dates overlap the year or years | 1,105 · 22,863 |
-| `settlement:Ternate slav*` | a document from Ternate with a word that starts with *slav* | 2,301 |
-| `doctype:letter` | a letter, or a type of letter below it in the thesaurus. 292,250 of the 337,830 documents have a document type | 181,542 |
-| `inventory:1053` · `archive:"kamer zeeland"` | a document of this inventory, or with these words in the description of its archive | 305 · 142,406 |
-| `settlement:*` · `doctype:*` | a document that has a settlement, a document type | 226,263 · 292,250 |
+| `settlement:Ternate slav*` | a document from Ternate with a word that starts with *slav* | 2,314 |
+| `doctype:letter` | a letter, or a type of letter below it in the thesaurus. 292,284 of the 337,872 documents have a document type | 181,574 |
+| `inventory:1053` · `archive:"kamer zeeland"` | a document of this inventory, or with these words in the description of its archive | 305 · 142,448 |
+| `settlement:*` · `doctype:*` | a document that has a settlement, a document type | 226,263 · 292,284 |
 | `language:French` · `language:fra` | a document in French: by the English name of the language or by its code | 1,700 · 1,700 |
 | `language:French NOT language:Dutch` | a document in French that is not also in Dutch | 102 |
-| `translation:(pepper cloves)` | *pepper* and *cloves* in the English translation of the document (see "Snippets") | 17,387 |
+| `translation:(pepper cloves)` | *pepper* and *cloves* in the English translation of the document (see "Snippets") | 17,388 |
 | `translation:((pepper cloves)~5) place:Batavia` | *pepper* within 5 words of *cloves* in the translation, and Batavia tagged as a place in the original | 2,192 |
-| `translation:*` | a document that has a translation: all but 1,090 | 336,740 |
+| `translation:*` | a document that has a translation: all but 1,090 | 336,782 |
 
 Every field of the query language:
 
@@ -210,7 +207,7 @@ Every field of the query language:
 | `archive:` | | these words in the description of the part of the archive it is in | `archive:"kamer zeeland"` |
 | `inventory:` | `inventoryNumber:` | this inventory number | `inventory:1053` |
 | `settlement:` | | this settlement as the place it was sent from, alone or with another settlement | `settlement:Ternate` |
-| `language:` | | this language, by its English name or its code of three letters (ISO 639-3). 335,654 of the 337,830 documents are Dutch; a document can have more than one language | `language:French` |
+| `language:` | | this language, by its English name or its code of three letters (ISO 639-3). 335,695 of the 337,872 documents are Dutch; a document can have more than one language | `language:French` |
 | `translation:` | | these words in its English translation, between brackets, and `translation:*` for a document that has a translation. The words are searched as written: no spelling variants, and *peppers* is not *pepper*. See "Snippets" for what a result shows | `translation:(pepper cloves)` |
 
 The fields from `person:` to `event:` are about what is tagged in the text, so they can be inside
@@ -330,10 +327,10 @@ These still work, so old links keep working.
 | Query | The same as | Found |
 | --- | --- | --- |
 | `near(paard, zadel, 5)` | `(paard zadel)~5`. Takes more than two terms | 66 |
-| `containing(type:person, adriaan)` | *adriaan* inside anything that is tagged of a person: a name, an occupation, an attribute | – |
-| `notcontaining(type:place, batavia)` | *batavia* outside a place name and a word that is derived from one | – |
-| `type:place` | any word of a place: `place:*` and `origin:*` together. Also `type:person`, `type:arriving`, … | – |
-| `placeId:GLOB2_894` | The words that are linked to the place with this id: what a place that you pick from the suggestions finds | – |
+| `containing(type:person, adriaan)` | *adriaan* inside anything that is tagged of a person: a name, an occupation, an attribute | 36,639 |
+| `notcontaining(type:place, batavia)` | *batavia* outside a place name and a word that is derived from one | 15,739 |
+| `type:place` | any word of a place: `place:*` and `origin:*` together. Also `type:person`, `type:arriving`, … | 331,880 |
+| `placeId:GLOB2_894` | The words that are linked to the place with this id: what a place that you pick from the suggestions finds | 199,762 |
 
 `personId:` is read in the same way, with the id of a person or of a concept: it finds the words
 that are linked to that person, or to that concept alone, without the concepts below it. The types of `type:` are the seven that the index gives to a thing (Person,
