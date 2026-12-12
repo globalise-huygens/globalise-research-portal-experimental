@@ -9436,3 +9436,10 @@ is the word of `MANUAL.md` and of the tabs for an entry of the reference data.
   **Mentions & records › Person** · …".
 - It is as long as "Document metadata": one line, at 1400 px and on a phone.
 - Tests: `menu.spec.ts`, `queryBuilder.e2e.ts`, `queryBuilderFinds.e2e.ts`.
+
+### 433. Two places on the globe stay alternatives (answers the question of decision 428)
+
+Lodewijk, 12 December: "So it now behaves like the other filters, right? Let's keep it this
+way then." Two places that are selected on the globe are the records with either of them, as
+two ticks of the place filter and of every other filter are. Nothing changes in the code. For
+the records with both places, `MANUAL.md` has the way: two `place:` terms in the search bar.
