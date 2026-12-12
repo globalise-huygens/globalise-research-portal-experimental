@@ -843,13 +843,14 @@ everything that belongs to the open one: its filters and its results.
   below it.** The reference data knows that the island Onrust (*Pulau Onrust*) is in Jakarta:
   `place:Batavia` finds the ships of Onrust too, and `concept:watercraft` the ships of every
   type. In the documents a place is the place itself, as it is tagged in the text. On the Places
-  tab a place that you picked (from the suggestions, or with the + of the Place filter) is that
+  tab a place that you picked (from the suggestions, or with the + of the Region filter) is that
   place, first in the list, and the places within it: *Maluku* is Maluku and its 140 places. A
   name that you typed, `place:maluku`, is searched in the names of the places, as before.
 - **A region is found by its filter, not by its name yet.** The regions that the hierarchy of
   places adds (*Central Java*, *Maluku*, *Western Cape*) have no names to search in the index
   of 6 December, so `place:"Central Java"` finds nothing and the bar does not suggest them.
-  Tick the region in the Place filter, or press its + there: the pill it writes does find it.
+  Tick the region in the Place filter (Region on the Places tab, Any place on the Ships tab),
+  or press its + there: the pill it writes does find it.
 - **A dash instead of a number** means that the tab can't search this query: `doctype:letter` says
   nothing about ships, so the Ships tab shows "Ships (–)". Hold the pointer on the tab, or open it,
   to read why. Every part of a query has to apply to a tab: `ship:batavia doctype:letter` shows the
@@ -1055,13 +1056,13 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
 
 | Tab | Filters |
 | --- | --- |
-| Documents | Date, Archive, Document type, Settlement, Language, Map |
-| Persons | Date, Place, Map, Occupation, Status, Identity, Relation, Polity |
-| Places | Place type, Place, Country, Map |
-| Ships | Date, Place, Map, Ship type, Owner, Voyage departure place, Voyage arrival place |
-| Organisations | Date, Place, Map, Organisation type |
-| Polities & rulers | Date, Place, Map, Polity type, Dynasty type, Dynasty, Ruler |
-| Conversions | Date, Place, Map, Unit, Commodity |
+| Documents | Date, Archive, Document type, Settlement, Language, Settlement map |
+| Persons | Date, Place, Occupation, Status, Identity, Relation, Polity, Place map |
+| Places | Place type, Region, Country, Place map |
+| Ships | Date, Any place, Voyage departure place, Voyage arrival place, Ship type, Owner, Place map |
+| Organisations | Date, Place, Organisation type, Place map |
+| Polities & rulers | Date, Place, Polity type, Dynasty type, Dynasty, Ruler, Place map |
+| Conversions | Date, Place, Unit, Commodity, Place map |
 | Concepts | Concept scheme, Collection |
 
 - **Tick a value** to keep only the results with that value. The number behind a value is how
@@ -1106,15 +1107,24 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
   *Place types* and under *Necessary Reunions Places*), with the same concepts below it, and is
   ticked in both. Until 11 December 2026 these were two filters, *Concept scheme* and *Broader
   concept*; an address with a tick of either still works.
-- **Place, on the Places tab**, has the places that a place has to do with in the reference
-  data. Mostly those are the places it lies in: tick *Maluku* for the places of Maluku. An
+- **Any place, on the Ships tab**, is every place in the record of a ship, in any role: where
+  it was built, rebuilt, bought, hired or lost, the place of its owner (a ship of the chamber
+  of Enkhuizen has Enkhuizen), and where its voyages started and ended. The two filters after
+  it are the voyages alone. Its + writes `place:`, which means the same on this tab. On the
+  other tabs the filter is called Place: there no other filter of places is next to it.
+- **Region, on the Places tab** (called Place until 12 December), has the places that a place
+  has to do with in the reference data. Mostly those are the places it lies in: tick *Maluku*
+  for the places of Maluku. An
   island is also listed under its villages, and a town under its forts. The line "part of …" of
   a result has only the place it lies in.
 - **What you click stays where it is.** A tick or a click on the globe filters the results, and
   the other filters then get other values and other heights. The list of the filters scrolls
   along, so that the value or the globe stays under the pointer (since 12 December; before, the
   globe went up or down with the filters above it, and in Safari out of view).
-- **The globe** (Map) is the last of the filters of every tab whose records have places. It has a
+- **The globe** is the last of the filters of every tab whose records have places. It is named
+  after its dots: **Settlement map** on the Documents tab, where a dot is a settlement that
+  documents were sent from, and **Place map** on the other tabs (both were "Map" until 12
+  December). It has a
   dot for every place of the results, and **the size of a dot says how many results the place
   has**: the persons, ships or other records of that place and the places within it, and on the
   Documents tab the documents of a settlement. The largest dot is the place with the most; a
@@ -1125,7 +1135,8 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
   onto the card and click its title or its arrow for the full card of the place. **A click on a
   dot filters on that
   place**: on the Places tab the list shows that place, on the other tabs the persons, ships or
-  other records with that place or a place within it, as a tick in the Place filter does. The
+  other records with that place or a place within it, as a tick in the Place filter (Any place
+  on the Ships tab) does. The
   filter is among the chips; remove it there.
 - **A small tree is open**: one with at most fifteen items, as after a narrow search. A large
   tree is closed until you open it.
@@ -1191,7 +1202,7 @@ its own tab, a pill is searched on every tab.
   search bar has no field for a place as the start or the end of a voyage: `place:` is a place
   of a ship in any role, so the + of *Voyage departure place: Enkhuizen* (1 ship) found the 120
   ships with Enkhuizen among their places. Tick the value to filter the ships; for the place in
-  any role, use the + of the Place filter.
+  any role, use the + of the filter Any place.
 - The pill is the thing itself, so it can find more than the filter did. The pill of a
   level of a tree finds what the level does: the concept and everything below it. A `concept:`
   pill looks in every field of concepts of a tab, so from Unit or Commodity it also finds the
@@ -1201,7 +1212,7 @@ its own tab, a pill is searched on every tab.
 - "not further specified" is the one row without a +: a pill of a concept is always the concept
   with everything below it, and the + of the level above the row adds that. The globe has none
   either: click a dot to filter on its place.
-- **Place on the Places tab** adds a `place:` pill, which is there the place with the places
+- **Region on the Places tab** adds a `place:` pill, which is there the place with the places
   within it. That can be a few more or fewer than the row says: a row counts the places
   that name it in the ways to them, the pill the place with the places within it.
 - **A place outside the gazetteer** (*Stockholm*, the birthplace of 7,244 persons) has a pill
@@ -1227,7 +1238,7 @@ Good to know:
   counted with each of them, and found by each (`settlement:Jambi` also finds the documents of
   Batavia and Jambi together). It is a list and not a tree of places: in the hierarchy of the
   places no two settlements are below the same place.
-- On the Documents tab the Map shows the settlements: a circle per settlement, as large as its
+- On the Documents tab the Settlement map shows the settlements: a circle per settlement, as large as its
   number of documents for the search. A click on a circle is the Settlement filter. Only the
   side of the globe that you see takes the pointer: turn the globe to reach the other places.
 - Language lists the languages of the documents by their English names. A document can have more
@@ -1417,7 +1428,8 @@ shown at once.
 
 The portal keeps the searches that are run, to learn what people look for and what the search
 does not find yet: the text of the search bar, the tab, the number of results, whether a filter
-was on (not which one), and the time to the minute. It keeps nothing that says who searched: no
+was on (not which one), and the hour in which it was run (since 12 December 2026; the minute
+before that). It keeps nothing that says who searched: no
 address, browser, cookie or account, and no other part of the address of the page. Another
 page, order, filter or tab of the same search is not kept again. The searches are kept in the
 order in which they were run: when few people search, searches right after each other are

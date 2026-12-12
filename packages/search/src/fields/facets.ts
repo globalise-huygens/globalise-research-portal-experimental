@@ -139,10 +139,11 @@ export const tabFacets: Record<Tab, readonly FacetDefinition[]> = {
   places: [
     { type: 'recordTree', key: 'type', label: 'Place type', field: 'placeClassification.tree', pill: 'concept' },
     // The places that a place has to do with, mostly the ones it is part of, each under the places
-    // that it is part of itself. Called "Place", as on the other tabs (Lodewijk, 7 December); its
-    // key is from when it was "Part of". A picked `place:` on this tab is the place with the
-    // places within it (fields/fieldRegistry.ts), which is what a row of this filter is
-    { type: 'recordTree', key: 'part_of', label: 'Place', field: 'place.tree', pill: 'place' },
+    // that it is part of itself. Called "Region" (Lodewijk, 12 December; "Place" since 7 December,
+    // "Part of" before, which its key is from): next to the places themselves it is what they lie
+    // in. A picked `place:` on this tab is the place with the places within it
+    // (fields/fieldRegistry.ts), which is what a row of this filter is
+    { type: 'recordTree', key: 'part_of', label: 'Region', field: 'place.tree', pill: 'place' },
     // The name of the country of today that the place is in
     { type: 'terms', key: 'country', label: 'Country', field: 'placeCountry', values: 'names', pill: 'country' },
     // The place itself: a dot of the globe. `id` is the address of a record. Its chip reads as
@@ -151,15 +152,19 @@ export const tabFacets: Record<Tab, readonly FacetDefinition[]> = {
   ],
   ships: [
     recordDate,
-    recordPlace,
-    { type: 'recordTree', key: 'type', label: 'Ship type', field: 'shipClassification.tree', pill: 'concept' },
-    // A ship is owned by a person or by an organisation
-    { type: 'terms', key: 'owner', label: 'Owner', field: 'shipOwner', values: 'records', pill: byRecordType },
+    // The three filters of places together (Lodewijk, 12 December). The first is every place of
+    // the record of a ship, in any role: where it was built, bought, hired or lost, the place of
+    // its owner, and where its voyages started and ended. Next to the two of the voyages "Place"
+    // read as a third kind of place, so here it is "Any place"
+    { ...recordPlace, label: 'Any place' },
     // Without a +: no field of the search bar is a place as the departure or the arrival of a
     // voyage. `place:` is a place of a ship in any role, which found 120 ships where the row of
     // Enkhuizen counted 1 (decision 415; Lodewijk, 12 December)
     { type: 'recordTree', key: 'departure', label: 'Voyage departure place', field: 'shipDeparture.tree' },
     { type: 'recordTree', key: 'arrival', label: 'Voyage arrival place', field: 'shipArrival.tree' },
+    { type: 'recordTree', key: 'type', label: 'Ship type', field: 'shipClassification.tree', pill: 'concept' },
+    // A ship is owned by a person or by an organisation
+    { type: 'terms', key: 'owner', label: 'Owner', field: 'shipOwner', values: 'records', pill: byRecordType },
   ],
   organisations: [
     recordDate,

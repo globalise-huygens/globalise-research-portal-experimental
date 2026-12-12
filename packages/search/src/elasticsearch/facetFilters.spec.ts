@@ -12,8 +12,8 @@ describe(toFacetFilters.name, () => {
 
   it('has a filter per facet with a selection: every one of them has to fit', () => {
     expect(toFacetFilters(tabFacets.ships, { owner: ['voc'], departure: ['place:texel'], arrival: [] })).toEqual([
-      { terms: { shipOwner: ['voc'] } },
       { terms: { 'shipDeparture.tree': ['place:texel'] } },
+      { terms: { shipOwner: ['voc'] } },
     ]);
   });
 

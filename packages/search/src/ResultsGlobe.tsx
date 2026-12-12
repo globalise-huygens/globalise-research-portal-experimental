@@ -37,6 +37,8 @@ function toSizedRadius(count: number, most: number, smallest: number): number {
 }
 
 type ResultsGlobeProps = {
+  // The heading of the filter: "Settlement map" or "Place map"
+  label: string;
   // The key in the url of the place facet of the tab, which a click on a dot sets
   stateKey: string;
 };
@@ -48,24 +50,24 @@ type ResultsGlobeProps = {
  * that place, and its chip above the results takes the filter away. The pointer on a dot shows
  * the small card of the place, which leads to its full card. Drag to turn the globe, scroll to zoom.
  */
-export default function ResultsGlobe(props: ResultsGlobeProps) {
+export default function ResultsGlobe({ label, ...props }: ResultsGlobeProps) {
   const activeIndex = useActiveIndex();
   const isFetching = useIsFetching({ queryKey: resultPointsQueryKey(activeIndex) }) > 0;
 
   return (
-    <Facet label="Map" isPending={isFetching}>
+    <Facet label={label} isPending={isFetching}>
       <GlobeOfSearch {...props}/>
     </Facet>
   );
 }
 
-function GlobeOfSearch(props: ResultsGlobeProps) {
+function GlobeOfSearch(props: Omit<ResultsGlobeProps, 'label'>) {
   // While the spelling variants of a new query load, the globe of the search before stays
   const searchState = useLatestGlobaliseSearchState();
   return searchState ? <PlacesOnGlobe {...props} searchState={searchState}/> : null;
 }
 
-function PlacesOnGlobe({ stateKey, searchState }: ResultsGlobeProps & { searchState: GlobaliseSearchState }) {
+function PlacesOnGlobe({ stateKey, searchState }: Omit<ResultsGlobeProps, 'label'> & { searchState: GlobaliseSearchState }) {
   const activeIndex = useActiveIndex();
   const globe = useRef<Globe>(null);
   const { onSelect } = useFilterFacetSelection(stateKey);

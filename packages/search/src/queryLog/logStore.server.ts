@@ -131,7 +131,7 @@ export function openLog(path: string, table: LogTable, {
       const time = now().getTime();
       const fitting = rows.slice(0, withinRate(time, rows.length));
       if (fitting.length) {
-        send({ time, rows: fitting.map((row) => ({ time: toMinute(row.time), values: row.values })) });
+        send({ time, rows: fitting.map((row) => ({ time: toHour(row.time), values: row.values })) });
       }
     },
     flush,
@@ -142,7 +142,17 @@ export function openLog(path: string, table: LogTable, {
   };
 }
 
-// The time to the minute, in UTC: enough to see when something was logged, not who did it
-export function toMinute(time: Date): string {
+/**
+ * The time of an entry as the log keeps it: the hour, in UTC, written as the start of that hour
+ * (`2026-12-08T22:00`). Enough to see when the search is used, and too little to tell one search
+ * from another by its time (Lodewijk, 12 December 2026; to the minute before, which the entries
+ * of before that day still are)
+ */
+export function toHour(time: Date): string {
+  return `${time.toISOString().slice(0, 13)}:00`;
+}
+
+// The time to the minute, in UTC, for what is said about the log itself
+function toMinute(time: Date): string {
   return time.toISOString().slice(0, 16);
 }

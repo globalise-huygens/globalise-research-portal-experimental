@@ -1438,7 +1438,8 @@ packages/search/src/queryLog/
   column when it is opened (`addMissingColumns` in `logWriter.server.ts`).
 - **Where.** `SEARCH_LOG_DB` is the path of the database; without it, nothing is logged, as in
   development and the tests. The server opens it at the first search, and creates the table
-  `search_queries` (`id`, `time` in UTC to the minute, `query`, `tab`, `results`, `filtered`). In
+  `search_queries` (`id`, `time` in UTC to the hour, written as its start: `2026-12-08T22:00`;
+  to the minute until 12 December 2026, decision 421; `query`, `tab`, `results`, `filtered`). In
   `docker-compose.yaml` it is `/logs/search-log.db`, on the volume `./logs`, which the user of
   the app (uid 1001 in the container) must be able to write to. When the database can't be
   opened, the server says so and the search goes on without a log; the process tries again at
@@ -1515,7 +1516,8 @@ packages/search/src/queryLog/
 packages/app/src/server.ts  sends /api/mcp-log to it, before the router
 ```
 
-- **What.** Per call: `time` (UTC, to the minute, as the MCP made the call), `tool`,
+- **What.** Per call: `time` (UTC; the MCP gives it to the minute, the log keeps its hour, as the
+  query log does), `tool`,
   `arguments` (the JSON the assistant sent, cut to 1,000 characters), `results` (the number of
   documents, persons or records for the tools that count; null for the others; 10000 from
   `search_documents` means 10,000 or more), `error` (0 or 1), `ms`, and `version` of the MCP.

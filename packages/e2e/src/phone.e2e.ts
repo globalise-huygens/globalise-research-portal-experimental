@@ -61,15 +61,15 @@ describe('on a phone', () => {
     await page.getByRole('button', { name: 'Open filters' }).tap();
     const filters = page.getByRole('dialog');
     await expect(filters.getByRole('heading', { name: /^Filter / })).toBeVisible();
-    await tick(filters.locator('[data-test="facet"][data-facet="Place"]').getByRole('row', { name: 'Jakarta' }));
+    await tick(filters.locator('[data-test="facet"][data-facet="Any place"]').getByRole('row', { name: 'Jakarta' }));
     await filters.getByRole('button', { name: 'Close filters' }).tap();
     await expect(filters).toHaveCount(0);
 
     // The results: fewer of them, and the filter as a chip that takes it away
-    await expect(selectedFilters(page)).toContainText('Place: Jakarta');
+    await expect(selectedFilters(page)).toContainText('Any place: Jakarta');
     await expect.poll(() => resultCount(page)).toBeLessThan(ships);
     await expectFitsScreen(page);
-    await selectedFilters(page).getByRole('button', { name: 'Remove the filter Place: Jakarta' }).tap();
+    await selectedFilters(page).getByRole('button', { name: 'Remove the filter Any place: Jakarta' }).tap();
     await expect(selectedFilters(page)).toHaveCount(0);
     await expect.poll(() => resultCount(page)).toBe(ships);
 
@@ -197,8 +197,8 @@ describe('the filters on a phone', () => {
   // The design colleague, 7 December: a filter scrolls in a frame of its own; no "Show more"
   it('scrolls a long filter in its own frame with a finger, and the panel with a finger next to it', async ({ page }) => {
     const filters = await openFilters(page, '/search?tab=ships');
-    const list = facet(page, 'Place').getByRole('treegrid');
-    await expect(facetValues(page, 'Place').first()).toBeVisible();
+    const list = facet(page, 'Any place').getByRole('treegrid');
+    await expect(facetValues(page, 'Any place').first()).toBeVisible();
     await expect(filters.getByRole('button', { name: /^Show more/ })).toHaveCount(0);
     expect(await list.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(200);
 
@@ -211,7 +211,7 @@ describe('the filters on a phone', () => {
     expect(await scrolled(filters)).toBe(panelAt);
 
     // On the heading of a filter: the panel scrolls
-    const heading = await centre(facet(page, 'Place').locator('> button[slot="trigger"]'));
+    const heading = await centre(facet(page, 'Any place').locator('> button[slot="trigger"]'));
     await drag(page, { x: heading.x, y: heading.y }, { x: heading.x + 4, y: heading.y - 200 });
     await expect.poll(() => scrolled(filters)).toBeGreaterThan(panelAt + 100);
   });

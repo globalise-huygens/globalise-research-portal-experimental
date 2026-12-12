@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  maxQueryLength, openQueryLog, toMinute, type QueryLog, type QueryLogOptions,
+  maxQueryLength, openQueryLog, toHour, type QueryLog, type QueryLogOptions,
 } from './queryLogStore.server';
 
 const run = promisify(execFile);
@@ -51,13 +51,13 @@ afterEach(async () => {
 });
 
 describe('openQueryLog', () => {
-  it('keeps the query, the tab, the number of results, whether a filter was on and the time to the minute', async () => {
+  it('keeps the query, the tab, the number of results, whether a filter was on and the time to the hour', async () => {
     const log = open({ now: () => new Date('2026-12-08T14:31:47.123Z') });
     log.add(entry);
     log.add({ ...entry, results: 0, filtered: true });
     expect(await rows()).toEqual([
-      { time: '2026-12-08T14:31', query: 'peper', tab: 'documents', results: 12, filtered: 0 },
-      { time: '2026-12-08T14:31', query: 'peper', tab: 'documents', results: 0, filtered: 1 },
+      { time: '2026-12-08T14:00', query: 'peper', tab: 'documents', results: 12, filtered: 0 },
+      { time: '2026-12-08T14:00', query: 'peper', tab: 'documents', results: 0, filtered: 1 },
     ]);
   });
 
@@ -91,7 +91,7 @@ describe('openQueryLog', () => {
     expect(warn).not.toHaveBeenCalled();
     time = new Date('2026-12-08T14:32:00Z');
     log.add(entry);
-    expect((await rows()).map(({ time }) => time)).toEqual(['2026-12-08T14:31', '2026-12-08T14:31', '2026-12-08T14:32']);
+    expect((await rows()).map(({ time }) => time)).toEqual(['2026-12-08T14:00', '2026-12-08T14:00', '2026-12-08T14:00']);
     expect(warn).toHaveBeenCalledExactlyOnceWith(
       'The query log takes 2 entries a minute. Dropped in the minute from 2026-12-08T14:31: 3',
     );
@@ -195,9 +195,10 @@ describe('opening the query log', () => {
   });
 });
 
-describe('toMinute', () => {
-  it('is the time in UTC, to the minute', () => {
-    expect(toMinute(new Date('2026-12-08T23:59:59+01:00'))).toBe('2026-12-08T22:59');
+describe('toHour', () => {
+  // Lodewijk, 12 December 2026: the hour, not the minute
+  it('is the hour in UTC, written as its start: the minute is not kept', () => {
+    expect(toHour(new Date('2026-12-08T23:59:59+01:00'))).toBe('2026-12-08T22:00');
+    expect(toHour(new Date('2026-12-08T22:00:00Z'))).toBe('2026-12-08T22:00');
   });
 });
-

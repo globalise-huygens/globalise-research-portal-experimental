@@ -12,7 +12,8 @@ const ResultsGlobe = lazy(() => import('./ResultsGlobe'));
 /**
  * The facets of the open tab (fields/facets.ts). `filter` is the text of the search field above
  * them: the facets with values list the ones that have it. A tab with a globe shows it as the
- * last of its facets (Lodewijk, 3 December): a click on it sets the place facet of the tab.
+ * last of its facets (Lodewijk, 3 December): a click on it sets the place facet of the tab. It is
+ * named after its dots: "Settlement map" or "Place map".
  */
 export default function Facets({ filter }: { filter: string }) {
   const activeIndex = useActiveIndex();
@@ -26,10 +27,18 @@ export default function Facets({ filter }: { filter: string }) {
         <FacetRendering key={`${activeIndex}.${facet.key}`} facet={facet} stateKey={toStateKey(activeIndex, facet)} filter={filter}/>
       ))}
       {/* Its own boundary: while the globe is fetched, the rest of the page stays */}
-      {placeFacet && <Suspense key={`${activeIndex}.globe`}><ResultsGlobe stateKey={toStateKey(activeIndex, placeFacet)}/></Suspense>}
+      {placeFacet && (
+        <Suspense key={`${activeIndex}.globe`}>
+          <ResultsGlobe label={toGlobeLabel(placeFacet)} stateKey={toStateKey(activeIndex, placeFacet)}/>
+        </Suspense>
+      )}
     </>
   );
 }
+
+// What the globe is called: by what its dots are. On the Documents tab they are the settlements
+// that the documents were sent from, not the places in them (Lodewijk, 12 December; "Map" before)
+const toGlobeLabel = (facet: FacetDefinition) => (facet.key === 'settlement' ? 'Settlement map' : 'Place map');
 
 function FacetRendering({ facet, stateKey, filter }: { facet: FacetDefinition; stateKey: string; filter: string }) {
   switch (facet.type) {

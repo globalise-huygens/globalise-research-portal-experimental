@@ -214,7 +214,7 @@ describe('requests', () => {
 
     it('get their answer for the globe of the persons, with the thousands of birthplaces that have no record', async ({ page }) => {
       await page.goto('/search?tab=persons');
-      const globe = facet(page, 'Map').getByTestId('results-globe');
+      const globe = facet(page, 'Place map').getByTestId('results-globe');
 
       await expect(globe.locator('canvas')).toBeVisible();
       expect(Number(await globe.getAttribute('data-places'))).toBeGreaterThan(5000);

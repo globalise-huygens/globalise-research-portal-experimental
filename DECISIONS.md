@@ -9157,3 +9157,66 @@ Nothing of this is built. Each is his choice; the advice is mine.
    Documents tab**, where the dots are the settlements that the documents were sent from, and
    **"Place map" on the other tabs**, next to their Place filter. Still my advice; a rename of
    one heading and its tests, on his word.
+
+### 420. Lodewijk's answers of 12 December, and what was there upstream
+
+His answers to decision 419 and to the advice on the Ships tab: the first filter of the Ships
+tab is "Any place" and the three filters of places stand together; the globe is "Settlement
+map" on the Documents tab and "Place map" on the others; "Place" on the Places tab is
+"Region"; a click on the globe adds a place (2: yes); the note for a scan that two documents
+share is variant A (3); a link "Skip to the scan navigation", "and also one for next search
+hit" (4); lists for `settlement:` and `language:` before a letter is typed (5); `country:`,
+`scheme:` and `collection:` go altogether (6). And two more: the logs keep the hour and not
+the minute, and the version becomes 1.0.1-e. Decisions 421 to 428 are these, one each.
+
+**Open upstream PRs** that touch what changes (looked up on 12 December): **#192** ("Show
+person places on a globe") reworks `WorldMap.tsx` and `drawMap.ts` of `@globalise/map`: buttons
+to zoom, a preview with the keyboard, a place that is "selected" for that preview. It has no
+dot that is drawn as selected, which decision 425 needs: that is added here as one optional
+property, next to `placeRadius`, so that it is one more thing to carry over when #192 lands.
+**#161** (document start markers in the viewer) is the viewer's side of decision 426. None
+touches the logs, the suggestions or the filters. #408 (CI and mocked e2e tests) and #349
+(dependencies) touch `package.json`, as the version does.
+
+### 421. The filters of places: "Any place" on the Ships tab, "Region" on the Places tab, and the globe by its dots
+
+- **Ships: "Any place"** (was "Place"), and then at once "Voyage departure place" and "Voyage
+  arrival place", before "Ship type" and "Owner". The filter is every place of the record of a
+  ship, in any role (`ship.yaml` of the reference data: where it was built, rebuilt, taken out
+  of use, bought or hired, the place of its owner, and where its voyages start and end; on the
+  live index Enkhuizen has 120 ships, of which 1 as a departure and 2 as an arrival, and no
+  ship has a voyage place that is not among its places). Next to the two filters of the voyages
+  "Place" read as a third kind of place. Its + writes `place:`, which on this tab is the same:
+  the label, the row and the pill agree. Its chip is "Any place: Makassar". The other tabs keep
+  "Place": no other filter of places is next to it there.
+- **Places: "Region"** (was "Place" since 7 December, "Part of" before; decision 290). Its key
+  in the url stays `places.part_of`. The filter of the dots of the globe on that tab, which is
+  not listed, is still "Place": its chip names a place.
+- **The globe: "Settlement map" on the Documents tab, "Place map" on the others** (was "Map";
+  the advice of decision 391). By what its dots are: the facet that the globe sets says so
+  (`toGlobeLabel` in `Facets.tsx`).
+- Tests: `facets.e2e.ts` has the filters of every tab in their order; the tests that tick a
+  place on the Ships or the Places tab name the filter by its new label.
+
+### 422. The logs keep the hour, not the minute (changes decisions 306 and 318 where they say "to the minute")
+
+Lodewijk: "change the logging so that it only records the hour of the query (not the minute)".
+
+- An entry has its time in UTC as the start of its hour: `2026-12-08T22:00` (`toHour` in
+  `logStore.server.ts`). The same form as before, so that what reads the column still does;
+  the minutes are always `00`.
+- **Both logs**, the query log and the log of the MCP calls: they are one store, and the reason
+  is the same for both. The MCP still sends its time to the minute; the portal keeps the hour.
+- **The entries that are already in the logs keep their minute**: nothing rewrites them. A
+  question for Lodewijk, not done: bring those back to the hour too, once, when the log is
+  opened? It can't be undone.
+- The order of the entries is still the order in which they were written (their `id`).
+- What the site says about the logs is the content page of the usage logs (the draft
+  globalise-portal-content#81): where it says "minute", it has to say "hour". Not changed from
+  here.
+- Tests: `queryLogStore.server.spec.ts` and `mcpLog.server.spec.ts`.
+
+### 423. Version 1.0.1-e
+
+`package.json`: 1.0.0-e → 1.0.1-e, as Lodewijk asked, in the pull request of this branch (#78).
+The footer of the site shows it.

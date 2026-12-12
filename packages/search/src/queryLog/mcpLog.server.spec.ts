@@ -71,8 +71,8 @@ describe('createMcpLogHandler', () => {
     }));
     expect(response.status).toBe(204);
     expect(await rows()).toEqual([
-      { time: '2026-12-08T14:30', tool: 'search_documents', arguments: '{"query":"peper"}', results: 1234, error: 0, ms: 812, version: '0.2.0' },
-      { time: '2026-12-08T14:30', tool: 'get_scan', arguments: '{}', results: null, error: 1, ms: 40, version: '0.2.0' },
+      { time: '2026-12-08T14:00', tool: 'search_documents', arguments: '{"query":"peper"}', results: 1234, error: 0, ms: 812, version: '0.2.0' },
+      { time: '2026-12-08T14:00', tool: 'get_scan', arguments: '{}', results: null, error: 1, ms: 40, version: '0.2.0' },
     ]);
   });
 
@@ -86,7 +86,7 @@ describe('createMcpLogHandler', () => {
       ...batch,
       calls: [{ ...call, time: '2026-12-06T09:00' }, { ...call, time: '2027-01-01T00:00' }, { ...call, time: '2025-01-01T00:00' }],
     }));
-    expect((await rows()).map(({ time }) => time)).toEqual(['2026-12-06T09:00', '2026-12-08T14:31', '2026-12-08T14:31']);
+    expect((await rows()).map(({ time }) => time)).toEqual(['2026-12-06T09:00', '2026-12-08T14:00', '2026-12-08T14:00']);
   });
 
   it('refuses what is not a batch of tool calls, and keeps none of it', async () => {
