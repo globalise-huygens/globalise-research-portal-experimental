@@ -98,9 +98,10 @@ const combineItems: MenuItem[] = [
  * The + menu of the search bar: everything one can search with, in rows. The fields come from the
  * field registry, in its order, so a field that is added there is in the menu. The mentions are
  * listed per thing, as the tabs of the results are (glob-portal-infomodel#122, section 2.2): a
- * person, with at its second level the fields of what the texts tag of persons. A field that no
- * text is tagged with and that is nothing of a document, the country of a place, is with the
- * reference data.
+ * person, with at its second level the fields of what the texts tag of persons. They are searched
+ * in the texts and in the reference data, and each explanation says so in the same words. A
+ * field that no text is tagged with and that is nothing of a document, the country of a place,
+ * is not in the menu (Lodewijk, 12 December): it is typed, or written by the + of its filter.
  */
 export function getMenu(fields: readonly FieldDefinition[] = fieldRegistry, things = mentionThings): MenuRow[] {
   const inMenu = fields.filter(({ earlier }) => !earlier);
@@ -114,14 +115,11 @@ export function getMenu(fields: readonly FieldDefinition[] = fieldRegistry, thin
   return [
     { label: 'Keywords', hint: 'Words, anywhere in the text', items: matchItems },
     { label: 'Combine', hint: 'How keywords and mentions go together', items: combineItems },
-    { label: 'Mentions', hint: 'What is tagged in the text: a person, a place, an event', items: mentions },
+    { label: 'Mentions', hint: 'A person, a place, an event: where the texts are tagged with it, and in the reference data on the other tabs', items: mentions },
     {
+      // A field of the records alone (`country:`) is not in the menu: the + of its filter writes it
       label: 'Document metadata', hint: 'What is known about a document as a whole',
       items: metadata.filter(({ search }) => search.documents).map(toFieldItem),
-    },
-    {
-      label: 'Reference data', hint: 'What is known of a place or a concept, not tagged in the text: searched on its own tab',
-      items: metadata.filter(({ search }) => !search.documents).map(toFieldItem),
     },
     { label: 'Translation', hint: 'The English text', items: ofKinds('translation').map(toFieldItem) },
   ].filter(({ items }) => items.length > 0);

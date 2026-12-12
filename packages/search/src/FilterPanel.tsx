@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button, Dialog, Heading, Modal, ModalOverlay, VisuallyHidden } from 'react-aria-components';
 import { cn, EntityTag, IconAdd, IconLeftPanelClose, IconLeftPanelOpen, IconSearch, ToolButton } from '@globalise/design';
 import Facets from './Facets';
@@ -7,6 +8,7 @@ import Selection from './Selection';
 import { tabDefinitions } from './fields/tabs';
 import { useActiveIndex } from './utils/useActiveIndex';
 import { useDebounced } from './utils/useDebounced';
+import { useHeldInPlace } from './utils/useHeldInPlace';
 import { useTopInView } from './utils/useTopInView';
 import classes from './FilterPanel.module.css';
 import searchClasses from './Search.module.css';
@@ -36,6 +38,10 @@ export default function FilterPanel({ isMobile }: { isMobile: boolean }) {
   const { results } = tabDefinitions[activeIndex];
   const headingId = useId();
   const placeRef = useTopInView();
+  // What is clicked in the list stays where it is while the other filters change, until the
+  // searches that the click started are done (useHeldInPlace.ts)
+  const queryClient = useQueryClient();
+  const listRef = useHeldInPlace(() => queryClient.isFetching() > 0);
   const setText = (typed: string) => setSearch({ tab: activeIndex, text: typed });
   // The list of the filters has the tab as its key: the filters of another tab start at their top
   const heading = <><EntityTag type={tabDefinitions[activeIndex].icon} className={classes.icon}/>Filter {results}</>;
@@ -51,7 +57,7 @@ export default function FilterPanel({ isMobile }: { isMobile: boolean }) {
             <FacetSearch value={text} onChange={setText}/>
             <FilterLegend results={results}/>
           </div>
-          <div key={activeIndex} className={classes.list}><Facets filter={filter}/></div>
+          <div key={activeIndex} ref={listRef} className={classes.list}><Facets filter={filter}/></div>
         </div>
       </div>
     );
@@ -87,7 +93,7 @@ export default function FilterPanel({ isMobile }: { isMobile: boolean }) {
                   <Heading slot="title" className={classes.heading} data-test="filters-heading">{heading}</Heading>
                   <FilterLegend results={results}/>
                 </div>
-                <div key={activeIndex} className={classes.list}><Facets filter={filter}/></div>
+                <div key={activeIndex} ref={listRef} className={classes.list}><Facets filter={filter}/></div>
                 {/* What is filtered on, as on the page under the panel: the ticks are not all on
                     the screen, and some are in levels that are closed. Under the filters, so that
                     a chip that comes or goes leaves the values where they are, under the finger

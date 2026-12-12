@@ -9,8 +9,8 @@ const labelsOf = (row: string, fields?: readonly FieldDefinition[]) => itemsOf(r
 const thing = (label: string, fields?: readonly FieldDefinition[]) => itemsOf('Mentions', fields).find((item) => item.label === label)!;
 
 describe(getMenu.name, () => {
-  it('has a row for the keywords, how terms combine, the mentions, the metadata of documents, the reference data and the translation', () => {
-    expect(getMenu().map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata', 'Reference data', 'Translation']);
+  it('has a row for the keywords, how terms combine, the mentions, the metadata of documents and the translation', () => {
+    expect(getMenu().map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata', 'Translation']);
     expect(labelsOf('Keywords')).toEqual(['"exact phrase"', '"loose phrase"~1', '* any letters', '? one letter', 'similar~1']);
     expect(labelsOf('Combine')).toEqual(['AND', 'OR', 'NOT', '( )', 'within N words', 'not as a …']);
     expect(getMenu().every(({ hint }) => hint.length > 10)).toBe(true);
@@ -19,8 +19,6 @@ describe(getMenu.name, () => {
   it('lists the mentions per thing, as the tabs of the results are, and the fields of the documents as they are written', () => {
     expect(labelsOf('Mentions')).toEqual(['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event']);
     expect(labelsOf('Document metadata')).toEqual(['title:', 'year:', 'doctype:', 'archive:', 'inventory:', 'settlement:', 'language:']);
-    // What no text is tagged with, and what is nothing of a document: of the records alone
-    expect(labelsOf('Reference data')).toEqual(['country:', 'scheme:', 'collection:']);
     expect(labelsOf('Translation')).toEqual(['translation:( … )']);
   });
 
@@ -64,10 +62,13 @@ describe(getMenu.name, () => {
     expect(thing('Event').edit).toEqual({ do: 'field', name: 'event', picksElsewhere: true });
   });
 
-  it('has every field of the registry but those of the earlier query language', () => {
+  it('has every field of the registry but those of the earlier query language and those of the records alone', () => {
     const inMenu = [...new Set(getItems(getMenu()).flatMap(({ field }) => field ?? []))];
+    // What no text is tagged with and is nothing of a document: typed, or written by the + of
+    // its filter (Lodewijk, 12 December)
+    const ofRecordsAlone = ['country', 'scheme', 'collection'];
 
-    expect(inMenu.sort()).toEqual(fieldRegistry.filter(({ earlier }) => !earlier).map(({ name }) => name).sort());
+    expect(inMenu.sort()).toEqual(fieldRegistry.filter(({ earlier, name }) => !earlier && !ofRecordsAlone.includes(name)).map(({ name }) => name).sort());
     expect(inMenu).not.toContain('placeId');
   });
 
@@ -88,7 +89,7 @@ describe(getMenu.name, () => {
   it('leaves out a row without fields', () => {
     const withoutTranslation = fieldRegistry.filter(({ kind }) => kind !== 'translation');
 
-    expect(getMenu(withoutTranslation).map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata', 'Reference data']);
+    expect(getMenu(withoutTranslation).map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata']);
   });
 
   it('gives every item an explanation of one line, and an example that can be searched', () => {
@@ -96,10 +97,28 @@ describe(getMenu.name, () => {
 
     expect(items.length).toBeGreaterThan(25);
     for (const { label, explanation, example } of items) {
-      expect(explanation, label).toMatch(/^[^\n]{10,200}$/);
+      expect(explanation, label).toMatch(/^[^\n]{10,220}$/);
       const { query, diagnostics } = getQuery(example!, { fields: fieldRegistry });
       expect([...diagnostics, ...getQueryMessages(query ?? undefined).errors], label).toEqual([]);
     }
+  });
+
+  // Lodewijk, 12 December: a mention is not only what the texts are tagged with, and the lines
+  // that say so are alike
+  it('says of every mention where it is searched, in the same words, and what a picked and a typed value find', () => {
+    const mentions = itemsOf('Mentions').flatMap(({ fields }) => fields ?? []);
+    const onOtherTabs = (name?: string) => Object.keys(fieldRegistry.find((field) => field.name === name)!.search).some((tab) => tab !== 'documents');
+
+    expect(mentions.length).toBeGreaterThan(15);
+    for (const { field, explanation } of mentions) {
+      expect(explanation, field).toContain(onOtherTabs(field) ? ', in the texts and in the reference data' : ', in the texts only');
+      // The values of an event are its classes, which are picked from their tree
+      if (field !== 'event') {
+        expect(explanation, field).toMatch(/\. Picked: [^.]+\. Typed: [^.]+\./);
+      }
+      expect(explanation, field).not.toMatch(/object card/i);
+    }
+    expect(getMenu().find(({ label }) => label === 'Mentions')!.hint).toContain('in the reference data');
   });
 
   it('writes the translation with its brackets: what is between them is searched in the translation', () => {

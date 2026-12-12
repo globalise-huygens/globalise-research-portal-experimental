@@ -14,6 +14,7 @@ import {
 } from '@globalise/common/document';
 import {
   BackToSearchResults,
+  SkipToSearchResults,
   getManifestSearchState,
   highlightDocumentQueryOptions,
 } from '@globalise/search';
@@ -190,6 +191,8 @@ export function ManifestPage() {
 
   return (
     <ViewerProvider>
+      {/* The first stop of Tab in the viewer: back to the search results */}
+      <SkipToSearchResults/>
       {isLoading ? <Spinner label={annotation ? 'Loading corpus mention' : 'Loading search result'}/> : (
         <ManifestLoader url={manifestUrl} canvasId={initialCanvasId}>
           <ManifestViewer

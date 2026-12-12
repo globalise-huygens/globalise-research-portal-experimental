@@ -371,8 +371,13 @@ packages/searchfield/src/
   thing is named by its own field, the first of its second level (`fields`), which it writes.
   The registry also gives a field its ways of searching (`ways`: a known record, any of the
   kind, a word in the mentions) and says whether its values are a hierarchy (`hasTree`). A
-  field that no text is tagged with and that the documents don't search (`country:`) is in the
-  row "Reference data".
+  field that no text is tagged with and that the documents don't search (`country:`, `scheme:`,
+  `collection:`) is not in the menu (decision 418): it is typed, or written by the + of its
+  filter.
+- **The explanations of the mentions are alike** (decision 418): what it is and where it is
+  searched ("in the texts and in the reference data", or "in the texts only"), what a picked
+  value finds, what a typed one finds. `menu.spec.ts` holds them to it: the words about the
+  reference data are there when a tab with records searches the field, and only then.
 - **The second level** is state of `QueryBuilder.tsx`: the thing and the field that were
   clicked. It is under the groups, so the groups do not move when it opens, and it opens on a
   click, not under the pointer, so the results under the menu do not jump.
@@ -1018,7 +1023,13 @@ packages/search/src/
     `--bar-offset` and `--tabs-offset`.
   - `utils/useTopInView.ts` gives the panel of the filters `--panel-top`: where its place is
     in the view, and no higher than where it sticks. The panel is `--view-height` minus that
-    high at most, so it ends at the end of the screen before it sticks too. It hears of a
+    high at most, so it ends at the end of the screen before it sticks too. The list of the
+    filters in it keeps what was clicked where it is on the screen (`utils/useHeldInPlace.ts`):
+    after a tick or a click on the globe the other filters get other heights, and the list
+    scrolls by as much as the clicked part moved, each time one of its parts changes height,
+    until the list is at rest and no query is fetching, it is scrolled by hand, or ten seconds
+    have passed (decision 418). The list has `overflow-anchor: none`, so that the browser does
+    not anchor it too, and Chromium does what Safari does, which has no scroll anchoring. It hears of a
     change of the bars through an event on the page (`stickyChange`). And `--panel-bottom`:
     how much of the view is under the end of its place. At the end of the results the compact
     footer of the site (upstream #320) comes into view, and the panel gets shorter by that
@@ -1315,6 +1326,8 @@ packages/search/src/openedResult/
   useOpenedResult.ts        `useRememberOpened` (a link is followed), `useOpenedResult` (is it
                             this document?) and `useShowOpened` (bring its link into view)
   whenOpened.ts             the press and the Enter key that follow a link, for what remembers it
+  BackToSearchResults.tsx   the button for the bottom bar of the viewer
+  SkipToSearchResults.tsx   the same way back as a link at the start of the viewer, for the keyboard
 ```
 
 - **What is remembered.** Following a snippet of a document or the title of a result writes one
@@ -1361,6 +1374,13 @@ packages/search/src/openedResult/
   router (`navigate({ href })`), without loading the page anew. `ManifestPage` of the app hands
   it to the viewer, as one element for every render: the viewer keeps its parts while its page
   changes.
+- **The link at the start of the viewer** (decision 418). The bottom bar is the last part of the
+  viewer, and Tab going forward does not get there: a tag in the sidebar or the first tagged
+  word of the scan opens a card, and after the last link of the card the focus is lost (the
+  viewer's). `SkipToSearchResults` is the
+  same way back as the first stop of Tab in the viewer, seen only while it has the focus, as a
+  link that skips to the content of a page; `ManifestPage` puts it before the viewer. The scan
+  navigation and the search hits of the bottom bar are still reached with Shift+Tab only.
 - A browser that refuses the session storage remembers nothing, and the page opens at its top.
 
 ## What is used from other packages

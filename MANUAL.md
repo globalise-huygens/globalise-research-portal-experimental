@@ -217,7 +217,7 @@ document as a whole. On the other tabs a field is searched in the records: see "
 
 Three fields are about the records of one tab, and about no document: `country:` (the places),
 `scheme:` and `collection:` (the concepts). They are what the **+** of the filters *Country*,
-*Concept scheme* and *Collection* writes. With one of them in the query the Documents tab shows
+*Concept scheme* and *Collection* writes, and they are not in the + menu. With one of them in the query the Documents tab shows
 "–" and says why, as every tab does for a field that is not about what it holds. A country is
 its English name as a whole (`country:"Sri Lanka"`, or `country:ind*`); a scheme or a collection
 is found by the words of its label (`scheme:occupations`).
@@ -250,10 +250,12 @@ How the fields are searched:
     next to each other. A value between the brackets is words: a field, a year or `NOT IN`
     there is a mistake, and the bar says so.
   How much is linked differs: nearly every document has a linked place, three in four a linked
-  person, one in four a linked ship. **Organisations are hardly linked in the index**: only the
+  person, one in four a linked ship. **Organisations are hardly linked**: only the
   Company and the Heren XVII, and those in some 5,000 documents each, where the object card of
-  the Company lists 2.4 million mentions. A picked organisation finds the few that the index
-  links, and its card says so; for an organisation, search by name (`organisation:compagnie`).
+  the Company lists 2.4 million mentions. The annotations of the scans have those mentions
+  without the id of the organisation, so the index has nothing to find them by. A picked
+  organisation finds the few that are linked, and its card says so; for an organisation, search
+  by name (`organisation:compagnie`).
   A name that is not linked is found by name only. A place of
   GeoNames without a record in the gazetteer (from the Place filter of another tab) is linked
   to no text: the page says so, and offers its name as words.
@@ -461,8 +463,8 @@ after the pill (or right before it) and press Alt+↓.
   has the name you picked, the card the preferred name of the record.
 - **Two ways to search it**, as two buttons; the white one is how the bar searches now.
   - *This person* (or place, occupation, …): a search by identity. Only this record: in the
-    documents, the mentions that are linked to it, in any spelling, as its object card lists
-    them. For a concept: the concept and every concept below it. This is the pill.
+    documents, the mentions that are linked to it, in any spelling. For a concept: the concept
+    and every concept below it. This is the pill.
   - *Any person whose name contains “Hendrick Swaardecroon”*: a search by name. These words
     inside a tagged person, linked to a record or not. The pill becomes text,
     `person:"Hendrick Swaardecroon"`.
@@ -550,11 +552,19 @@ You see how a query is written while you put it together.
 | --- | --- | --- |
 | Keywords | `"exact phrase"` · `"loose phrase"~1` · `* any letters` · `? one letter` · `similar~1` | How words are matched, anywhere in the text |
 | Combine | `AND` · `OR` · `NOT` · `( )` · within N words · not as a … | How keywords and mentions go together |
-| Mentions | Person · Place · Ship · Organisation / polity · Concept · Event | What is tagged in the text, listed as the tabs of the results are. A thing opens a second level with its fields, the ways to search it, and its values |
+| Mentions | Person · Place · Ship · Organisation / polity · Concept · Event | A person, a place, an event: searched where the texts are tagged with it, and in the reference data on the other tabs. Listed as the tabs of the results are. A thing opens a second level with its fields, the ways to search it, and its values |
 | Document metadata | `title:` `year:` `doctype:` `archive:` `inventory:` `settlement:` `language:` | What is known about a document as a whole: its title, dates, type, place in the archive, settlement and language |
-| Reference data | `country:` `scheme:` `collection:` | What is known of a place or a concept and is tagged in no text: searched on the Places or the Concepts tab only |
 | Translation | `translation:( … )` | Words in the English translation of a document |
 
+- **A mention is searched in two places**: in the texts, where they are tagged with it, and in
+  the reference data, on the other tabs (see "Tabs"). The line of every field of a mention says
+  so in the same words: "in the texts and in the reference data" (or "in the texts only", for
+  `origin:` and `event:`), then what a value finds that you **picked** from the suggestions
+  (only that person, place or concept) and what one finds that you **typed** (every one with
+  those words in its name).
+- **Not in the menu**: `country:`, `scheme:` and `collection:`, which only the Places or the
+  Concepts tab searches. They can be typed, and the **+** of the filters *Country*, *Concept
+  scheme* and *Collection* writes them.
 - **Point at an item** (or move to it with the keyboard) and the line under the groups says
   what it does, with an example. **Click the example** ("Try `place:Batavia`") to search for
   it: it takes the place of your query. The back button of the browser brings your query back.
@@ -1100,6 +1110,10 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
   data. Mostly those are the places it lies in: tick *Maluku* for the places of Maluku. An
   island is also listed under its villages, and a town under its forts. The line "part of …" of
   a result has only the place it lies in.
+- **What you click stays where it is.** A tick or a click on the globe filters the results, and
+  the other filters then get other values and other heights. The list of the filters scrolls
+  along, so that the value or the globe stays under the pointer (since 12 December; before, the
+  globe went up or down with the filters above it, and in Safari out of view).
 - **The globe** (Map) is the last of the filters of every tab whose records have places. It has a
   dot for every place of the results, and **the size of a dot says how many results the place
   has**: the persons, ships or other records of that place and the places within it, and on the
@@ -1148,7 +1162,8 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
 
 ### Add to search
 
-Every value of every filter has a **+** behind its number. Hold the pointer on it: a tooltip shows the term that
+Every value of a filter has a **+** behind its number, but for the two filters of the voyages
+of a ship (below). Hold the pointer on it: a tooltip shows the term that
 a click adds, in the colour that the search bar will show it in ("Adds Utrecht to the search bar, as place:", or
 "Adds year:1700-1710 to the search bar"), the + turns white, and the search bar lights up,
 because that is where the term goes. It
@@ -1165,15 +1180,19 @@ its own tab, a pill is searched on every tab.
 | Language | `language:French` |
 | Occupation, Status, Identity | A `profession:`, `status:` or `identity:` pill |
 | Relation; the types of places, ships, organisations and polities; Unit and Commodity; a concept below a scheme (Concepts tab) | A `concept:` pill |
-| Place, Voyage departure place, Voyage arrival place | A `place:` pill |
+| Place | A `place:` pill |
 | Country (Places tab) | `country:Indonesia` |
 | A scheme of Concept scheme, Collection (Concepts tab) | A `scheme:` or a `collection:` pill |
 | Owner | A `person:` or an `organisation:` pill |
 | Ruler | A `person:` pill |
 | Polity (of a person), Dynasty | `polity:"…"` |
 
-- The pill is the thing itself, so it can find more than the filter did: *Voyage departure
-  place: Texel* becomes `place:Texel`, the ships with Texel as any of their places. The pill of a
+- **Voyage departure place and Voyage arrival place have no +** (since 12 December). The
+  search bar has no field for a place as the start or the end of a voyage: `place:` is a place
+  of a ship in any role, so the + of *Voyage departure place: Enkhuizen* (1 ship) found the 120
+  ships with Enkhuizen among their places. Tick the value to filter the ships; for the place in
+  any role, use the + of the Place filter.
+- The pill is the thing itself, so it can find more than the filter did. The pill of a
   level of a tree finds what the level does: the concept and everything below it. A `concept:`
   pill looks in every field of concepts of a tab, so from Unit or Commodity it also finds the
   conversions with that concept as the other of the two, and from Relation the persons with it as
@@ -1333,6 +1352,7 @@ inside a part the arrow keys move.
 | Tabs | ← →, Enter. A tab that is not open shows its name and count in a tooltip while it has the focus; Escape closes it | A list of tabs, each named with its name and its count, also where the screen shows only an icon; a tab that can't search the query is described by the reason |
 | Results | Tab, Enter. Back from the viewer or an object card, the focus is on the snippet or the title that you opened | A list; each title is a heading and a link. How many results a search has ("1–10 of 92 ships"), that it has none, and why a tab is not searched are read out when they appear. The snippet or title that you come back to is the current one of the list |
 | Filters | Tab to the heading of a filter (Enter or Space opens and closes it) and on to its values. ↓ ↑ go through the values, and Space ticks the one that has the focus. → opens a level, and → again goes to the checkbox of the value and on to its +; ← goes back, and closes the level | Each filter is a button that opens a group of checkboxes; a row says its value, its number of results ("Dutch, 92,780 results") and whether it is ticked. A bar of the date histogram is named by its years and its number of results, the two ends of the slider are "From year" and "To year", and the × of a chip says which filter it removes |
+| The viewer, opened from a result | Tab: the first stop is the link **Back to search results**, which shows while it has the focus; Enter goes back to the result that you opened | A link at the start of the viewer; the button "Search results" in its bottom bar does the same |
 | Pages and order | Tab, ← →, Enter; in the number of the page: type a number and Enter. On another page the focus is at the top of the list | "Pages of results" with "First page", "Previous page", "Current page number, 1 to 9", "Next page" and "Last page"; "Order of the results", "Results per page" |
 | The date | Tab to a bar, Enter or Space | Each bar is a button named by its years and its number of results; pressing it selects its years |
 
@@ -1353,9 +1373,12 @@ inside a part the arrow keys move.
 - The search bar has a ring around it while the cursor is in it, as every other control has.
 - Not there yet: a screen reader is not told that a pill can be opened (Alt+↓ next to it), the
   cards of the values of a filter need a pointer, the nine bars of the date histogram are nine
-  stops for Tab, and in the viewer the "Search results" button comes after every word of the
-  scan (Shift+Tab reaches it sooner, and the Back of the browser also returns to the result
-  that you opened). Escape clears
+  stops for Tab, and in the viewer the bottom bar (the scan navigation, the search hits and
+  the "Search results" button) is not reached with Tab going forward: a tag in the sidebar or
+  the first tagged word of the scan opens a card, and after the last link of that card the
+  focus is lost and Tab starts again at the top of the page. Shift+Tab from the top of the page does reach the bar ("Next search hit"
+  is its last control), and the link "Back to search results" at the start of the viewer and
+  the Back of the browser return to the result that you opened. Escape clears
   the bar when no list of suggestions is open, also when the list is still on its way; undo
   brings the query back.
 
@@ -1426,4 +1449,6 @@ Collected from the sections above, with what causes it.
 | Page beyond the 10,000th result | As far as the search server pages; narrow the search down | The result list |
 | See every year of a ship in the list | The index has the dates of the voyages since 6 December, but not every last year of a ship (about one ship in twenty). The list shows the years of the index, which its order and its Date filter go by; the object card of the ship has all of them | The result list |
 | Open every snippet on the right scan | For some documents of inventory numbers 1584 to 2041 the data that places a text on its scans is wrong | Snippets |
+| Reach the scan navigation and the search hits of the viewer with Tab | The focus is lost after the card of a tag in the sidebar or of the first tagged word of the scan, which are before them (the viewer's). Shift+Tab from the top of the page reaches them; the way back to the results is the first stop of Tab | Keyboard and screen reader |
+| Add a voyage place of a ship to the search bar | No field is a place as the departure or the arrival of a voyage, and only the Ships tab could search one: the two filters have no + | Add to search |
 | Show the card of a filter value without a pointer | The card opens under the pointer | Filters |

@@ -105,11 +105,14 @@
     }
 }
 
-/* At the end of the list the page scrolls on, as it does at the end of a list of values */
+/* At the end of the list the page scrolls on, as it does at the end of a list of values. What
+   was clicked in it is kept in place by utils/useHeldInPlace.ts, not by the browser, which keeps
+   the first filter in view in place: the two would scroll against each other */
 .list {
     min-height: 0;
     flex: 1 1 auto;
     overflow: hidden auto;
+    overflow-anchor: none;
     scrollbar-color: var(--color-neutral-600, #666) transparent;
     scrollbar-width: thin;
 }

@@ -71,7 +71,7 @@ describe('card of a pill', () => {
     await expect(pillWay(page, 'This person')).toBeChecked();
     // A search by identity: what is linked to the record
     await expect(page.getByTestId('pill-way'))
-      .toHaveText('Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them.');
+      .toHaveText('Only this record. In the documents: the mentions that are linked to it, in any spelling.');
 
     await pillWay(page, 'Any person whose name contains “Hendrick Swaardecroon”').click();
 
@@ -239,6 +239,9 @@ describe('card of a pill', () => {
     await page.keyboard.press('Alt+ArrowDown');
     await expect(page.getByTestId('pill-type')).toHaveText('Place');
     await page.keyboard.press('Escape');
+    // The focus is back in the bar a moment after the card closes: an arrow key before that is lost
+    await expect(page.getByTestId('pill-type')).toHaveCount(0);
+    await expect(searchField(page)).toBeFocused();
 
     // Between the two: the one before the cursor
     await page.keyboard.press('ArrowLeft');

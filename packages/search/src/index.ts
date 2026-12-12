@@ -3,4 +3,5 @@ export { default as getSearchState, type GlobaliseSearchState } from './utils/ge
 export { default as getManifestSearchState, type ManifestSearchState } from './utils/getManifestSearchState';
 export { default as highlightDocumentQueryOptions } from './queries/highlightDocumentQueryOptions';
 export { default as BackToSearchResults } from './openedResult/BackToSearchResults';
+export { default as SkipToSearchResults } from './openedResult/SkipToSearchResults';
 export { getOpenedSearchHref } from './openedResult/openedResult';

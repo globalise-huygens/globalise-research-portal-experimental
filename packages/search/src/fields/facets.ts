@@ -155,8 +155,11 @@ export const tabFacets: Record<Tab, readonly FacetDefinition[]> = {
     { type: 'recordTree', key: 'type', label: 'Ship type', field: 'shipClassification.tree', pill: 'concept' },
     // A ship is owned by a person or by an organisation
     { type: 'terms', key: 'owner', label: 'Owner', field: 'shipOwner', values: 'records', pill: byRecordType },
-    { type: 'recordTree', key: 'departure', label: 'Voyage departure place', field: 'shipDeparture.tree', pill: 'place' },
-    { type: 'recordTree', key: 'arrival', label: 'Voyage arrival place', field: 'shipArrival.tree', pill: 'place' },
+    // Without a +: no field of the search bar is a place as the departure or the arrival of a
+    // voyage. `place:` is a place of a ship in any role, which found 120 ships where the row of
+    // Enkhuizen counted 1 (decision 415; Lodewijk, 12 December)
+    { type: 'recordTree', key: 'departure', label: 'Voyage departure place', field: 'shipDeparture.tree' },
+    { type: 'recordTree', key: 'arrival', label: 'Voyage arrival place', field: 'shipArrival.tree' },
   ],
   organisations: [
     recordDate,

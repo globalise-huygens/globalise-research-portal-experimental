@@ -1,6 +1,6 @@
 import { expect, test as it, type Locator, type Page } from '@playwright/test';
 import { detail, menu, menuButton, menuItem, menuRow, secondLevel, tree } from './queryBuilderPage.ts';
-import { expectResultsLoaded, queryProblems, resultTab, results, searchField, suggestions } from './searchPage.ts';
+import { expectResultsLoaded, queryProblems, results, searchField, suggestions } from './searchPage.ts';
 
 const describe = it.describe;
 
@@ -13,9 +13,6 @@ describe.configure({ mode: 'parallel' });
 // spelling variants, of which one is found. A page that is opened with it lists nothing, so a result
 // that is listed afterwards is a result of what the menu wrote, and not one that was there already
 const nothing = '%22xyzzyqq%22';
-
-// The rows whose fields are of the records of one tab, and of no document: where their results are
-const tabOfField: Record<string, string> = { 'country:': 'Places', 'scheme:': 'Concepts', 'collection:': 'Concepts' };
 
 // What a thing writes when it is clicked, for the things that are not named as their field is
 const things = ['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event'];
@@ -84,7 +81,7 @@ describe('the + menu finds something', () => {
       if (!tried.has(query)) {
         tried.add(query);
         await example.click();
-        await expectFinds(page, `the example of ${thing ? `${thing} › ` : ''}${item}: ${query}`, tabOfField[item]);
+        await expectFinds(page, `the example of ${thing ? `${thing} › ` : ''}${item}: ${query}`);
       }
     }
     expect(tried.size).toBeGreaterThan(30);
@@ -258,11 +255,8 @@ async function pickWithBelow(page: Page, line: number, label: string) {
 }
 
 // A search that was just started lists a result: on the Documents tab, or on the tab of a field of records
-async function expectFinds(page: Page, what: string, tab?: string) {
+async function expectFinds(page: Page, what: string) {
   await expect(page, what).not.toHaveURL(new RegExp(`q=${nothing}(&|$)`));
   await expect(queryProblems(page), what).toBeHidden();
-  if (tab) {
-    await resultTab(page, tab).click();
-  }
   await expect(results(page).first(), what).toBeVisible({ timeout: 30_000 });
 }

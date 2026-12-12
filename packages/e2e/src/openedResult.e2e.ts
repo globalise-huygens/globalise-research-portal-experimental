@@ -212,6 +212,8 @@ describe('the result that was opened', () => {
 describe('the button back to the search results', () => {
   const backButton = (page: Page): Locator => page.getByRole('button', { name: 'Back to search results' });
   const scanPicker = (page: Page): Locator => page.getByRole('button', { name: 'First scan' });
+  // The same way back at the start of the viewer, for the keyboard
+  const skipLink = (page: Page): Locator => page.getByTestId('skip-to-search-results');
 
   it('is in the bottom bar of the viewer, before the scan navigation, with its label', async ({ page }) => {
     await openSearch(page);
@@ -253,6 +255,35 @@ describe('the button back to the search results', () => {
     await expect(scanPicker(page)).toBeVisible();
     await expect(backButton(page)).toHaveCount(0);
     await expect(page.locator('.back-button-divider')).toHaveCount(0);
+    await expect(skipLink(page)).toHaveCount(0);
+  });
+
+  // Lodewijk, 12 December: the button is the last part of the viewer, after every word of the scan
+  // and of the text, where Tab does not get to. For the keyboard the way back is the first stop
+  it('is a link at the start of the viewer for the keyboard: the first stop of Tab, seen while it has the focus', async ({ page }) => {
+    await openSearch(page);
+    const snippet = await snippetFarDown(page);
+    const text = await textOf(snippet);
+    await snippet.focus();
+    await page.keyboard.press('Enter');
+    await expectViewer(page);
+
+    // There for the keyboard, and not to be seen
+    expect((await skipLink(page).boundingBox())!.width).toBeLessThanOrEqual(1);
+
+    await page.keyboard.press('Tab');
+
+    await expect(skipLink(page)).toBeFocused();
+    await expect(skipLink(page)).toHaveText('Back to search results');
+    expect((await skipLink(page).boundingBox())!.width).toBeGreaterThan(100);
+    await expect(skipLink(page)).toBeInViewport();
+
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/search\?q=rijst&page=2$/);
+    await expect(opened(page)).toHaveText(text);
+    // Without loading the page anew
+    expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(1);
   });
 
   describe('on a phone', () => {

@@ -64,11 +64,15 @@ describe('the facets of the tabs', () => {
     }
   });
 
-  // Lodewijk, 8 December: a + for every filter but the globe
-  it('all have a field that their values are added to the search as', () => {
-    // But the filter that is not listed: the place of a dot of the globe
+  // Lodewijk, 8 December: a + for every filter but the globe. And, 12 December, but the two
+  // voyage places of a ship: no field is a place as the departure or the arrival of a voyage, and
+  // `place:` found more ships than the row counted
+  it('all have a field that their values are added to the search as, but the voyage places of a ship', () => {
+    const withoutField = ['ships: departure', 'ships: arrival'];
+    // And but the filter that is not listed: the place of a dot of the globe
     for (const { tab, facet } of everyFacet.filter(({ facet }) => !(facet.type === 'terms' && facet.hidden))) {
-      expect(facet.pill, `${tab}: ${facet.key}`).toBeDefined();
+      const name = `${tab}: ${facet.key}`;
+      expect(facet.pill !== undefined, name).toBe(!withoutField.includes(name));
     }
   });
 

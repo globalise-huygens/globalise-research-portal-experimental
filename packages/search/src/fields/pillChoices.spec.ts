@@ -57,7 +57,7 @@ describe(toPillChoices.name, () => {
   it('says what each way finds', () => {
     // The pill is a search by identity, the field with its label a search by name
     expect(toPillChoices(swaardecroon).specific.explanation)
-      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them.');
+      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling.');
     expect(toPillChoices(swaardecroon).any?.explanation)
       .toBe('By name. In the documents: these words inside a tagged person, linked to a record or not.');
 
@@ -73,7 +73,7 @@ describe(toPillChoices.name, () => {
     expect(toPillChoices({ type: 'origin', id: 'place:GLOB2_1795', label: 'Java' }).specific.explanation)
       .toBe('Only this record. In the documents: the words derived from its name that are linked to it.');
     expect(toPillChoices({ type: 'place', id: 'place:GLOB2_894', label: 'Batavia' }).specific.explanation)
-      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling, as its object card lists them. On the other tabs: with the places within it.');
+      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling. On the other tabs: with the places within it.');
     expect(toPillChoices({ type: 'doctype', id: 'thesaurus:abc', label: 'letter' }).specific.explanation)
       .toBe('This type and every type below it: the documents of such a type.');
     expect(toPillChoices({ type: 'concept', id: 'thesaurus:abc', label: 'weduwe' }).any?.explanation)
@@ -90,9 +90,9 @@ describe(toPillChoices.name, () => {
     expect(toNameSearch(person, "d'almeida")).toBeUndefined();
   });
 
-  it('does not say of an organisation that the search finds what its object card lists: the index links few of its mentions', () => {
+  it('says of an organisation that few of its mentions are linked', () => {
     expect(toPillChoices({ type: 'organisation', id: 'organization:ORG_1', label: 'VOC' }).specific.explanation)
-      .toBe('Only this record. In the documents: the few mentions that the index links to it; its object card lists more. For its name, use the other way.');
+      .toBe('Only this record. In the documents: the few mentions that are linked to it; most mentions of an organisation are not. For its name, use the other way.');
   });
 
   it('writes a label of one word without quotes', () => {

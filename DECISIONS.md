@@ -9010,3 +9010,150 @@ in the annotations of the scans (`annotations:entities:<scan>`), the list of the
 - **The search stays as it is**: the pill finds the mentions with the id, its card says that
   they are few and points to the search by name. When the annotations have the id, the next
   index has it and the pill finds them without a change here.
+
+### 418. Lodewijk's points of 12 December: the globe that moved, the way back for the keyboard, the + menu
+
+Lodewijk read the pull request (#78) and came back with points. What was changed, on the same
+branch; his questions that are still his are in decision 419.
+
+**Open upstream PRs** that touch what changed (looked up on 12 December): none touches
+`ManifestPage.tsx` or the focus of the preview cards of the viewer. #161 (document start markers
+in the viewer) and #192 (person places on a globe) change `PopoverCard.tsx` of the design
+package, which is not touched here. #161 is about where a document starts on a scan: see 419.
+
+- **The filters jumped after a click on the globe** (his report: "on the ships and organisations
+  tab, when clicking a place on the map, the filter bar jumps up to the top"; and again after
+  my first fix: "on my side it still jumps"). After a click on a dot the filters above the
+  globe get other values and other heights. While they are drawn anew the list is for a moment
+  much shorter, the browser pulls the scroll position back to what fits, and the list grows
+  again. Chromium then puts back what was in view (scroll anchoring), so there the globe moved
+  by 64 to 120 px only; Safari does not, so there the list stayed scrolled up and the globe was
+  out of view: on Ships from 492 to 980 px in a window of 800 high, on Organisations 88 px down
+  (measured in WebKit, which Playwright has; it reproduces his report).
+  - **Fixed for every click in the list of the filters**, not for the globe alone
+    (`utils/useHeldInPlace.ts`): the list scrolls by as much as what was clicked has moved,
+    each time one of its parts changes height, until the list is at rest and no search is on
+    its way, the reader scrolls or presses another key, or ten seconds have passed. At either
+    end of the list there is nothing to scroll by: there the clicked part moves with the list.
+  - The list has `overflow-anchor: none`: the browser's own anchoring keeps the first filter in
+    view in place, against this, and with it off Chromium behaves as Safari, so the test in
+    Chromium tests what Safari does.
+  - **Two versions that did not hold**, for the record: the first let the browser's anchoring
+    on, and was not tested in WebKit; the second let go at any scroll event that it had not
+    made itself, and the pull-back of the browser is such an event, which comes before the
+    resize is told.
+  - Checked: Ships, Organisations and Persons at 800, 1000, 1200 and 1440 px high in Chromium
+    and at 800, 1000 and 1440 in WebKit: the globe within 1 px of where it was, in all 21. With
+    requests that take 2.5 seconds it holds until they are back. Tests: `facets.e2e.ts`, "stays
+    where it is on the screen when a click on it changes the filters above it", for the
+    organisations and the ships (64 px and out of view without the fix).
+- **"Back to search results" for the keyboard** (his yes to question 3 of the pull request;
+  decision 415, 24). A link at the start of the viewer, the first stop of Tab there, seen only
+  while it has the focus, in the white round look of a selected button
+  (`openedResult/SkipToSearchResults.tsx`, placed by `ManifestPage`). Under the same condition
+  as the button of the bottom bar: a result was opened from a search in this tab of the
+  browser. Test: `openedResult.e2e.ts`.
+- **The other controls of the bottom bar are not reached with Tab either** (his question).
+  Measured on inventory 1389, opened from a result, going forward: the focus is lost at a
+  preview card, twice. In the sidebar, after the 436 stops of the table of contents before the
+  open document (two per document): the tag in the details of that document opens its card,
+  Tab goes to the link of the card, and after it the focus is on the body, so the next Tab
+  starts at the top of the site. And past the sidebar the same at the first tagged word of the
+  scan: its card opens, Tab goes through the links of the card, and after the last one the
+  focus is on the body. So nothing after that word is reached going forward: the rest of the
+  words, the text, and the whole bottom bar (the scan navigation, the search hits, "Search
+  results"). Decision 415 (24) had the place right and the cause half: it is the card, not the
+  polygon. With Shift+Tab from the top of the page "Next search hit" is the 10th stop, "Last
+  scan" the 13th, "Previous scan" the 16th and "Search results" the 18th.
+  **Left: the viewer's.** Asked in 419.
+- **The + menu has no row "Reference data"** (his instruction: "These 3 do not have to be
+  searchable"). `country:`, `scheme:` and `collection:` are out of the menu. They still work:
+  typed, and as what the + of the filters *Country*, *Concept scheme* and *Collection* writes.
+  Taking the fields away altogether would take those three + away and break links with them:
+  asked in 419, not done.
+- **The lines of the mentions say that the reference data is searched too, in the same words**
+  (his instruction). Each is: what it is and where ("…, in the texts and in the reference
+  data", or "in the texts only" for `origin:` and `event:`), "Picked: …", "Typed: …". The hint
+  of the row and the line of the open menu say it as well ("A mention is a person, a place or
+  another thing that the texts are tagged with: it is searched in the texts, and in the
+  reference data on the other tabs"). No line names the object card, and the card of a pill
+  does not either ("as its object card lists them" is gone; for an organisation: "the few
+  mentions that are linked to it; most mentions of an organisation are not"). A line is 220
+  characters at most (was 200): two lines under the menu from 1024 px. `menu.spec.ts` holds
+  the lines to the pattern, and to the registry: the words about the reference data are there
+  when a tab with records searches the field, and only then.
+- **Voyage departure place and Voyage arrival place have no + any more** (question 4 of the
+  pull request; his answer: "I see the point; there is no way to integrate this properly in
+  the + menu, I guess?"). There is none: a field for the place where a voyage starts would be
+  searched by the Ships tab alone, as `country:` is by the Places tab, which is what he takes
+  out of the menu above; the texts have nothing tagged as the departure of a voyage, and an
+  event near a place would be the approximation that decision 388 ruled out. So the + that
+  found 120 ships where its row counted 1 is gone, and the tick filters as before. **My
+  reading of his answer as a yes**; it is one line in `fields/facets.ts` to bring back. Unit and
+  Commodity keep their +, with the tooltip of decision 415.
+
+Checked: `pnpm build` (1,891 unit tests). End to end, not the complete run but the ten files of
+what changed (facets, queryBuilder, queryBuilderFinds, openedResult, pillCard, accessibility,
+searchLogic, phone, searchLayout, requests), 3 workers, on the dev server of the branch:
+
+- with the second version of the globe fix: 264 passed, 2 failed. One was that version itself
+  (it let go of the globe, see above; and then the test of the globe of the persons, which
+  scrolled the list by script, was pulled back: it scrolls with the wheel now, as a reader
+  does). The other, `queryBuilderFinds` "every way to search a mention", was one search without
+  an answer in 30 seconds under the load of the run: 3 of 3 alone.
+- with the final version: **279 passed, 1 failed** of 280. The one, `pillCard` "opens the card
+  of the pill before the cursor, or else of the one after it", pressed an arrow key before the
+  focus was back in the bar after Escape: a race of the test, which also failed 1 of 12 on the
+  branch without today's changes (4 of 12 with them). It waits for the focus now: 20 of 20.
+
+### 419. Lodewijk's questions of 12 December: what I advise, and what waits for his answer
+
+Nothing of this is built. Each is his choice; the advice is mine.
+
+1. **More than one place on the globe?** Now a click on a dot is that place alone: it takes
+   the place of what was ticked in the Place filter, also of two ticks. The Place filter itself
+   takes more than one, as alternatives. **Advice: yes, a click adds the place, and a click on
+   a selected dot takes it away**, as a tick does: the globe is the Place filter drawn as a
+   map, and a click that silently drops two ticks is a surprise. It needs a selected dot that
+   shows (white, as what is selected elsewhere), which `WorldMap` of `@globalise/map` cannot
+   draw yet (one colour for every dot): a small addition to the dev team's package. The dots
+   stay those of the results, so after one place the globe shows what goes together with it.
+   A mock-up of the selected dot first.
+2. **A hit on a scan that two documents share is in both results: a subtle way to say so?**
+   133,723 of the 4,387,349 scans are in two documents or more (the offsets database, 7
+   December), up to six. Three variants in `docs/screenshots/task-12b/mockup-shared-scan.png`:
+   A, a few words behind the scan number of the snippet ("Scan 179 · also in the next
+   document"); B, a mark behind the number with the words in its tooltip; C, one line under the
+   snippets of the result. **Advice: A**: it is where the eye is when the same passage comes
+   twice, on that snippet only, and it needs no pointer. Which documents share a scan can be
+   asked of the index per page of results (the documents of the same inventory whose first or
+   last scan it is). Upstream #161 (open) marks where a document starts on a scan in the
+   viewer: the same fact, told there.
+3. **The scan navigation and the search hits of the viewer with Tab** (decision 418). Three
+   ways: (a) the dev team mends the cards, so that the focus returns to the tag or word when
+   the card closes: the real fix, in `@globalise/design` and the viewer; (b) a second link next
+   to "Back to search results" that shows on focus, "Skip to the scan navigation", which is
+   ours to add and mends nothing else; (c) leave it, with Shift+Tab. **Advice: (a), as an issue
+   for the dev team, and (b) until then if he wants it.**
+4. **A list right after the field, before a letter is typed?** The bar already asks for
+   suggestions on an empty value, and a field with a hierarchy answers with its top (`event:`,
+   `concept:`, `profession:` and the other kinds of concepts, `doctype:`). **Advice: yes for
+   the fields with a short, closed list: `settlement:` (35) and `language:` (22, which has no
+   suggestions at all now), each with its number of documents.** Not for the names of records
+   (729,248 persons, 23,395 ships, 7,365 places, 270 organisations, 277 polities), for
+   `inventory:` (6,906), `title:` or `year:`: there the line "Type a value for …" stays.
+   `archive:` could start at the top of its tree, as `doctype:` does. An afternoon of work,
+   with tests.
+5. **`country:`, `scheme:` and `collection:`: out of the menu, or gone?** Out of the menu now
+   (decision 418). Gone would mean: no + on the filters *Country*, *Concept scheme* and
+   *Collection*, and an old link with `country:Indonesia` reads as a mistake. **Advice: as it
+   is**, unless the rule is to be "no field that one tab alone searches": then the three + go
+   the way of the two voyage filters.
+6. **The + of the two voyage filters is taken away on my reading of his answer** (decision
+   418). To confirm.
+7. **The titles of the globe filters** (he thought a pull request had changed them, and does not
+   see it). None did: the globe is "Map" on every tab, as it was. Task 26 (#71) asked for advice
+   on a better name, and decision 391 gave it and changed nothing: **"Settlement map" on the
+   Documents tab**, where the dots are the settlements that the documents were sent from, and
+   **"Place map" on the other tabs**, next to their Place filter. Still my advice; a rename of
+   one heading and its tests, on his word.

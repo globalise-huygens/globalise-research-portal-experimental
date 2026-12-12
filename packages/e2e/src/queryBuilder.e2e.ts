@@ -11,7 +11,6 @@ const rows = {
   Combine: ['AND', 'OR', 'NOT', '( )', 'within N words', 'not as a …'],
   Mentions: ['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event'],
   'Document metadata': ['title:', 'year:', 'doctype:', 'archive:', 'inventory:', 'settlement:', 'language:'],
-  'Reference data': ['country:', 'scheme:', 'collection:'],
   Translation: ['translation:( … )'],
 };
 
@@ -131,7 +130,7 @@ describe('query builder', () => {
     await expect(suggestions(page).nth(2)).toBeVisible();
 
     // One line that says where one is, and the second level of the person
-    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions › Person · Document metadata · Reference data · Translation');
+    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions › Person · Document metadata · Translation');
     await expect(menuItem(page, 'Place')).toHaveCount(0);
     await expect(detail(page)).toHaveCount(0);
     await expect(secondLevel(page).getByRole('button', { name: /A word in person mentions/ })).toBeVisible();
@@ -172,7 +171,7 @@ describe('query builder', () => {
 
     // A value that is typed by hand folds the menu too, and taking it away unfolds it
     await page.keyboard.type('place:bat');
-    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions › Person · Document metadata · Reference data · Translation');
+    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions › Person · Document metadata · Translation');
     for (const _letter of 'place:bat') {
       await page.keyboard.press('Backspace');
     }
@@ -229,7 +228,7 @@ describe('query builder', () => {
       await menuItem(page, 'Place').click();
       await expect(searchField(page)).toHaveText(/place:$/);
       await menuItem(page, 'origin:').click();
-      await expect(detail(page)).toContainText('A word derived from the name of a place, such as Javaan');
+      await expect(detail(page)).toContainText('A word derived from the name of a place, such as Javaan or Engels, in the texts only');
       await page.keyboard.type('javaan');
 
       // While the value is typed the menu is folded: the line about the item is gone, and the
@@ -500,7 +499,9 @@ describe('query builder', () => {
 
     await expect(menu(page).getByRole('heading', { level: 2 })).toHaveText('Build a search');
     await expect(menu(page).getByRole('heading', { level: 3 })).toHaveText(Object.keys(rows));
-    await expect(menuRow(page, 'Mentions')).toContainText('What is tagged in the text');
+    // A mention is searched in the texts and in the reference data (Lodewijk, 12 December)
+    await expect(menuRow(page, 'Mentions')).toContainText('where the texts are tagged with it, and in the reference data on the other tabs');
+    await expect(menu(page).getByRole('heading', { level: 3, name: 'Reference data' })).toHaveCount(0);
     await expect(menuItem(page, 'Place').locator('svg')).toBeVisible();
     await expect(menuItem(page, 'title:').locator('svg')).toHaveCount(0);
   });
@@ -513,7 +514,7 @@ describe('query builder', () => {
     await expect(detail(page)).toContainText('Point at an item to see what it does');
     // The wording for a finger is for a screen without a pointer
     await expect(detail(page).getByText('Tap an item')).toBeHidden();
-    await expect(detail(page)).toContainText('A keyword is searched in all of the text. A mention is what is tagged in it');
+    await expect(detail(page)).toContainText('A mention is a person, a place or another thing that the texts are tagged with: it is searched in the texts, and in the reference data on the other tabs.');
     for (const item of items) {
       await menuItem(page, item).focus();
 
@@ -527,7 +528,7 @@ describe('query builder', () => {
     await menuItem(page, 'Person').click();
     await menuItem(page, 'identity:').hover();
 
-    await expect(detail(page)).toContainText('An ethno-religious appellation in the text, such as Chinees or Moor: the terms of the Company');
+    await expect(detail(page)).toContainText("An ethno-religious appellation, in the texts and in the reference data: the Company's terms, not people's own.");
     await expect(detail(page).getByRole('button')).toHaveText('Try identity:moor');
   });
 
@@ -622,8 +623,8 @@ describe('query builder', () => {
       await menuItem(page, 'Person').focus();
       await page.keyboard.press('Enter');
       await menuItem(page, 'Person').focus();
-      // Past the rows of the document metadata, the reference data and the translation
-      for (let line = 0; line < 4; line++) {
+      // Past the rows of the document metadata and the translation
+      for (let line = 0; line < 3; line++) {
         await page.keyboard.press('ArrowDown');
       }
       await expect(menuItem(page, 'person:')).toBeFocused();

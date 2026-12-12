@@ -262,8 +262,8 @@ export default function QueryBuilder({ id, ref, autoFocus = false, onTypedRef, o
               <span className={classes.forPointer}>Point at an item to see what it does, and click it to add it to your search.</span>
               <span className={classes.forTouch}>Tap an item to add it to your search; this line then says what it does.</span>
               {' '}A <strong>keyword</strong> is
-              searched in all of the text. A <strong>mention</strong> is what is tagged in it: one known person or place,
-              any of a kind, or a word inside them.
+              searched in all of the text. A <strong>mention</strong> is a person, a place or another thing that the
+              texts are tagged with: it is searched in the texts, and in the reference data on the other tabs.
             </>
           )}
         </p>

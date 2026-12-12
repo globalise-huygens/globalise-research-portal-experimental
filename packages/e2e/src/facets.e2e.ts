@@ -696,6 +696,43 @@ describe('facets', () => {
       await expect.poll(() => resultTotal(page)).toBe(all);
     });
 
+    // Lodewijk, 12 December: after a click on the globe the filters above it have other values and
+    // other heights, and the globe went up or down with them, away from the pointer: 64 pixels on
+    // the organisations, and out of view on the ships in a browser that does not keep a scrolled
+    // list in place (Safari; the list has that turned off, so every browser is tested as Safari)
+    for (const tab of ['organisations', 'ships']) {
+      it(`stays where it is on the screen when a click on it changes the filters above it (${tab})`, async ({ page }) => {
+        await open(page, `/search?tab=${tab}`);
+        const canvas = globe(page).locator('canvas');
+        await canvas.scrollIntoViewIfNeeded();
+        // Until it has turned
+        await page.waitForTimeout(2500);
+        const list = page.getByTestId('filters').locator('> div').nth(1);
+        const heightOfFilters = () => list.evaluate((element) => element.scrollHeight);
+        const { x, y, width, height } = (await canvas.boundingBox())!;
+        const filtersBefore = await heightOfFilters();
+
+        // The pointer goes over the globe, from its middle outwards, until it is on a dot, and clicks there
+        const placeCard = page.getByTestId('place-card');
+        const steps = Array.from({ length: 15 }, (_, at) => (at - 7) * 8).sort((one, other) => Math.abs(one) - Math.abs(other));
+        const points = steps.flatMap((down) => steps.map((right) => [x + width / 2 + right, y + height / 2 + down] as const));
+        for (const [left, top] of points) {
+          await page.mouse.move(left, top);
+          // The card comes a moment after the pointer is on a dot
+          await page.waitForTimeout(60);
+          if (await placeCard.count() > 0) {
+            await page.mouse.click(left, top);
+            break;
+          }
+        }
+
+        await expect(selectedFilters(page)).toContainText(/Place: \S/);
+        // The filters above the globe are other ones now, and the globe is where it was
+        await expect.poll(heightOfFilters).not.toBe(filtersBefore);
+        expect(Math.abs((await canvas.boundingBox())!.y - y)).toBeLessThanOrEqual(1);
+      });
+    }
+
     it('has the places of the persons on a globe too, and filters the persons on one of them', async ({ page }) => {
       await open(page, '/search?tab=persons');
       const all = await resultTotal(page);
@@ -708,8 +745,12 @@ describe('facets', () => {
       await expect.poll(() => resultTotal(page)).toBeLessThan(all);
       expect(new URL(page.url()).searchParams.get('persons.place')).not.toBeNull();
       // The place facet shows the same selection: the place is the first of its list, ticked.
-      // The list draws the rows that are near the window, so it is brought there first
-      await facet(page, 'Place').getByRole('button', { name: 'Place', exact: true }).scrollIntoViewIfNeeded();
+      // The list draws the rows that are near the window, so it is brought there first: with the
+      // wheel, as a reader does, which lets go of the globe that the list keeps in place. On the
+      // heading of the globe: on the globe itself the wheel zooms
+      await facet(page, 'Map').getByRole('button', { name: 'Map', exact: true }).hover();
+      await page.mouse.wheel(0, -10_000);
+      await expect(facet(page, 'Place').getByRole('button', { name: 'Place', exact: true })).toBeInViewport();
       await expect(facetValues(page, 'Place').first().getByRole('checkbox')).toBeChecked();
     });
 
@@ -1232,12 +1273,16 @@ describe('facets', () => {
     });
 
     // Lodewijk, 8 December: "I don't see + icons in all the filters; add those everywhere (except in the globe)"
-    it('has a "+" on the values of every filter of every tab', async ({ page }) => {
+    // The place where a voyage starts or ends has no field in the search bar: `place:` is a place
+    // of a ship in any role, and found more ships than the row counted (Lodewijk, 12 December)
+    const withoutPlus = ['Voyage departure place', 'Voyage arrival place'];
+
+    it('has a "+" on the values of every filter of every tab that the search bar has a field for', async ({ page }) => {
       for (const [tab, labels] of Object.entries(facetsOfTabs)) {
         await open(page, `/search?tab=${tab}`);
         for (const label of labels.filter(hasValues)) {
           await expect(facetValues(page, label).first(), `${tab}: ${label}`).toBeVisible();
-          await expect(addToSearch(facetValues(page, label).first()), `${tab}: ${label}`).toHaveCount(1);
+          await expect(addToSearch(facetValues(page, label).first()), `${tab}: ${label}`).toHaveCount(withoutPlus.includes(label) ? 0 : 1);
         }
       }
     });
