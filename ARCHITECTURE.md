@@ -270,7 +270,10 @@ packages/search/src/suggestions/
                             the kinds of concepts at the top of all of the thesaurus
   eventSuggestions.ts       event classes and categories, from fields/annotationTypes.ts
   documentSuggestions.server.ts
-                            document titles, and values of a field of the documents
+                            document titles, the values of a field of the documents, and their
+                            languages by name. A short list (`listsAll` in the registry: the
+                            settlements, the languages) is given as a whole, also without a
+                            text and for one letter (decision 425)
   countDocuments.server.ts  how many documents a pill finds, many pills in one request
   dutchLabels.server.ts     the Dutch label of a concept, from its record
   nameQuery.ts, matchScore.ts, pillText.ts

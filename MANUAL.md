@@ -728,6 +728,12 @@ the suggestions of that field are listed. Before you type a value the first line
 value for “person:”": Enter never writes something you did not choose. A field without suggestions,
 such as `year:`, has no list.
 
+**A short list is shown at once.** After `settlement:` the list has all 35 settlements, and
+after `language:` the 22 languages of the documents, each with its number of documents, the
+most used first; type a letter and the list narrows. A field with a hierarchy (`event:`,
+`profession:`, `concept:`, `doctype:`) starts at the top of it. The names of persons, places,
+ships and other records are too many to list: there the list starts at the second letter.
+
 **After `NOT IN`** the list is what a word can be tagged as: Person, Occupation, Place,
 Associated place, Ship, Organisation, Commodity, Event and the other fields of what is tagged. Pick Place and `batavia NOT IN ` becomes `batavia NOT IN place`.
 

@@ -86,6 +86,15 @@ export type RecordsSearch =
   | { by: 'years'; start: string; end: string };
 
 /**
+ * Whether the suggestions of a field are a short list that is shown as a whole: right after the
+ * field, before a letter is typed, and from the first letter on (Lodewijk, 12 December 2026).
+ * The names of records are too many for that, and a field with a hierarchy starts at its top.
+ */
+export function listsAll(suggest: FieldSuggestions | undefined): boolean {
+  return suggest?.from === 'languages' || (suggest?.from === 'values' && suggest.listed === true);
+}
+
+/**
  * Where the suggestions for the value of a field come from, while it is typed in the search bar.
  * A field without one has no suggestions.
  */
@@ -104,8 +113,12 @@ export type FieldSuggestions = {
   | { from: 'events' }
   // The titles of the documents
   | { from: 'titles' }
-  // The values of a field of the documents; with `separator`, the parts of its joined values
-  | { from: 'values'; field: string; separator?: string }
+  // The values of a field of the documents; with `separator`, the parts of its joined values.
+  // `listed`: there are few of them, and no more will come, so all of them are listed before a
+  // letter is typed (the 35 settlements)
+  | { from: 'values'; field: string; separator?: string; listed?: true }
+  // The languages of the documents, by their English names: a short list too
+  | { from: 'languages'; field: string }
 );
 
 export type FieldDefinition = QueryField & {
@@ -456,7 +469,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     explanation: 'The settlement that a document was sent from, such as Batavia or Ternate. A document of more than one settlement is found by each of them.',
     example: 'settlement:Bantam',
     search: { documents: { by: 'keyword', field: 'settlement', match: 'exact', separator: settlementSeparator } },
-    suggest: { heading: 'Settlements', from: 'values', field: 'settlement', separator: settlementSeparator },
+    suggest: { heading: 'Settlements', from: 'values', field: 'settlement', separator: settlementSeparator, listed: true },
   },
   {
     // The index has the code of a language (`nld`); it is written by its English name or its code
@@ -464,6 +477,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     explanation: 'The language of a document, by its English name or its code, such as French or fra; a wildcard fits either. Nearly all documents are Dutch; a document can have more than one language.',
     example: 'language:French',
     search: { documents: { by: 'keyword', field: 'language', match: 'exact', toValue: toLanguageCode, toValues: findLanguageCodes } },
+    suggest: { heading: 'Languages', from: 'languages', field: 'language' },
   },
 
   // The English translation (#122, section 1.6): a machine translation of every document, as one

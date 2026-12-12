@@ -9172,9 +9172,9 @@ the minute, and the version becomes 1.0.1-e. Decisions 421 to 428 are these, one
 **Open upstream PRs** that touch what changes (looked up on 12 December): **#192** ("Show
 person places on a globe") reworks `WorldMap.tsx` and `drawMap.ts` of `@globalise/map`: buttons
 to zoom, a preview with the keyboard, a place that is "selected" for that preview. It has no
-dot that is drawn as selected, which decision 425 needs: that is added here as one optional
+dot that is drawn as selected, which decision 427 needs: that is added here as one optional
 property, next to `placeRadius`, so that it is one more thing to carry over when #192 lands.
-**#161** (document start markers in the viewer) is the viewer's side of decision 426. None
+**#161** (document start markers in the viewer) is the viewer's side of decision 428. None
 touches the logs, the suggestions or the filters. #408 (CI and mocked e2e tests) and #349
 (dependencies) touch `package.json`, as the version does.
 
@@ -9243,3 +9243,23 @@ them out of the + menu and kept them as fields.
 - Tests: `whyNotSearched.spec.ts` (no field without a search of the documents),
   `readQuery.spec.ts`, `facets.spec.ts`, `facets.e2e.ts` ("has no + on a country, a scheme or
   a collection, and one on a concept below a scheme"), `resultTabs.e2e.ts` (the old link).
+
+### 425. A short list is shown right after its field: `settlement:` and `language:`
+
+Lodewijk's answer to question 4 of decision 419: yes.
+
+- **`settlement:`** lists all 35 settlements before a letter is typed, the most used first,
+  each with its number of documents; **`language:`** the 22 languages of the documents by their
+  English names, which had no suggestions at all. From the first letter on the list narrows
+  (the other fields ask from two letters). A short list has no "Show more suggestions": it is
+  all of it.
+- The registry says which fields: `listed` on a list of values, and the new source
+  `languages` (`listsAll` in `fieldRegistry.ts`). A language is written as its field takes it:
+  by its name, or by its code where the name does not lead back to it.
+- **Not for the other fields**, as advised: the names of records are too many (729,248
+  persons), `inventory:` has 6,906 values, and a field with a hierarchy already starts at its
+  top. `archive:` is not done: its values are ways through the archive, which the + menu and
+  the filter show as a tree; a question for later if he wants it in the bar too.
+- Words without a field suggest no settlement and no language, as before.
+- Tests: `findSuggestions.server.spec.ts`, `toSuggestions.spec.ts`, the live spec (35
+  settlements, Batavia first), `suggestions.e2e.ts`.

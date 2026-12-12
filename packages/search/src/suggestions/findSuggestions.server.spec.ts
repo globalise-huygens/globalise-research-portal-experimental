@@ -6,7 +6,7 @@ import type { FoundSuggestion } from './suggestionTypes';
 // Each kind of suggestion has its own tests; here they answer with what the test gives them
 const records = vi.hoisted(() => vi.fn());
 const concepts = vi.hoisted(() => ({ findConcepts: vi.fn(), getConceptHierarchy: vi.fn() }));
-const documents = vi.hoisted(() => ({ findTitles: vi.fn(), findValues: vi.fn() }));
+const documents = vi.hoisted(() => ({ findTitles: vi.fn(), findValues: vi.fn(), findLanguages: vi.fn() }));
 vi.mock('./recordSuggestions.server', () => ({ default: records }));
 vi.mock('./conceptSuggestions.server', () => concepts);
 vi.mock('./documentSuggestions.server', () => documents);
@@ -28,6 +28,7 @@ describe(findSuggestions.name, () => {
     concepts.findConcepts.mockResolvedValue([]);
     documents.findTitles.mockResolvedValue([]);
     documents.findValues.mockResolvedValue([]);
+    documents.findLanguages.mockResolvedValue([]);
   });
 
   describe('for words', () => {
@@ -147,6 +148,27 @@ describe(findSuggestions.name, () => {
       expect((await findSuggestions(elastic, { text: '', field: 'event' })).groups[0].suggestions).toHaveLength(7);
       expect((await findSuggestions(elastic, { text: '', field: 'person' })).groups).toEqual([]);
       expect(records).not.toHaveBeenCalled();
+    });
+
+    // Lodewijk, 12 December: a field with a short, closed list shows it right after the field
+    it('lists all of a short list without a value and for one letter: the settlements, the languages', async () => {
+      const settlements = Array.from({ length: 35 }, (_, at) => suggestion('settlement', `Settlement ${at}`, { documents: 100 - at }));
+      documents.findValues.mockResolvedValue(settlements);
+      documents.findLanguages.mockResolvedValue([suggestion('language', 'Dutch', { value: 'Dutch', documents: 335_695 })]);
+
+      const all = await findSuggestions(elastic, { text: '', field: 'settlement' });
+      expect(all.groups[0].suggestions).toHaveLength(35);
+      // All of them: no longer list to ask for, also not while letters are typed
+      expect(all.hasMore).toBeUndefined();
+      expect((await findSuggestions(elastic, { text: 's', field: 'settlement' })).groups[0].suggestions).toHaveLength(35);
+      expect((await findSuggestions(elastic, { text: 'se', field: 'settlement' })).hasMore).toBeUndefined();
+      expect((documents.findValues.mock.calls as unknown[][]).map((call) => [call[3], call[4]])).toEqual([['', 200], ['s', 200], ['se', 200]]);
+
+      expect((await findSuggestions(elastic, { text: '', field: 'language' })).groups[0].suggestions[0]).toMatchObject({ label: 'Dutch', documents: 335_695 });
+      expect(documents.findLanguages.mock.calls[0].slice(1)).toEqual(['language', 'language', '', 200]);
+      // Words without a field suggest no settlement and no language
+      await findSuggestions(elastic, { text: 'dutch' });
+      expect(documents.findLanguages).toHaveBeenCalledTimes(1);
     });
 
     it('has nothing for a field that is none, or that has no suggestions', async () => {

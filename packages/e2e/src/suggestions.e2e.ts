@@ -139,6 +139,29 @@ describe('suggestions', () => {
       await expect(suggestions(page, 'Arriving').first()).toBeVisible();
     });
 
+    // Lodewijk, 12 December: a field with a short, closed list shows it without a letter typed
+    it('lists every settlement and every language right after the field, with their documents, and narrows from the first letter', async ({ page }) => {
+      await typeForSuggestions(page, 'settlement:');
+      await expect(suggestionHeadings(page)).toContainText(['Settlements']);
+      // The first two lines are what to do and "Any settlement"; then the 35 settlements, the most used first
+      await expect(suggestionList(page).getByRole('option')).toHaveCount(37);
+      await expect(suggestions(page, 'Batavia').first()).toContainText(/Batavia[\d,]+ documents/);
+      await expect(suggestionHeadings(page).filter({ hasText: 'More' })).toHaveCount(0);
+
+      await page.keyboard.type('t');
+      await expect(suggestions(page, 'Ternate').first()).toBeVisible();
+      await expect(suggestions(page, 'Batavia')).toHaveCount(0);
+      await suggestions(page, 'Ternate').first().click();
+      await expect(searchField(page)).toHaveText('settlement:Ternate');
+
+      await searchField(page).fill('');
+      await typeForSuggestions(page, 'language:');
+      await expect(suggestionHeadings(page)).toContainText(['Languages']);
+      await expect(suggestions(page, 'Dutch').first()).toContainText(/Dutch[\d,]+ documents/);
+      await suggestions(page, 'French').first().click();
+      await expect(searchField(page)).toHaveText('language:French');
+    });
+
     // The design colleague, 7 December: a list had ten suggestions, and no way to the others
     it('gives a longer list with "Show more suggestions", which goes on where the shorter one ended, and scrolls', async ({ page }) => {
       await typeForSuggestions(page, 'person:jan');

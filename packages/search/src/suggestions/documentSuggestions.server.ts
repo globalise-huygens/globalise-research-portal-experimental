@@ -2,6 +2,7 @@ import type { Client } from '@elastic/elasticsearch';
 import type { AggregationsStringTermsAggregate, AggregationsStringTermsBucket } from '@elastic/elasticsearch/lib/api/types';
 import { escapePattern } from '@knaw-huc/searchfield';
 import { countParts, hasPart } from '../elasticsearch/joinedValues';
+import { isWrittenByName, toLanguageName } from '../fields/languages';
 import { documentsIndex } from '../fields/tabs';
 import countDocuments from './countDocuments.server';
 import { toNameQuery } from './nameQuery';
@@ -49,4 +50,27 @@ export async function findValues(
     .sort((a, b) => b.count - a.count)
     .slice(0, size)
     .map(({ value, count }) => ({ field, id: value, label: value, value, documents: count }));
+}
+
+// More languages than the documents have
+const maxLanguages = 200;
+
+/**
+ * The languages of the documents whose English name or code starts with the text, the most used
+ * first; all of them without a text. A language is written by its name (`language:French`), or
+ * by its code where its name does not lead back to it.
+ */
+export async function findLanguages(elastic: Client, field: string, esField: string, text: string, size: number): Promise<FoundSuggestion[]> {
+  const result = await elastic.search({
+    index: documentsIndex,
+    size: 0,
+    aggs: { values: { terms: { field: esField, size: maxLanguages } } },
+  });
+  const buckets = (result.aggregations?.values as AggregationsStringTermsAggregate | undefined)?.buckets as AggregationsStringTermsBucket[] | undefined;
+  const wanted = text.toLowerCase();
+  return (buckets ?? [])
+    .map((bucket) => ({ code: bucket.key as string, name: toLanguageName(bucket.key as string), count: bucket.doc_count }))
+    .filter(({ code, name }) => name.toLowerCase().startsWith(wanted) || code.startsWith(wanted))
+    .slice(0, size)
+    .map(({ code, name, count }) => ({ field, id: code, label: name, value: isWrittenByName(code) ? name : code, documents: count }));
 }

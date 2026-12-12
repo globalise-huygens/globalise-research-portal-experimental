@@ -31,6 +31,12 @@ describe(toSuggestRequest.name, () => {
     expect(toSuggestRequest(value('profession', ''))).toEqual({ text: '', field: 'profession' });
   });
 
+  it('asks for a field with a short list from the first letter on: a settlement, a language', () => {
+    expect(toSuggestRequest(value('settlement', ''))).toEqual({ text: '', field: 'settlement' });
+    expect(toSuggestRequest(value('settlement', 'b'))).toEqual({ text: 'b', field: 'settlement' });
+    expect(toSuggestRequest(value('language', 'f'))).toEqual({ text: 'f', field: 'language' });
+  });
+
   it('asks for a longer list when one was asked for', () => {
     expect(toSuggestRequest(words('swaard'), 1)).toEqual({ text: 'swaard', more: 1 });
     expect(toSuggestRequest(value('person', 'swaa'), 2)).toEqual({ text: 'swaa', field: 'person', more: 2 });

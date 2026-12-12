@@ -1,5 +1,5 @@
 import type { Suggestion, Suggestions, Typing } from '@knaw-huc/searchfield';
-import { type FieldDefinition, fieldRegistry, findField, getAnnotationFields } from '../fields/fieldRegistry';
+import { type FieldDefinition, fieldRegistry, findField, getAnnotationFields, listsAll } from '../fields/fieldRegistry';
 import { toNameSearch } from '../fields/pillChoices';
 import { recordsTabs } from '../fields/tabs';
 import { canSearchAny } from '../indices/pills';
@@ -29,7 +29,10 @@ export function toSuggestRequest(typing: Typing, more = 0): SuggestRequest | und
   const longer = more > 0 ? { more } : {};
   switch (typing.kind) {
     case 'value':
-      return text.length >= minimumLength || text === '' ? { text, field: typing.field, ...longer } : undefined;
+      // A short list is asked for from the first letter on
+      return text.length >= minimumLength || text === '' || listsAll(findField(typing.field)?.suggest)
+        ? { text, field: typing.field, ...longer }
+        : undefined;
     case 'words':
       return text.length >= minimumLength ? { text, ...longer } : undefined;
     case 'container':

@@ -1,8 +1,8 @@
 import type { Client } from '@elastic/elasticsearch';
-import { type FieldDefinition, fieldRegistry, findField } from '../fields/fieldRegistry';
+import { type FieldDefinition, fieldRegistry, findField, listsAll } from '../fields/fieldRegistry';
 import { type ConceptField, findConcepts, getConceptHierarchy } from './conceptSuggestions.server';
 import countDocuments from './countDocuments.server';
-import { findTitles, findValues } from './documentSuggestions.server';
+import { findLanguages, findTitles, findValues } from './documentSuggestions.server';
 import { findEvents, getEventHierarchy } from './eventSuggestions';
 import { toFieldText } from './pillText';
 import findRecords from './recordSuggestions.server';
@@ -14,6 +14,8 @@ import type { FoundSuggestion, Hierarchy, SuggestRequest, SuggestResponse, Sugge
 const sizeAmongOthers = 3;
 const sizeForField = 10;
 const toSize = (size: number, more = 0) => size * 3 ** Math.min(more, maxMore);
+// A short list is shown as a whole: more than it can have
+const sizeOfShortList = 200;
 
 // The fields that are suggested for words without a field: the records, the thesaurus as a whole,
 // the events and the titles. The other concept fields (occupation, status, …) show the same
@@ -23,7 +25,8 @@ const fieldsForWords = fieldRegistry.filter((field, position) => {
   const { kind, suggest } = field;
   const hasRecordsOfEarlier = suggest?.from === 'records' && fieldRegistry.slice(0, position)
     .some((earlier) => earlier.suggest?.from === 'records' && earlier.suggest.index === suggest.index);
-  return suggest && (suggest.from !== 'concepts' || kind === 'concept') && suggest.from !== 'values' && !hasRecordsOfEarlier;
+  const ofDocuments = suggest?.from === 'values' || suggest?.from === 'languages';
+  return suggest && (suggest.from !== 'concepts' || kind === 'concept') && !ofDocuments && !hasRecordsOfEarlier;
 });
 
 // A field with concepts as its suggestions need it
@@ -72,18 +75,21 @@ const hasMore = (groups: SuggestionGroup[], { size, canHaveMore }: Length) =>
   (canHaveMore && groups.some(({ suggestions }) => suggestions.length >= size)) || undefined;
 
 async function suggestForField(elastic: Client, field: FieldDefinition, text: string, length: Length): Promise<SuggestResponse> {
-  // Without a text only what has a hierarchy has something to show: the way in from the top
+  // Without a text only what has a hierarchy has something to show, the way in from the top, and
+  // what is a short list: all of it, also for one letter
   const startsAtTop = !text && (field.suggest?.from === 'concepts' || field.suggest?.from === 'events');
-  if (text.length < minimumLength && !startsAtTop) {
+  const isShortList = listsAll(field.suggest);
+  if (text.length < minimumLength && !startsAtTop && !isShortList) {
     return noSuggestions(text);
   }
-  const suggestions = await findForField(elastic, field, text, { size: length.size, keepUnused: field.kind === 'concept' });
+  const size = isShortList ? sizeOfShortList : length.size;
+  const suggestions = await findForField(elastic, field, text, { size, keepUnused: field.kind === 'concept' });
   // Around the best match that a search finds something for
   const best = text ? suggestions.find(({ thesaurusOnly }) => !thesaurusOnly) : undefined;
   const hierarchy = best && (best.paths?.length || best.hasNarrower) ? await getHierarchy(elastic, field, best.id) : undefined;
   const groups = toGroups(field, suggestions);
-  // The top of a hierarchy, which is listed without a text, is all of it
-  return { text, groups, hierarchy, hasMore: text ? hasMore(groups, length) : undefined };
+  // The top of a hierarchy, which is listed without a text, is all of it, as a short list is
+  return { text, groups, hierarchy, hasMore: text && !isShortList ? hasMore(groups, length) : undefined };
 }
 
 // For the words as they are typed, and when nothing has a name with all of them, for the last word
@@ -117,6 +123,8 @@ async function findForField(
       return findTitles(elastic, field.name, text, size);
     case 'values':
       return findValues(elastic, field.name, source, text, size);
+    case 'languages':
+      return findLanguages(elastic, field.name, source.field, text, size);
     default:
       return [];
   }

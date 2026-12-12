@@ -78,6 +78,20 @@ describeLive('suggestions on the live indexes', () => {
       expect((await suggest({ text: 'tern', field: 'settlement' })).group('settlement')[0]).toMatchObject({ label: 'Ternate', value: 'Ternate' });
     }, timeout);
 
+    it('lists every settlement and every language of the documents before a letter is typed, the most used first', async () => {
+      const settlements = (await suggest({ text: '', field: 'settlement' })).group('settlement');
+      expect(settlements).toHaveLength(35);
+      expect(settlements[0]).toMatchObject({ label: 'Batavia', value: 'Batavia' });
+      expect(settlements[0].documents).toBeGreaterThan(settlements[34].documents!);
+      expect((await suggest({ text: 'b', field: 'settlement' })).group('settlement').map(({ label }) => label))
+        .toEqual(expect.arrayContaining(['Batavia', 'Bantam', 'Banda']));
+
+      const languages = (await suggest({ text: '', field: 'language' })).group('language');
+      expect(languages.length).toBeGreaterThan(15);
+      expect(languages[0]).toMatchObject({ label: 'Dutch', value: 'Dutch' });
+      expect((await suggest({ text: 'fr', field: 'language' })).group('language')).toMatchObject([{ label: 'French', value: 'French', id: 'fra' }]);
+    }, timeout);
+
     it('shows a concept with its English and Dutch label, its counts and its paths', async () => {
       const { group } = await suggest({ text: 'koopman', field: 'profession' });
       const merchant = group('profession').find(({ label }) => label === 'merchant (voc)')!;
