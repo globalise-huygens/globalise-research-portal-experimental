@@ -9377,3 +9377,48 @@ Lodewijk's answer to question 2 of decision 419: variant A of the mock-up.
 - Tests: `sharedScans.spec.ts`; `snippets.e2e.ts`: the two results of
   `krankbesoeker "van der Stad" inventory:1763` each say that scan 92 is in the other one, and
   a snippet of a scan of one document says nothing.
+
+### 430. The complete run after the answers of 12 December, the translation in the + menu, and the word "Mentions"
+
+- **The complete e2e run** on commit 782e3e10 (decisions 420 to 429), 3 workers, on the dev
+  server of the branch, 12 December: **549 passed, 3 failed, 1 flaky** of 553. The three failed
+  within the same half minute, each waiting for the spelling variants of a word (`queryLanguage`
+  "takes a period in the address that is none …": no results listed for `batavia`;
+  `queryReading` "follows the query … when the user goes back": "peper" without its variants;
+  `queryLog` "gets whether a filter was on": the search of `peper` not done): the service of the
+  variants gave no answer for a moment. Alone, three times each: 9 of 9. The flaky one is
+  `snippets` "opens the scan of a snippet with its hit highlighted" for `"prins eugenius"`, as
+  in every run (decision 416). `pnpm build`: 1,896 unit tests.
+- **In WebKit** the globe is where it was after a click, with the final code: Ships,
+  Organisations and Persons at 800 and 1000 px high, within 1 px in all six.
+- **The translation in the + menu** (Lodewijk: "is it clear enough for users that all the
+  mentions elements don't work for translations?"). It was said only after the fact: a mention
+  inside `translation:( … )` is an error in the bar ("“place:” can’t be used inside
+  translation:( … ), because the translation isn’t annotated."). The line of `translation:` and
+  the hint of its row now say it before: "… which is not tagged: a person, place or event is
+  not searched in it." `menu.spec.ts` holds it.
+- **The word "Mentions"** (his question: is it clear enough for both the texts and the
+  reference data?). **Not changed; advice.** The word names the half that is in the texts. The
+  hint of the row says both halves, but it is a tooltip. A word for both: **"Entities &
+  events"** (the viewer has "Entity highlights" and "Show events" for the same things), or as
+  plain words "Persons, places & more". With "Entities & events" the row "Combine" would read
+  "How keywords and entities go together". His choice.
+
+### 431. A snippet of the translation that runs over two scans has the scan of its marked word
+
+Lodewijk, with a screenshot: "Why do translation snippets sometimes not mention the scan
+number?" The snippet in it was between one of scan 221 and one of scan 222.
+
+- **Why**: the index has the translation of a document as one text, and cuts the snippets
+  from it. The scan of a snippet is the page whose translation has its text (the record of the
+  document has the translation per page). A snippet that starts at the end of a page and ends
+  on the next is in the text of neither, so it had no page: `locateTranslationSnippets` said so
+  in its comment, as a limit.
+- **Now** such a snippet is looked for in the text of two pages after each other, and is on the
+  page of its first marked word, as a snippet of the text itself is on the scan of its first
+  hit. For `translation:(garden Welligoddewatte)` and `translation:(pepper cloves)`: 173
+  snippets of the translation, none without a scan (his example has scan 222).
+- **Still without a scan**: a snippet whose text is on no page (the record has another text
+  than the index), and every snippet of the translation of a document whose record is not read
+  within five seconds. `MANUAL.md` says so.
+- Tests: `pageTranslations.spec.ts` ("a snippet that runs from a page into the next").

@@ -484,7 +484,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
   // text in the index since 9 December 2026
   {
     name: 'translation', label: 'English translation', kind: 'translation',
-    explanation: 'Words in the English translation of a document. What is between the brackets is searched in the translation, the rest of the query in the original.',
+    explanation: 'Words in the English translation of a document, which is not tagged: a person, place or event is not searched in it. What is between the brackets is searched in the translation, the rest of the query in the original.',
     example: 'translation:(pepper cloves)',
     search: { documents: { by: 'translation', field: 'translation' } },
   },

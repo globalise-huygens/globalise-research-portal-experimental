@@ -115,7 +115,8 @@ export function getMenu(fields: readonly FieldDefinition[] = fieldRegistry, thin
     { label: 'Combine', hint: 'How keywords and mentions go together', items: combineItems },
     { label: 'Mentions', hint: 'A person, a place, an event: where the texts are tagged with it, and in the reference data on the other tabs', items: mentions },
     { label: 'Document metadata', hint: 'What is known about a document as a whole', items: metadata.map(toFieldItem) },
-    { label: 'Translation', hint: 'The English text', items: ofKinds('translation').map(toFieldItem) },
+    // The translation has no annotations: the mentions are of the original (Lodewijk, 12 December)
+    { label: 'Translation', hint: 'The English text, as words: it is not tagged, so no mentions in it', items: ofKinds('translation').map(toFieldItem) },
   ].filter(({ items }) => items.length > 0);
 }
 

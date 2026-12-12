@@ -549,7 +549,7 @@ You see how a query is written while you put it together.
 | Combine | `AND` · `OR` · `NOT` · `( )` · within N words · not as a … | How keywords and mentions go together |
 | Mentions | Person · Place · Ship · Organisation / polity · Concept · Event | A person, a place, an event: searched where the texts are tagged with it, and in the reference data on the other tabs. Listed as the tabs of the results are. A thing opens a second level with its fields, the ways to search it, and its values |
 | Document metadata | `title:` `year:` `doctype:` `archive:` `inventory:` `settlement:` `language:` | What is known about a document as a whole: its title, dates, type, place in the archive, settlement and language |
-| Translation | `translation:( … )` | Words in the English translation of a document |
+| Translation | `translation:( … )` | Words in the English translation of a document. The translation is not tagged: a mention (a person, a place, an event) is searched in the original, outside the brackets, and inside them the bar says that it can't be used |
 
 - **A mention is searched in two places**: in the texts, where they are tagged with it, and in
   the reference data, on the other tabs (see "Tabs"). The line of every field of a mention says
@@ -1020,6 +1020,9 @@ first snippet.
 checked: `translation:( … )` searches it, and the rest of the query searches the original. A
 document that matches in its translation shows those snippets first, and then every snippet says
 which text it is from: "English translation · scan 12" or "Original · scan 3". A snippet of the
+translation that runs from the end of one scan into the next has the scan of its marked word
+(until 12 December it had no scan). It has none only when the page of its text can't be found:
+the record of the document is not read in time, or has another text than the index. A snippet of the
 translation opens the viewer on its scan with the English translation next to it; the viewer
 does not mark the hit there. Any scan can be opened that way: add `?view=translation` to its
 address. Try `translation:((pepper cloves)~5) place:Batavia`, or `translation:(pepper) nagelen`

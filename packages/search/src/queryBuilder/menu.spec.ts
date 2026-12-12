@@ -122,7 +122,11 @@ describe(getMenu.name, () => {
   });
 
   it('writes the translation with its brackets: what is between them is searched in the translation', () => {
-    const [translation] = getMenu().find(({ label }) => label === 'Translation')!.items;
+    const row = getMenu().find(({ label }) => label === 'Translation')!;
+    const [translation] = row.items;
+    // Lodewijk, 12 December: that no mention is searched in the translation is said before it is tried
+    expect(row.hint).toContain('not tagged');
+    expect(translation.explanation).toContain('not tagged: a person, place or event is not searched in it');
 
     expect(translation).toMatchObject({
       example: 'translation:(pepper cloves)',
