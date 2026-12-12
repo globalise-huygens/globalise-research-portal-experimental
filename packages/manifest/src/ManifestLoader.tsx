@@ -4,6 +4,7 @@ import {
   useLoadManifest,
   useManifest,
 } from '@knaw-huc/osd-iiif-viewer';
+import { PageLoading } from '@globalise/design';
 import { manifestQueryOptions } from './manifestQueryOptions';
 
 
@@ -29,14 +30,12 @@ export function ManifestLoader(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadManifest, patched, url]);
 
-  if (manifest.isLoading) {
-    return <>Loading inventory…</>;
-  }
   if (manifest.error) {
     return <>Error: {manifest.error}</>;
   }
-  if (!manifest.isReady) {
-    return null;
+  // Until the viewer has its inventory: in the middle of the page, as other pages wait
+  if (manifest.isLoading || !manifest.isReady) {
+    return <PageLoading label="Loading inventory…"/>;
   }
 
   return <>{children}</>;

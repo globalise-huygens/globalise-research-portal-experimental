@@ -9464,3 +9464,26 @@ the logs of the portal, "Please do NOT delete any log entries", and "don't touch
 - Tests: `queryLogStore.server.spec.ts` (old entries get their hour, all of them are kept; the
   test fails without the setting) and `mcpLog.server.spec.ts` (an old entry of the MCP log
   keeps its minute). In `ARCHITECTURE.md` decision 421 for the hour is corrected to 422.
+
+### 435. The viewer says in the middle of the page that it is loading (task 30)
+
+Lodewijk, 12 December, on a screencast in which the viewer opened from a snippet after a black
+screen: "The viewer delay is weird; please fix this."
+
+- **What it was.** From the click on a snippet until the viewer has its hits and its inventory,
+  `ManifestPage` showed a bare `Spinner` of 1em in the top left corner of the dark page, and
+  `ManifestLoader` the plain text "Loading inventory…" or nothing. On the dev server that took
+  about 0.4 s; in a recording, with the server busy, 2.7 s, which looked like a black screen.
+- **Now** both show `PageLoading` of `@globalise/design`, the waiting state that the object
+  card, the catalogue and the thesaurus already have: a spinner with its label in the middle,
+  "Loading search result…" (or "Loading corpus mention…") and then "Loading inventory…".
+- **Not done: loading the viewer together with the hits.** A snippet links to its scan, so the
+  viewer could have started on its inventory before the request for the hits (the highlight of
+  the search, a server function of about 0.3 s) came back. Tried, and 10 end-to-end tests of
+  `snippets` and `searchToViewer` failed: the viewer reads the hits once, when it opens, and
+  the hit was no longer marked or scrolled to. Making the viewer take hits that come later is a
+  change to the viewer of the dev team, not to the search; left as it is.
+- **Upstream** (`globalise-huygens/globalise-research-portal`): no open pull request touches
+  `ManifestPage` or `ManifestLoader`; #394 and #161 touch other files of `packages/manifest`.
+- Checked: `openedResult`, `searchToViewer` and `snippets` (73 tests) pass; frames of the
+  page after the click show the label in the middle where the corner spinner was.

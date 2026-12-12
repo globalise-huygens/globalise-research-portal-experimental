@@ -1001,6 +1001,8 @@ A snippet is a piece of the text of a document that shows why the document match
 - **Click a snippet** to open the viewer on that scan, with the marked word highlighted in the
   text and the other hits of your search in the document marked too. The bar at the bottom of the
   viewer ("Search hits 1 of 57") steps through them.
+  While the viewer looks up the hits and the inventory, which can take a second, it says so in
+  the middle of the page: "Loading search result…", then "Loading inventory…".
 - **The way back leads to the snippet.** Go back from the viewer with the back button of the
   browser, and the results open where you left them: the snippet that you opened is in the
   middle of the page, white with an orange bar before it, and a document that listed all its

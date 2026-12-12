@@ -8,7 +8,10 @@ goes. Update this file when the code changes.
 The search page of the portal is `@globalise/search` (`packages/search`), built task by task from
 [TASKS.md](TASKS.md). `packages/app/src/SearchPage.tsx` renders its `Search` component on the route
 `/search`. The viewer (`packages/app/src/ManifestPage.tsx`) uses `getManifestSearchState` and
-`highlightDocumentQueryOptions` from the same package to highlight a search hit.
+`highlightDocumentQueryOptions` from the same package to highlight a search hit. Until those hits and
+the inventory are in, `ManifestPage` and `ManifestLoader` (`packages/manifest`) show
+`PageLoading` of `@globalise/design`, as the other pages of the portal wait (decision 435). The
+viewer opens only once the hits are in: it reads them when it opens.
 
 Until the afternoon of 2 December the work happened in a copy, `packages/search-vibe`. Task 1 was
 built there and then moved into `packages/search`; see [DECISIONS.md](DECISIONS.md), decision 13.
