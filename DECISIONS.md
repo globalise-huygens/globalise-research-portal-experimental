@@ -9174,7 +9174,7 @@ person places on a globe") reworks `WorldMap.tsx` and `drawMap.ts` of `@globalis
 to zoom, a preview with the keyboard, a place that is "selected" for that preview. It has no
 dot that is drawn as selected, which decision 427 needs: that is added here as one optional
 property, next to `placeRadius`, so that it is one more thing to carry over when #192 lands.
-**#161** (document start markers in the viewer) is the viewer's side of decision 428. None
+**#161** (document start markers in the viewer) is the viewer's side of decision 429. None
 touches the logs, the suggestions or the filters. #408 (CI and mocked e2e tests) and #349
 (dependencies) touch `package.json`, as the version does.
 
@@ -9320,3 +9320,34 @@ Lodewijk's answer to question 1 of decision 419: yes.
 - Tests: `globeSelection.spec.ts`; `facets.e2e.ts`: "adds a place with every click on a dot,
   and takes a selected place out with a click on its dot", and the settlements that stay on
   the globe with one of them selected.
+
+### 428. The globe follows the results again (overwrites the second and the fifth point of decision 427)
+
+Lodewijk, on what decision 427 built: "why do all places remain visible on the globe after
+applying a filter? This feels counterintuitive to me. I thought selecting multiple places was
+mainly for filtering e.g. organisations that have multiple places … But I would still expect
+the globe to update after applying a filter."
+
+- **What he had approved** (decision 419, 1): a click adds a place as a tick does, and "the
+  dots stay those of the results". Decision 427 went further on its own: it kept every place on
+  the globe after a click, because with the places of the results alone there was often no
+  second dot to add. That made the globe a list of what can be selected, and no longer the map
+  of where the results are. **Taken back**: the dots are the places of the results with every
+  filter, the selected places too. The globe is asked for again after a click on it, and turns
+  to the places that are left, as it did before 427.
+- **What stays of 427**: a click adds the place of a dot to the place filter, a click on a
+  selected dot takes it out, the selected dots are white with a dark ring, and what was ticked
+  in the filter is kept.
+- **Two selected places are alternatives**, as two ticks of every filter are (`MANUAL.md`,
+  "Filters"): the records with either place. He read "more than one place" as the records with
+  **both**, which narrows. That is not what the globe does, and `MANUAL.md` says so, with the
+  way to ask for both: two `place:` terms in the search bar.
+- **A question for Lodewijk**: should two selected places mean both? The globe and the place
+  filter are one filter, so it changes what two ticks in the list of places mean too, and the
+  tree of places counts on "either" (all places below a region ticked is the region ticked).
+  A change of that size is not made in this pull request. The other way out is a click that
+  is one place alone again, as before 427.
+- Tests: `facets.e2e.ts`, "adds a place with a click on a dot, as a tick does, and takes a
+  selected place out with a click on its dot" (on the Ships tab, where the globe after the
+  first click has the other places of those ships), and the settlements of the documents with
+  one of them selected.

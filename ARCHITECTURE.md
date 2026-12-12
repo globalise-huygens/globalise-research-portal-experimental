@@ -824,10 +824,10 @@ packages/search/src/
   with two ways to it is one dot. `@globalise/map` draws them. **The globe is the place facet as
   a map** (decision 427): a click adds the place of a dot to what is selected in the facet, or
   takes it out when it was selected (`places/globeSelection.ts`), so the chips and the url are
-  those of the facet. The dots are asked for without the selection of the facet itself
-  (`resultPointsQueryOptions`), as the rows of a facet are, so the other places stay on the
-  globe; without another filter the request is the one from before the click, and the globe
-  is not asked for or turned again. The selected dots are white with a dark ring
+  those of the facet. Two selected places are alternatives, as two ticks are. The dots are the
+  places of the results with every filter, the selected places too (decision 428): the globe
+  says where the results are, and is asked for and turned again after a click on it. The
+  selected dots are white with a dark ring
   (`isPlaceSelected` of `WorldMap`, drawn by `selectPlaces` of `drawMap` on the globe as it is
   turned and zoomed; a change of the places starts the globe anew). The Places tab has a facet
   for it that is not listed (`hidden`): the places themselves. The globe

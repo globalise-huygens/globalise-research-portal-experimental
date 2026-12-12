@@ -1120,9 +1120,8 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
 - **The globe** is the last of the filters of every tab whose records have places. It is named
   after its dots: **Settlement map** on the Documents tab, where a dot is a settlement that
   documents were sent from, and **Place map** on the other tabs (both were "Map" until 12
-  December). It has a dot for every place that the results have, counted as the place filter
-  counts its rows: for the query and the other filters, so that a place that you selected does
-  not take the other places off the globe. **The size of a dot says how many results the place
+  December). It has a dot for every place of the results, with every filter that is on: the
+  globe says where these results are. **The size of a dot says how many results the place
   has**: the persons, ships or other records of that place and the places within it, and on the
   Documents tab the documents of a settlement. The largest dot is the place with the most; a
   region, which has everything within it, is a large dot. Where dots lie over each other, the
@@ -1131,14 +1130,20 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
   of the viewer has it: its name, and its other names once its record is read. Move the pointer
   onto the card and click its title or its arrow for the full card of the place.
 - **A click on a dot adds its place to the filter**, as a tick in the Place filter does (Any
-  place on the Ships tab, Settlement on the Documents tab): the results are those of any of
-  the selected places. **A selected dot is white with a dark ring; a click on it takes its place
-  out again.** On the Places tab the list shows the selected places, on the other tabs the
-  persons, ships or other records with one of them or a place within it. Each selected place
-  is among the chips, and can be removed there too. The globe stays as you turned it. (Until 12
-  December a click was that one place alone, and dropped the places that were ticked.) The card
-  of the dot under the pointer lies over the dots right next to it: move the pointer off the
-  card to click one of those.
+  place on the Ships tab, Settlement on the Documents tab). **A selected dot is white with a
+  dark ring; a click on it takes its place out again.** On the Places tab the list shows the
+  selected places, on the other tabs the persons, ships or other records with one of them or a
+  place within it. Each selected place is among the chips, and can be removed there too.
+  (Until 12 December a click was that one place alone, and dropped the places that were
+  ticked.)
+- **The globe follows the results.** After a click on *Jakarta* on the Ships tab it has the
+  places of the ships of Jakarta: Jakarta itself, white, and the other places of those ships.
+  A click on one of those adds it: **two selected places are alternatives**, as two ticks of
+  any filter are, so the list then has the ships of either place and the globe the places of
+  all of them. For the ships that have **both** places, write the two in the search bar
+  (`place:Jakarta place:Texel`; the + of a row of the filter writes the pill): terms in the
+  bar all have to apply. The card of the dot under the pointer lies over the dots right next to
+  it: move the pointer off the card to click one of those.
 - **A small tree is open**: one with at most fifteen items, as after a narrow search. A large
   tree is closed until you open it.
 - **Hold the pointer on a value to see its card**, next to the filters: what the data says about

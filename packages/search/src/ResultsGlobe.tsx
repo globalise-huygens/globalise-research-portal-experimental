@@ -47,8 +47,7 @@ type ResultsGlobeProps = {
 
 /**
  * The places of the results of the open tab on a globe (the design of glob-portal-infomodel#158):
- * every place with coordinates is a dot, as large as its number of results, counted as the place
- * filter counts its rows: for the query and the other filters; on the Documents tab
+ * every place with coordinates is a dot, as large as its number of results; on the Documents tab
  * a dot is a settlement. It is the place filter as a map: a click on a dot adds its place to the
  * filter, as a tick does, and a click on a dot that is selected (white, with a ring) takes it out
  * again; its chip above the results does the same. The pointer on a dot shows
