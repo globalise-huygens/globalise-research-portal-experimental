@@ -41,7 +41,7 @@ describe('the + menu finds something', () => {
   it('lists the things, the event categories and the kinds of concepts that these tests go through', async ({ page }) => {
     await openMenuOnNothing(page);
 
-    await expect(menuRow(page, 'Mentions').getByRole('button')).toHaveText(things);
+    await expect(menuRow(page, 'Mentions & records').getByRole('button')).toHaveText(things);
     await menuItem(page, 'Event').click();
     await expect(tree(page).first().getByTestId('query-builder-value')).toHaveText(eventCategories);
     await menuItem(page, 'Concept').click();

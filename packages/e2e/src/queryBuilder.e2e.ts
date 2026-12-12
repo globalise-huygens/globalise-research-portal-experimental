@@ -9,7 +9,7 @@ const describe = it.describe;
 const rows = {
   Keywords: ['"exact phrase"', '"loose phrase"~1', '* any letters', '? one letter', 'similar~1'],
   Combine: ['AND', 'OR', 'NOT', '( )', 'within N words', 'not as a …'],
-  Mentions: ['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event'],
+  'Mentions & records': ['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event'],
   'Document metadata': ['title:', 'year:', 'doctype:', 'archive:', 'inventory:', 'settlement:', 'language:'],
   Translation: ['translation:( … )'],
 };
@@ -130,7 +130,7 @@ describe('query builder', () => {
     await expect(suggestions(page).nth(2)).toBeVisible();
 
     // One line that says where one is, and the second level of the person
-    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions › Person · Document metadata · Translation');
+    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions & records › Person · Document metadata · Translation');
     await expect(menuItem(page, 'Place')).toHaveCount(0);
     await expect(detail(page)).toHaveCount(0);
     await expect(secondLevel(page).getByRole('button', { name: /A word in person mentions/ })).toBeVisible();
@@ -171,7 +171,7 @@ describe('query builder', () => {
 
     // A value that is typed by hand folds the menu too, and taking it away unfolds it
     await page.keyboard.type('place:bat');
-    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions › Person · Document metadata · Translation');
+    await expect(page.getByTestId('query-builder-trail')).toHaveText('Keywords · Combine · Mentions & records › Person · Document metadata · Translation');
     for (const _letter of 'place:bat') {
       await page.keyboard.press('Backspace');
     }
@@ -233,7 +233,7 @@ describe('query builder', () => {
 
       // While the value is typed the menu is folded: the line about the item is gone, and the
       // second level still shows which field of the place is written
-      await expect(page.getByTestId('query-builder-trail')).toContainText('Mentions › Place');
+      await expect(page.getByTestId('query-builder-trail')).toContainText('Mentions & records › Place');
       await expect(detail(page)).toHaveCount(0);
       await expect(secondLevel(page).getByRole('button', { name: 'origin:', exact: true })).toBeVisible();
       expect(await textOf(page)).toBe('paard origin:javaan');
@@ -500,7 +500,7 @@ describe('query builder', () => {
     await expect(menu(page).getByRole('heading', { level: 2 })).toHaveText('Build a search');
     await expect(menu(page).getByRole('heading', { level: 3 })).toHaveText(Object.keys(rows));
     // A mention is searched in the texts and in the reference data (Lodewijk, 12 December)
-    await expect(menuRow(page, 'Mentions')).toContainText('where the texts are tagged with it, and in the reference data on the other tabs');
+    await expect(menuRow(page, 'Mentions & records')).toContainText('where the texts are tagged with it, and in the reference data on the other tabs');
     await expect(menu(page).getByRole('heading', { level: 3, name: 'Reference data' })).toHaveCount(0);
     await expect(menuItem(page, 'Place').locator('svg')).toBeVisible();
     await expect(menuItem(page, 'title:').locator('svg')).toHaveCount(0);
@@ -519,7 +519,7 @@ describe('query builder', () => {
       await menuItem(page, item).focus();
 
       // A thing is told about as its field is written
-      await expect(detail(page).locator('p code')).toHaveText(rows.Mentions.includes(item) ? toFieldOfThing(item) : item);
+      await expect(detail(page).locator('p code')).toHaveText(rows['Mentions & records'].includes(item) ? toFieldOfThing(item) : item);
       await expect(detail(page).locator('p')).toHaveText(/ \S.{20,}\.$/);
       await expect(detail(page).getByRole('button', { name: /^Try / })).toBeVisible();
     }

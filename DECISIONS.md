@@ -9422,3 +9422,17 @@ number?" The snippet in it was between one of scan 221 and one of scan 222.
   than the index), and every snippet of the translation of a document whose record is not read
   within five seconds. `MANUAL.md` says so.
 - Tests: `pageTranslations.spec.ts` ("a snippet that runs from a page into the next").
+
+### 432. The row of the + menu is "Mentions & records" (answers the last point of decision 430)
+
+Lodewijk, on the advice of decision 430 ("Entities & events"): "No, it's clear that they are
+entities & events; I'm thinking more along the line of 'Mentions and finds' or 'Mentions in text
+and data'." Of five suggestions he chose **"Mentions & records"**: a mention is what the texts
+are tagged with, a record is what the reference data has, and the row searches both. "Record"
+is the word of `MANUAL.md` and of the tabs for an entry of the reference data.
+
+- The row was "Mentions" since decision 390. Its hint, the line of the open menu and the lines
+  of its fields stay as decision 418 has them. The folded menu reads "Keywords · Combine ·
+  **Mentions & records › Person** · …".
+- It is as long as "Document metadata": one line, at 1400 px and on a phone.
+- Tests: `menu.spec.ts`, `queryBuilder.e2e.ts`, `queryBuilderFinds.e2e.ts`.

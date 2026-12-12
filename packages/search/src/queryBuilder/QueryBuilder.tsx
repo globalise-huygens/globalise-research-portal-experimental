@@ -39,7 +39,7 @@ type SecondLevel = {
  * second level again, and takes its field out of the bar where that has no value yet.
  *
  * The menu folds while the value of a field is typed in the bar (`person:jan`): the groups become
- * one line that says where one is ("Mentions › Person"), and the second level stays, so that the
+ * one line that says where one is ("Mentions & records › Person"), and the second level stays, so that the
  * suggestions of the bar, which open under the menu, are not far from what is typed. It unfolds
  * when the value is done, a suggestion that is picked or a value that is taken away, and with
  * "Build a search". Words that are typed leave the menu as it is: its items are for those.

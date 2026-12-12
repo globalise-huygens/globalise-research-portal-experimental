@@ -37,6 +37,9 @@ export type MenuRow = {
   items: MenuItem[];
 };
 
+/** The row of the menu with what the texts mention and the reference data has records of */
+export const mentionsRow = 'Mentions & records';
+
 // How words are matched, anywhere in the text
 const matchItems: MenuItem[] = [
   {
@@ -113,7 +116,9 @@ export function getMenu(fields: readonly FieldDefinition[] = fieldRegistry, thin
   return [
     { label: 'Keywords', hint: 'Words, anywhere in the text', items: matchItems },
     { label: 'Combine', hint: 'How keywords and mentions go together', items: combineItems },
-    { label: 'Mentions', hint: 'A person, a place, an event: where the texts are tagged with it, and in the reference data on the other tabs', items: mentions },
+    // "Mentions & records" (Lodewijk, 12 December; "Mentions" before): a mention is in the texts,
+    // a record in the reference data, and the row searches both
+    { label: mentionsRow, hint: 'A person, a place, an event: where the texts are tagged with it, and in the reference data on the other tabs', items: mentions },
     { label: 'Document metadata', hint: 'What is known about a document as a whole', items: metadata.map(toFieldItem) },
     // The translation has no annotations: the mentions are of the original (Lodewijk, 12 December)
     { label: 'Translation', hint: 'The English text, as words: it is not tagged, so no mentions in it', items: ofKinds('translation').map(toFieldItem) },

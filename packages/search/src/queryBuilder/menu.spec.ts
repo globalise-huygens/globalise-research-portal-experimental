@@ -2,22 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { getQuery } from '@knaw-huc/searchfield';
 import { type FieldDefinition, fieldRegistry } from '../fields/fieldRegistry';
 import { getQueryMessages } from '../indices/documents/queryMessages';
-import { getItems, getMenu } from './menu';
+import { getItems, getMenu, mentionsRow } from './menu';
 
 const itemsOf = (row: string, fields?: readonly FieldDefinition[]) => getMenu(fields).find(({ label }) => label === row)?.items ?? [];
 const labelsOf = (row: string, fields?: readonly FieldDefinition[]) => itemsOf(row, fields).map(({ label }) => label);
-const thing = (label: string, fields?: readonly FieldDefinition[]) => itemsOf('Mentions', fields).find((item) => item.label === label)!;
+const thing = (label: string, fields?: readonly FieldDefinition[]) => itemsOf(mentionsRow, fields).find((item) => item.label === label)!;
 
 describe(getMenu.name, () => {
   it('has a row for the keywords, how terms combine, the mentions, the metadata of documents and the translation', () => {
-    expect(getMenu().map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata', 'Translation']);
+    expect(getMenu().map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions & records', 'Document metadata', 'Translation']);
     expect(labelsOf('Keywords')).toEqual(['"exact phrase"', '"loose phrase"~1', '* any letters', '? one letter', 'similar~1']);
     expect(labelsOf('Combine')).toEqual(['AND', 'OR', 'NOT', '( )', 'within N words', 'not as a …']);
     expect(getMenu().every(({ hint }) => hint.length > 10)).toBe(true);
   });
 
   it('lists the mentions per thing, as the tabs of the results are, and the fields of the documents as they are written', () => {
-    expect(labelsOf('Mentions')).toEqual(['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event']);
+    expect(labelsOf(mentionsRow)).toEqual(['Person', 'Place', 'Ship', 'Organisation / polity', 'Concept', 'Event']);
     expect(labelsOf('Document metadata')).toEqual(['title:', 'year:', 'doctype:', 'archive:', 'inventory:', 'settlement:', 'language:']);
     expect(labelsOf('Translation')).toEqual(['translation:( … )']);
   });
@@ -81,7 +81,7 @@ describe(getMenu.name, () => {
     expect(thing('Concept', [...fieldRegistry, quantity]).fields?.map(({ label }) => label))
       .toEqual(['concept:', 'commodity:', 'document:', 'quantity:']);
     // A thing without a field is not listed
-    expect(labelsOf('Mentions', [quantity])).toEqual(['Concept']);
+    expect(labelsOf(mentionsRow, [quantity])).toEqual(['Concept']);
     expect(thing('Concept', [quantity]))
       .toMatchObject({ explanation: 'A quantity of a commodity in the text.', example: 'quantity:lasten', edit: { do: 'field', name: 'quantity' } });
   });
@@ -89,7 +89,7 @@ describe(getMenu.name, () => {
   it('leaves out a row without fields', () => {
     const withoutTranslation = fieldRegistry.filter(({ kind }) => kind !== 'translation');
 
-    expect(getMenu(withoutTranslation).map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions', 'Document metadata']);
+    expect(getMenu(withoutTranslation).map(({ label }) => label)).toEqual(['Keywords', 'Combine', 'Mentions & records', 'Document metadata']);
   });
 
   it('gives every item an explanation of one line, and an example that can be searched', () => {
@@ -106,7 +106,7 @@ describe(getMenu.name, () => {
   // Lodewijk, 12 December: a mention is not only what the texts are tagged with, and the lines
   // that say so are alike
   it('says of every mention where it is searched, in the same words, and what a picked and a typed value find', () => {
-    const mentions = itemsOf('Mentions').flatMap(({ fields }) => fields ?? []);
+    const mentions = itemsOf(mentionsRow).flatMap(({ fields }) => fields ?? []);
     const onOtherTabs = (name?: string) => Object.keys(fieldRegistry.find((field) => field.name === name)!.search).some((tab) => tab !== 'documents');
 
     expect(mentions.length).toBeGreaterThan(15);
@@ -118,7 +118,7 @@ describe(getMenu.name, () => {
       }
       expect(explanation, field).not.toMatch(/object card/i);
     }
-    expect(getMenu().find(({ label }) => label === 'Mentions')!.hint).toContain('in the reference data');
+    expect(getMenu().find(({ label }) => label === mentionsRow)!.hint).toContain('in the reference data');
   });
 
   it('writes the translation with its brackets: what is between them is searched in the translation', () => {

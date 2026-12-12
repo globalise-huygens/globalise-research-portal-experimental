@@ -547,7 +547,7 @@ You see how a query is written while you put it together.
 | --- | --- | --- |
 | Keywords | `"exact phrase"` · `"loose phrase"~1` · `* any letters` · `? one letter` · `similar~1` | How words are matched, anywhere in the text |
 | Combine | `AND` · `OR` · `NOT` · `( )` · within N words · not as a … | How keywords and mentions go together |
-| Mentions | Person · Place · Ship · Organisation / polity · Concept · Event | A person, a place, an event: searched where the texts are tagged with it, and in the reference data on the other tabs. Listed as the tabs of the results are. A thing opens a second level with its fields, the ways to search it, and its values |
+| Mentions & records | Person · Place · Ship · Organisation / polity · Concept · Event | A person, a place, an event: searched where the texts are tagged with it (a mention), and in the reference data on the other tabs. Listed as the tabs of the results are. A thing opens a second level with its fields, the ways to search it, and its values |
 | Document metadata | `title:` `year:` `doctype:` `archive:` `inventory:` `settlement:` `language:` | What is known about a document as a whole: its title, dates, type, place in the archive, settlement and language |
 | Translation | `translation:( … )` | Words in the English translation of a document. The translation is not tagged: a mention (a person, a place, an event) is searched in the original, outside the brackets, and inside them the bar says that it can't be used |
 
@@ -568,7 +568,7 @@ You see how a query is written while you put it together.
 - **The suggestions of the bar open under the menu** while the menu is open, so that you see
   both: click *Person*, type a name, and pick a person from the list under the menu.
 - **The menu folds while you type a value.** After `person:`, as soon as you type a letter, the
-  groups become one line that says where you are ("Keywords · Combine · **Mentions › Person** ·
+  groups become one line that says where you are ("Keywords · Combine · **Mentions & records › Person** ·
   …"). The second level stays: the fields of the person and the ways to search. The suggestions
   are right under it. Pick a suggestion, or take the value away, and the menu unfolds; so does
   a click on **Build a search**. Typing plain words leaves the menu open: its items (AND, OR,
