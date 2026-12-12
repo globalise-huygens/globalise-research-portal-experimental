@@ -9351,3 +9351,29 @@ the globe to update after applying a filter."
   selected place out with a click on its dot" (on the Ships tab, where the globe after the
   first click has the other places of those ships), and the settlements of the documents with
   one of them selected.
+
+### 429. A snippet on a scan that two documents share says so: "Scan 92 · also in the next document"
+
+Lodewijk's answer to question 2 of decision 419: variant A of the mock-up.
+
+- **What it is about.** A scan can have the end of one document and the start of the next. The
+  index has all of the text of such a scan in both documents (checked in the offsets database:
+  scan 92 of inventory 1763 has the same 28 lines in `…_0069-0092` and in `…_0092-0106`), so a
+  hit on it is found in both, and the same passage is in two results. That is right; the list
+  did not say it.
+- **The note** is behind the scan of the snippet, in its label, lighter than the number: "also
+  in the next document", "also in the previous document", or "also in 2 other documents" where
+  a scan is in more than two (up to six in the data). On the snippets of that scan only.
+- **How it is known.** Only the first and the last scan of a document can be shared: in
+  inventory 1763, 48 scans are the end of one of its 105 documents and the start of another,
+  and no document lies over another in any other way. The names of the documents say on which
+  scans they start and end, so with the snippets of a document the server asks the index for
+  the documents of the inventory that end on its first scan or start on its last (one request
+  of a few milliseconds, kept for an hour per document). Which of two is "next" is their order
+  in the inventory.
+- **Not done**: a link to the other document from the note (the note is inside the link of the
+  snippet), and the same note in the viewer, where upstream #161 marks where a document starts
+  on a scan.
+- Tests: `sharedScans.spec.ts`; `snippets.e2e.ts`: the two results of
+  `krankbesoeker "van der Stad" inventory:1763` each say that scan 92 is in the other one, and
+  a snippet of a scan of one document says nothing.

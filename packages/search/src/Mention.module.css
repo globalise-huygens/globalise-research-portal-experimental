@@ -69,6 +69,12 @@
     white-space: nowrap;
 }
 
+/* That the scan is also in another document: in the label of the scan, lighter than its number */
+.shared {
+    font-weight: 400;
+    opacity: 0.85;
+}
+
 /* The room of a snippet that is being asked for, without a text: as high as a snippet mostly is,
    so that the results under it stay where they are. A snippet is about 200 characters
    (`snippetSize`), which are some 1340 px of text, on as many lines as fit in the width of the

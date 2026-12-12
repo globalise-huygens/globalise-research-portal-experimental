@@ -1288,6 +1288,14 @@ packages/app/src/share/useResolveManifestRoute.ts
   (`locateSnippets`), so a snippet and the viewer agree. For some inventory numbers the database
   counts every scan from 0; `countThroughDocument` places the scans after each other first
   (DECISIONS.md, decision 173).
+- **A scan that two documents share** (decision 429). Where one document ends and the next
+  starts on the same scan, the index has all of the text of that scan in both, so a hit on it
+  is a snippet of both results. With the snippets of a document the server says which of its
+  scans are also in another document (`sharedScans` of `DocumentSnippets`): only its first and
+  its last scan can be, so it asks the index for the documents of the inventory whose name
+  ends on the one or starts on the other (`toNeighbourPatterns`, `toSharedScans` in
+  `indices/documents/sharedScans.ts`; kept for an hour per document). The snippet shows it
+  behind its scan (`Mention.tsx`). Without an answer the snippets come without the note.
 - **The index repeats text.** Where annotations overlap, the text of a document in the index has
   the shared text twice, so a hit after it is further on in the index than in the document, where
   the offset database counts. `findTextRanges` corrects that: `fitLines` checks whether the

@@ -1,4 +1,5 @@
 import type { SearchHighlight, SearchHighlightField } from '@elastic/elasticsearch/lib/api/types';
+import type { SharedScans } from './sharedScans';
 import type { Offsets } from '@knaw-huc/faceted-search-react';
 
 /** How many snippets of a document a result shows before it is asked for more */
@@ -82,4 +83,7 @@ export type DocumentSnippets = {
   // How many hits all the snippets have together: the words that are marked, which the viewer
   // counts. A snippet can have more than one
   totalHits: number;
+  // The scans of the document that are also in another document: a hit on one of them is in the
+  // snippets of that document too (sharedScans.ts)
+  sharedScans?: SharedScans;
 };

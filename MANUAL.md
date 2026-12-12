@@ -989,6 +989,12 @@ A snippet is a piece of the text of a document that shows why the document match
   snippet, in the middle of it as a group; a marked word further on has a snippet of its own.
   No text is in two snippets.
 - **Every snippet says on which scan it is** ("Scan 939"): the scan of its first marked word.
+- **A scan that two documents share.** A scan can have the end of one document and the start of
+  the next, and both documents then have the text of that scan. A word on it is found in both,
+  so the same passage is in two results. Its snippet says so behind the scan: "Scan 92 · also
+  in the next document" (or "the previous document", or "2 other documents" where more
+  documents are on one scan). One scan in thirty is shared so (133,723 of 4,387,349), and
+  always at the first or the last scan of a document.
 - **A passage is shown once.** The search index has the last part of many documents twice. A
   snippet from such a copy is the same passage as the one before it, so it is left out and not
   counted.

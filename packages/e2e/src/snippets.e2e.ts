@@ -120,6 +120,29 @@ describe('snippets', () => {
       expect(await page.content()).not.toContain('_hit_term');
     });
 
+    // Lodewijk, 12 December: a hit on a scan where one document ends and the next starts is in
+    // both results, as it should be; the two snippets say that their scan is in the other one too
+    it('says of a snippet on a scan that two documents share that the scan is also in the other document', async ({ page }) => {
+      // Scan 92 of inventory 1763 is the last of one document and the first of the next
+      await searchFor(page, 'krankbesoeker "van der Stad" inventory:1763');
+      await expect(results(page)).toHaveCount(2);
+      const scans = page.getByTestId('snippet-scan');
+      await expect(scans).toHaveCount(2);
+
+      // In the order of the list, whichever of the two comes first
+      const notes = await scans.allInnerTexts();
+      expect([...notes].sort()).toEqual(['Scan 92 · also in the next document', 'Scan 92 · also in the previous document']);
+      // The same passage in both
+      const [first, second] = await snippets(page).locator('> span:last-child').allInnerTexts();
+      expect(first).toContain('krankbesoeker');
+      expect(first).toBe(second);
+    });
+
+    it('says nothing after the scan of a snippet that is in one document alone', async ({ page }) => {
+      await searchFor(page, '"prins eugenius"');
+      await expect(page.getByTestId('snippet-scan').first()).toHaveText(/^Scan \d+$/);
+    });
+
     it('says on which scan every snippet is', async ({ page }) => {
       await searchFor(page, '(place:Batavia event:Arriving)~5');
       const first = results(page).first();

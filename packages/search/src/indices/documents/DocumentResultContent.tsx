@@ -105,6 +105,7 @@ function Snippets({ result }: { result: DocumentSearchResult }) {
       <ul id={listId} ref={listRef} className={classes.mentions} aria-busy={isFetching || (!data && !isError)}>
         {data?.snippets.map((snippet, idx) => (
           <Mention key={idx} document={result} snippet={snippet} namesText={namesText}
+            sharedScan={snippet.page === undefined ? undefined : data.sharedScans?.[snippet.page]}
             isOpened={idx === openedSnippet?.index} onOpen={() => rememberOpened({ index: idx, listed })}/>
         ))}
         {/* The room of the snippets that are on their way */}

@@ -12,6 +12,7 @@ import { createTimedCache } from './timedCache';
 import { toTranslationSnippet } from './toTranslationSnippet';
 import { findTranslationField } from '../fields/fieldRegistry';
 import documents from '../indices/documents/index.ts';
+import { type SharedScans, toNeighbourPatterns, toSharedScans } from '../indices/documents/sharedScans';
 import { type DocumentSnippets, maxSnippets, type Snippet, snippetSize, toTranslationHighlight } from '../indices/documents/snippets';
 
 const DocumentSnippetsRequestSchema = GlobaliseSearchStateSchema
@@ -27,6 +28,8 @@ const DocumentSnippetsRequestSchema = GlobaliseSearchStateSchema
 const recordTimeout = 5000;
 // The translations of the pages of a document, for the next snippets of the same document
 const cachedTranslations = createTimedCache({ maxAge: 10 * 60 * 1000, maxEntries: 20, maxKeyLength: 100 });
+// The scans that a document shares with another: the same for every search
+const cachedSharedScans = createTimedCache({ maxAge: 60 * 60 * 1000, maxEntries: 2000, maxKeyLength: 100 });
 
 /**
  * The snippets of one document for a search: how many there are in all, and the first of them, in
@@ -48,14 +51,17 @@ const documentSnippets = createServerFn({ method: 'POST' })
     const query = await getSearchQuery(elastic, documents, data.query, {
       selected: data.facets, documentName: data.document, expansions: data.queryExpansions,
     });
-    const found = await elastic.search<{ annotatedText?: string }>({
-      index: documents.esIndex,
-      size: 1,
-      _source: ['annotatedText'],
-      timeout: searchTimeout,
-      query: query ?? undefined,
-      highlight: { fields: { annotatedText: toHitsHighlight(data.document), ...toTranslationHighlight(maxSnippets, translationField) } },
-    });
+    const [found, sharedScans] = await Promise.all([
+      elastic.search<{ annotatedText?: string }>({
+        index: documents.esIndex,
+        size: 1,
+        _source: ['annotatedText'],
+        timeout: searchTimeout,
+        query: query ?? undefined,
+        highlight: { fields: { annotatedText: toHitsHighlight(data.document), ...toTranslationHighlight(maxSnippets, translationField) } },
+      }),
+      findSharedScans(data.document),
+    ]);
     // What Elasticsearch has when it is stopped is a part of the hits: not shown as all of them
     if (found.timed_out) {
       throw new Error(toTimeoutMessage(data.query));
@@ -77,10 +83,43 @@ const documentSnippets = createServerFn({ method: 'POST' })
       total: ofTranslation.length + original.length,
       totalHits: [...allTranslated, ...original].reduce((count, { hits }) => count + hits.length, 0),
       snippets: [...await withTranslationScans(data.document, translated), ...original.slice(0, data.limit - translated.length)],
+      ...(Object.keys(sharedScans).length > 0 && { sharedScans }),
     };
   });
 
 export default documentSnippets;
+
+// As many other documents as can share the two scans at the ends of a document, and more
+const maxNeighbours = 20;
+
+/**
+ * The scans of a document that are also in another document: the scan on which the one before it
+ * ends, or the one after it starts. The index has all of the text of such a scan in both, so a
+ * hit on it is in the snippets of both. Asked of the index by the names of the documents of the
+ * inventory, which say on which scans they start and end. Without an answer the snippets are
+ * shown without the note: it is not what was searched for.
+ */
+async function findSharedScans(document: string): Promise<SharedScans> {
+  const patterns = toNeighbourPatterns(document);
+  if (patterns.length === 0) {
+    return {};
+  }
+  try {
+    return await cachedSharedScans(document, async () => {
+      const result = await elastic.search<{ name?: string }>({
+        index: documents.esIndex,
+        size: maxNeighbours,
+        _source: ['name'],
+        timeout: searchTimeout,
+        query: { bool: { should: patterns.map((value) => ({ wildcard: { name: { value } } })), minimum_should_match: 1 } },
+      });
+      return toSharedScans(document, result.hits.hits.flatMap((hit) => hit._source?.name ?? []));
+    });
+  } catch (error) {
+    console.warn(`The documents next to ${document} could not be asked for: its snippets don't say which scans it shares.`, error);
+    return {};
+  }
+}
 
 async function withTranslationScans(document: string, snippets: Snippet[]): Promise<Snippet[]> {
   if (snippets.length === 0) {
