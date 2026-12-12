@@ -256,6 +256,45 @@ describe('the button back to the search results', () => {
     await expect(backButton(page)).toHaveCount(0);
     await expect(page.locator('.back-button-divider')).toHaveCount(0);
     await expect(skipLink(page)).toHaveCount(0);
+    // The way to the scan navigation is of every viewer; without a search there are no hits to skip to
+    await expect(page.getByTestId('skip-to-scan-navigation')).toHaveCount(1);
+    await expect(page.getByTestId('skip-to-search-hit')).toHaveCount(0);
+  });
+
+  // Lodewijk, 12 December: the scan navigation and the search hits are in the same bar, and are
+  // not reached with Tab going forward either
+  it('has two more stops after it for the keyboard: to the scan navigation and to the next search hit', async ({ page }) => {
+    await openSearch(page);
+    const snippet = await snippetFarDown(page);
+    await snippet.focus();
+    await page.keyboard.press('Enter');
+    await expectViewer(page);
+    const toScans = page.getByTestId('skip-to-scan-navigation');
+    const toHit = page.getByTestId('skip-to-search-hit');
+    await expect(page.getByRole('button', { name: 'Next search hit', exact: true })).toBeVisible();
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(toScans).toBeFocused();
+    await expect(toScans).toHaveText('Skip to the scan navigation');
+    await expect(toScans).toBeInViewport();
+    expect((await toScans.boundingBox())!.width).toBeGreaterThan(100);
+    await page.keyboard.press('Tab');
+    await expect(toHit).toBeFocused();
+    await expect(toHit).toHaveText('Skip to the next search hit');
+    // Not to be seen without the focus
+    expect((await toScans.boundingBox())!.width).toBeLessThanOrEqual(1);
+
+    // The focus goes to the control itself: Enter there is the next hit
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Next search hit', exact: true })).toBeFocused();
+
+    // And to the first control of the scan navigation that can take it, from where Tab goes on in the bar
+    await toScans.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.bottom-bar').getByRole('button', { name: /^(First|Previous|Next) scan$/ }).first()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.bottom-bar :focus')).toHaveCount(1);
   });
 
   // Lodewijk, 12 December: the button is the last part of the viewer, after every word of the scan
