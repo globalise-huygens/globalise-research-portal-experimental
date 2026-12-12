@@ -190,7 +190,6 @@ Every field of the query language:
 | `status:` | | a status of a person in the text, or a narrower one | `status:slaaf` |
 | `place:` | | a place in the text: a typed name as words of a tagged place name, a picked place by every mention that is linked to it | `place:Batavia` |
 | `origin:` | `associated:` | a word that is derived from the name of a place: *Javaan*, *Chinees*, *Engels* | `origin:javaan` |
-| `country:` | | no documents: the places that are in this country of today, on the Places tab | `country:Indonesia` |
 | `ship:` | | a ship in the text: a typed name as words of a tagged ship name, a picked ship by the mentions that are linked to the record | `ship:hollandia` |
 | `shiptype:` | | a type of ship or boat in the text, or a narrower one | `shiptype:jacht` |
 | `organisation:` | `organization:`, `group:` | an organisation in the text: a typed name as words of a tagged organisation, a picked one by the mentions that are linked to the record | `organisation:compagnie` |
@@ -198,8 +197,6 @@ Every field of the query language:
 | `concept:` | | a word that is linked to this concept of the thesaurus, or to a narrower one; a typed label is every concept with that label | `concept:koopman` |
 | `commodity:` | | a commodity in the text, or a narrower one, and the words that say its quality | `commodity:nagelen` |
 | `document:` | | a document that the text mentions, or a narrower kind. The type of a document itself is `doctype:` | `document:instructie` |
-| `scheme:` | | no documents: the concepts that are in this scheme of the thesaurus, on the Concepts tab | `scheme:occupations` |
-| `collection:` | | no documents: the concepts that are in this collection of the thesaurus, on the Concepts tab | `collection:ritual` |
 | `event:` | | an event of this class or category | `event:Arriving` |
 | `title:` | | these words in the title of the document | `title:missive` |
 | `year:` | | dates that overlap this year, or these years | `year:1680-1690` |
@@ -211,16 +208,14 @@ Every field of the query language:
 | `translation:` | | these words in its English translation, between brackets, and `translation:*` for a document that has a translation. The words are searched as written: no spelling variants, and *peppers* is not *pepper*. See "Snippets" for what a result shows | `translation:(pepper cloves)` |
 
 The fields from `person:` to `event:` are about what is tagged in the text, so they can be inside
-`( … )~N` and after `NOT IN` (but for the three that are about no document, below; and after
-`NOT IN`, `concept:` and `polity:` have no meaning). The fields from `title:` on are about the
+`( … )~N` and after `NOT IN` (after `NOT IN`, `concept:` and `polity:` have no meaning). The fields from `title:` on are about the
 document as a whole. On the other tabs a field is searched in the records: see "Tabs".
 
-Three fields are about the records of one tab, and about no document: `country:` (the places),
-`scheme:` and `collection:` (the concepts). They are what the **+** of the filters *Country*,
-*Concept scheme* and *Collection* writes, and they are not in the + menu. With one of them in the query the Documents tab shows
-"–" and says why, as every tab does for a field that is not about what it holds. A country is
-its English name as a whole (`country:"Sri Lanka"`, or `country:ind*`); a scheme or a collection
-is found by the words of its label (`scheme:occupations`).
+**No field is about one tab alone.** `country:`, `scheme:` and `collection:` were such fields
+until 12 December 2026: only the Places or the Concepts tab searched them. They are gone, as
+fields and as the **+** of the filters *Country*, *Concept scheme* and *Collection*; the
+filters themselves are there as before. An old link with `country:Indonesia` searches those
+words, and a line above the tabs says "“country:” is not a field; searched as text."
 
 How the fields are searched:
 
@@ -562,9 +557,6 @@ You see how a query is written while you put it together.
   `origin:` and `event:`), then what a value finds that you **picked** from the suggestions
   (only that person, place or concept) and what one finds that you **typed** (every one with
   those words in its name).
-- **Not in the menu**: `country:`, `scheme:` and `collection:`, which only the Places or the
-  Concepts tab searches. They can be typed, and the **+** of the filters *Country*, *Concept
-  scheme* and *Collection* writes them.
 - **Point at an item** (or move to it with the keyboard) and the line under the groups says
   what it does, with an example. **Click the example** ("Try `place:Batavia`") to search for
   it: it takes the place of your query. The back button of the browser brings your query back.
@@ -813,12 +805,12 @@ everything that belongs to the open one: its filters and its results.
 | --- | --- | --- |
 | Documents | The documents of the archives, with snippets | The text and its annotations, as described under "Query language" |
 | Persons | The persons of the reference data | Their names; `person:`, `profession:`, `status:`, `identity:`, `concept:`, `place:` (the persons with that place or a place within it), `polity:` (its rulers and subjects: a typed name is the name of the polity as the record of a person has it, a picked polity any of its names), `year:` |
-| Places | The places | Their names; `place:` (a picked place: that place and the places within it), `country:` (the places in that country of today), `polity:` (the places that the record of the polity names as its own; not the places that share its name), `concept:` (the places of that type) |
+| Places | The places | Their names; `place:` (a picked place: that place and the places within it), `polity:` (the places that the record of the polity names as its own; not the places that share its name), `concept:` (the places of that type) |
 | Ships | The ships | Their names; `ship:`, `place:` (the ships with that place or a place within it, also as a departure or an arrival), `person:` and `organisation:` (their owners), `concept:` (the ships of that type), `year:` |
 | Organisations | The organisations | Their names; `organisation:`, `place:`, `concept:` (the organisations of that type), `year:` |
 | Polities & rulers | The polities, with their dynasties and rulers | Their names and the names of their rulers; `polity:`, `place:`, `person:` (the polities that the person ruled), `concept:` (the type of the polity or of its dynasty), `year:` |
 | Conversions | The conversions of money, weights and measures | Their names; `place:`, `concept:` (the unit or the commodity), `year:` |
-| Concepts | The concepts of the thesaurus | Their labels; `concept:`, `profession:`, `status:`, `identity:`, `doctype:`, `scheme:` and `collection:` (the concepts in that scheme or collection) |
+| Concepts | The concepts of the thesaurus | Their labels; `concept:`, `profession:`, `status:`, `identity:`, `doctype:` |
 
 - **A search opens on Documents.** Click a tab to see its results; the query stays. The open tab
   is in the url (`/search?q=batavia&tab=ships`), so the back button returns to the tab before, and
@@ -855,10 +847,8 @@ everything that belongs to the open one: its filters and its results.
   nothing about ships, so the Ships tab shows "Ships (–)". Hold the pointer on the tab, or open it,
   to read why. Every part of a query has to apply to a tab: `ship:batavia doctype:letter` shows the
   dash on Ships as well. Words near each other, `( … )~N`, and `NOT IN` are about the text of
-  documents, so every other tab shows the dash for them. The Documents tab shows it for the
-  three fields that are about records alone: `country:Indonesia` is a search of places, so
-  "Documents (–)", and the line under the bar, which reads how the documents are searched, is
-  empty.
+  documents, so every other tab shows the dash for them. The Documents tab never shows it:
+  the documents search every field.
 - **0** means that the tab searched the query and found nothing.
 - **A question mark** means that the count could not be made; the other tabs still show theirs.
 - **Click the title of a record** to open its object card. A document opens in the viewer, by
@@ -1173,8 +1163,8 @@ the **+** adds the value to the search bar, for every tab (see "Add to search").
 
 ### Add to search
 
-Every value of a filter has a **+** behind its number, but for the two filters of the voyages
-of a ship (below). Hold the pointer on it: a tooltip shows the term that
+Every value of a filter has a **+** behind its number, but for what the search bar has no
+field for: the two filters of the voyages of a ship, Country, a scheme and Collection (below). Hold the pointer on it: a tooltip shows the term that
 a click adds, in the colour that the search bar will show it in ("Adds Utrecht to the search bar, as place:", or
 "Adds year:1700-1710 to the search bar"), the + turns white, and the search bar lights up,
 because that is where the term goes. It
@@ -1192,8 +1182,6 @@ its own tab, a pill is searched on every tab.
 | Occupation, Status, Identity | A `profession:`, `status:` or `identity:` pill |
 | Relation; the types of places, ships, organisations and polities; Unit and Commodity; a concept below a scheme (Concepts tab) | A `concept:` pill |
 | Place | A `place:` pill |
-| Country (Places tab) | `country:Indonesia` |
-| A scheme of Concept scheme, Collection (Concepts tab) | A `scheme:` or a `collection:` pill |
 | Owner | A `person:` or an `organisation:` pill |
 | Ruler | A `person:` pill |
 | Polity (of a person), Dynasty | `polity:"…"` |
@@ -1220,9 +1208,9 @@ its own tab, a pill is searched on every tab.
   name it: the persons, ships and other records with that place are found. No text is linked to
   it, so the Documents tab finds nothing for it, and a line above the tabs says so and gives
   its name as words (`place:Stockholm`); the pill has no card of a record.
-- **Country, Concept scheme and Collection** write a field that only their own tab searches
-  (`country:`, `scheme:`, `collection:`). The other tabs, the documents too, then show a dash:
-  a country is known of places, not of documents or persons.
+- **Country, the schemes of Concept scheme, and Collection have no +** (since 12 December):
+  they are known of the records of one tab alone, and the search bar has no field for that. A
+  concept below a scheme has its +, as before. Tick the value to filter.
 - The back button returns to the search before the +.
 - The + adds to the query as it was last searched. Text that you typed in the bar after that and
   did not search is replaced; undo brings it back.
@@ -1462,5 +1450,5 @@ Collected from the sections above, with what causes it.
 | See every year of a ship in the list | The index has the dates of the voyages since 6 December, but not every last year of a ship (about one ship in twenty). The list shows the years of the index, which its order and its Date filter go by; the object card of the ship has all of them | The result list |
 | Open every snippet on the right scan | For some documents of inventory numbers 1584 to 2041 the data that places a text on its scans is wrong | Snippets |
 | Reach the scan navigation and the search hits of the viewer with Tab | The focus is lost after the card of a tag in the sidebar or of the first tagged word of the scan, which are before them (the viewer's). Shift+Tab from the top of the page reaches them; the way back to the results is the first stop of Tab | Keyboard and screen reader |
-| Add a voyage place of a ship to the search bar | No field is a place as the departure or the arrival of a voyage, and only the Ships tab could search one: the two filters have no + | Add to search |
+| Add a voyage place of a ship, a country, a scheme or a collection to the search bar | No field is about what one tab alone holds: these filters have no + | Add to search |
 | Show the card of a filter value without a pointer | The card opens under the pointer | Filters |

@@ -8,8 +8,8 @@ import { isRecordsTab, tabDefinitions, type Tab } from '../fields/tabs';
  * search the whole query.
  *
  * Every part of a query has to apply: `ship:batavia doctype:letter` asks for something that is both,
- * and no ship is a letter. A tab with records can't search what is about the text of documents;
- * the documents can't search a field that is about records alone (`country:`).
+ * and no ship is a letter. A tab with records can't search what is about the text of documents.
+ * The documents search every field: none is about records alone since 12 December 2026.
  */
 export default function whyNotSearched(query: TreeQuery | undefined, tab: Tab): string | undefined {
   if (!query) {

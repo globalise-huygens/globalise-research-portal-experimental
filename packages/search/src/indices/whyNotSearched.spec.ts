@@ -77,14 +77,13 @@ describe(whyNotSearched.name, () => {
       .toContain('“person:”');
   });
 
-  // Lodewijk, 8 December: a + for every filter, so a field for the country of a place and for
-  // the scheme and the collection of a concept, which only their own tab can search
-  it('searches a field that is about the records of one tab on that tab alone, and not in the documents', () => {
+  // `country:`, `scheme:` and `collection:` were fields of one tab each until 12 December 2026
+  // (Lodewijk had them taken away). An old link with one of them is words, as any name that is no
+  // field: the documents search it, and no tab says "is about …"
+  it('has no field that the documents do not search', () => {
+    expect(fieldRegistry.filter(({ search }) => !search.documents)).toEqual([]);
+    expect(why('country:Indonesia', 'documents')).toBeUndefined();
     expect(why('country:Indonesia', 'places')).toBeUndefined();
-    expect(why('scheme:occupations collection:ritual', 'concepts')).toBeUndefined();
-    expect(why('country:Indonesia', 'documents')).toBe('“country:” is about places, so this query is not searched in the documents.');
-    expect(why('country:Indonesia', 'persons')).toBe('“country:” is about places, so this query is not searched in the persons.');
-    expect(why('batavia scheme:occupations', 'documents')).toBe('“scheme:” is about concepts, so this query is not searched in the documents.');
   });
 
   it('lets the documents search everything else, also inside what is about the text', () => {

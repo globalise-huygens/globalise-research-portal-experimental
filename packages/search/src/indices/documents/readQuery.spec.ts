@@ -74,9 +74,10 @@ describe(readQuery.name, () => {
     expect(read('concept:binna')).toBe('Documents with a concept named “binna” (linked mentions, with narrower concepts)');
   });
 
-  it('has no sentence for a query that the documents don’t search: one with a field that is about records alone', () => {
-    expect(read('country:Indonesia')).toBe('');
-    expect(read('batavia scheme:occupations')).toBe('');
+  // `country:` and `scheme:` were fields of the records alone until 12 December 2026
+  it('reads a name that is no field any more as the words that it is searched as', () => {
+    expect(read('country:Indonesia')).toBe('Documents with “country:Indonesia”');
+    expect(read('batavia scheme:occupations')).toBe('Documents with “batavia” and “scheme:occupations”');
   });
 
   it('has no sentence for no query', () => {

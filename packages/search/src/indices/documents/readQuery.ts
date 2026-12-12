@@ -3,7 +3,6 @@ import { eventCategories, findEventCategory, findEventType } from '../../fields/
 import { type DocumentsSearch, type FieldDefinition, findField, toFieldName } from '../../fields/fieldRegistry';
 import { mapExpandableTerms } from '../../queryExpansion/getExpandableTerms';
 import { hasWords } from '../queryParts';
-import whyNotSearched from '../whyNotSearched';
 
 type Conjunction = 'and' | 'or';
 type YearQuery = Extract<TreeQuery, { type: 'year' }>;
@@ -24,12 +23,11 @@ export type ReadOptions = {
  * within 5 words of a payment, from 1680–1690”. What the user wrote is in quotes; the rest says
  * how it is searched, and what is searched with it: the spelling variants of a plain word, the
  * narrower concepts of a concept. What a field finds comes from the field registry, so a new
- * field is read without a change here. Empty for a query without words, for one that is not
- * read, and for one that the documents don't search: it has a field that is about records alone
- * (`country:`).
+ * field is read without a change here. Empty for a query without words and for one that is not
+ * read.
  */
 export default function readQuery(query: TreeQuery | undefined, { countVariants }: ReadOptions = {}): string {
-  if (!query || some(query, isNotRead) || whyNotSearched(query, 'documents')) {
+  if (!query || some(query, isNotRead)) {
     return '';
   }
   // Only the words that the search expands: not a word in a field or next to NOT IN

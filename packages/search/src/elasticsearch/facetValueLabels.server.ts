@@ -39,7 +39,7 @@ const facetValueLabels = createServerFn({ method: 'POST' })
       const groups = facet.groups ? levels.filter(([value, { path }]) => toLastLevel(path) === value).map(([value]) => value) : [];
       const [describe, describeGroup] = await Promise.all([
         describeRecords(elastic, undefined, [], levels.map(([, { path }]) => toLastLevel(path))),
-        groups.length > 0 ? describeSchemes(undefined, [], groups).catch(() => undefined) : undefined,
+        groups.length > 0 ? describeSchemes([], groups).catch(() => undefined) : undefined,
       ]);
       return Object.fromEntries(levels.flatMap(([value, { path, itself }]) => {
         const label = describe(toLastLevel(path))?.label ?? describeGroup?.(value)?.label;

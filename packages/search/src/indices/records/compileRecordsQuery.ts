@@ -131,7 +131,6 @@ class RecordsCompiler {
       case 'link':
       case 'concept':
       case 'conceptRecord':
-      case 'value':
         return distribute(clause, (value) => this.valueQuery(field, search, value));
       // `year:` is a query node of its own
       default:
@@ -150,7 +149,6 @@ class RecordsCompiler {
       case 'link':
       case 'concept':
       case 'conceptRecord':
-      case 'value':
         return this.valueQuery(query.field!, search, toPillValue(query)!);
       default:
         return this.inNames(query, false);
@@ -206,16 +204,7 @@ class RecordsCompiler {
         return oneOf(search.paths.flatMap((path) => this.conceptIds(key).map((id) => namesRecordQuery(path, id))));
       case 'conceptRecord':
         return oneOf(this.conceptIds(key).map((id) => namesRecordQuery(search.path, id)));
-      case 'value':
-        return search.labelled ? this.labelledQuery(search.field, key, value) : wholeValueQuery(search.field, value);
     }
-  }
-
-  // A scheme or a collection of the thesaurus, which the index names by its id: a picked one is
-  // that id, a typed one every one with the text in its label
-  private labelledQuery(field: string, key: string, value: PillValue): Query {
-    const ids = value.kind === 'record' ? [value.id] : this.resolved.values[key] ?? [];
-    return ids.length > 0 ? { terms: { [field]: ids } } : noMatch;
   }
 
   // The concepts of a pill, as the ways of the records name them
@@ -237,9 +226,6 @@ class RecordsCompiler {
         return oneOf([...(search.fields ?? []), ...(search.paths ?? []).map(toTextField)].map((linked) => ({ exists: { field: linked } })));
       case 'years':
         return oneOf([{ exists: { field: search.start } }, { exists: { field: search.end } }]);
-      // `country:*` is every place with a country
-      case 'value':
-        return { exists: { field: toTextField(search.field) } };
       default:
         return noMatch;
     }

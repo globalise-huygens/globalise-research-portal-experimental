@@ -9220,3 +9220,26 @@ Lodewijk: "change the logging so that it only records the hour of the query (not
 
 `package.json`: 1.0.0-e → 1.0.1-e, as Lodewijk asked, in the pull request of this branch (#78).
 The footer of the site shows it.
+
+### 424. `country:`, `scheme:` and `collection:` are gone (overwrites decisions 301 and 418 where they keep them)
+
+Lodewijk's answer to question 5 of decision 419: "remove them entirely". Decision 418 had taken
+them out of the + menu and kept them as fields.
+
+- **The three fields are out of the registry**, and with them the one kind of search that only
+  they had (`by: 'value'` of `RecordsSearch`, with the labels of the schemes that a typed value
+  was looked up in). No field is about the records of one tab alone any more.
+- **The filters *Country*, *Concept scheme* (its schemes) and *Collection* have no +**: there is
+  no field to write. A concept below a scheme has its +, as before (`concept:`). The filters
+  themselves are as they were. With the two voyage filters of decision 418 that is one rule: a
+  + where the search bar has a field for exactly what the row is.
+- **An old link** with `country:Indonesia` searches those words, with the note "“country:” is
+  not a field; searched as text." A pill of a scheme from an old link is its label as words,
+  with its note ("“scheme” is not a field; “Commodities” is searched as text."). Both as any
+  other name that is no field (`header:`).
+- **What went with it**: the Documents tab can no longer be a tab that does not search a query
+  ("Documents (–)" was for these three fields only), so `whyNotSearched` is no longer asked for
+  the documents, in their compiler and in the line that reads the query.
+- Tests: `whyNotSearched.spec.ts` (no field without a search of the documents),
+  `readQuery.spec.ts`, `facets.spec.ts`, `facets.e2e.ts` ("has no + on a country, a scheme or
+  a collection, and one on a concept below a scheme"), `resultTabs.e2e.ts` (the old link).

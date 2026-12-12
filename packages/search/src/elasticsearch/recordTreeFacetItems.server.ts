@@ -84,7 +84,7 @@ const recordTreeFacetItems = createServerFn({ method: 'POST' })
     const [own, describe, describeGroup] = await Promise.all([
       facet.ofResults ? undefined : countItself(search, facet.field, ofSearch, selected, stopped),
       describeRecords(elastic, facet.pill, [...new Set(ofIndex)], asked),
-      groups ? describeSchemes(facet.groups?.pill, [...ofGroups.keys()]) : undefined,
+      groups ? describeSchemes([...ofGroups.keys()]) : undefined,
     ]);
     const tree = buildRecordTree(counted, { describe, own, onlyParents: facet.ofResults });
     return listTree(groups && describeGroup ? groupTree(tree, groups, ofGroups, describeGroup) : tree, { text: data.text, selected });

@@ -43,8 +43,9 @@ describe('the facets of the tabs', () => {
     expect(tabFacets.concepts.map(({ label }) => label)).toEqual(['Concept scheme', 'Collection']);
     expect(findFacet('concepts', 'scheme')).toMatchObject({
       type: 'recordTree', field: 'conceptPath.tree', pill: 'concept', ofResults: true,
-      // A scheme is a group above the tops of the tree, and is added to the search as a scheme
-      groups: { field: 'conceptScheme.tree', pill: 'scheme' },
+      // A scheme is a group above the tops of the tree. It is not added to the search: the search
+      // bar has no field for a scheme (Lodewijk, 12 December)
+      groups: { field: 'conceptScheme.tree' },
     });
   });
 
@@ -67,8 +68,9 @@ describe('the facets of the tabs', () => {
   // Lodewijk, 8 December: a + for every filter but the globe. And, 12 December, but the two
   // voyage places of a ship: no field is a place as the departure or the arrival of a voyage, and
   // `place:` found more ships than the row counted
-  it('all have a field that their values are added to the search as, but the voyage places of a ship', () => {
-    const withoutField = ['ships: departure', 'ships: arrival'];
+  it('all have a field that their values are added to the search as, but what one tab alone holds', () => {
+    // Nor the country of a place and the collection of a concept: what one tab alone holds
+    const withoutField = ['ships: departure', 'ships: arrival', 'places: country', 'concepts: collection'];
     // And but the filter that is not listed: the place of a dot of the globe
     for (const { tab, facet } of everyFacet.filter(({ facet }) => !(facet.type === 'terms' && facet.hidden))) {
       const name = `${tab}: ${facet.key}`;

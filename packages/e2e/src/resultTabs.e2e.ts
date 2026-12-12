@@ -14,7 +14,7 @@ import {
   snippets,
   tabCount,
   tabLabels,
-  tooltip,
+  tooltip, queryProblems,
 } from './searchPage.ts';
 
 const describe = it.describe;
@@ -140,24 +140,15 @@ describe('result tabs', () => {
       await expect(results(page)).toHaveCount(0);
     });
 
-    // Lodewijk, 8 December: a + for every filter, so a field for the country of a place, which
-    // only the places have
-    it('shows a dash on the Documents tab too, for a field that is about records alone, and says why', async ({ page }) => {
+    // `country:` was a field that only the places had, from 8 to 12 December (Lodewijk had it
+    // taken away): a link with it is words now, as any name that is no field
+    it('searches the documents for a name that is no field any more, as words, and says so', async ({ page }) => {
       await page.goto('/search?q=country:Indonesia');
       await expectTabsCounted(page);
-      const reason = '“country:” is about places, so this query is not searched in the documents.';
 
-      expect(await tabCount(page, 'Documents')).toBe('–');
-      expect(await tabCount(page, 'Persons')).toBe('–');
-      expect(toNumber(await tabCount(page, 'Places'))).toBeGreaterThan(1000);
-      await expect(resultTab(page, 'Documents')).toHaveAccessibleDescription(reason);
-      // The open tab says it in place of its results, and the line under the bar reads no documents
-      await expect(page.getByTestId('not-searched')).toHaveText(reason);
-      await expect(results(page)).toHaveCount(0);
-      await expect(page.getByTestId('query-reading')).toHaveText('');
-
-      await resultTab(page, 'Places').click();
-      await expect(results(page)).toHaveCount(10);
+      expect(await tabCount(page, 'Documents')).not.toBe('–');
+      await expect(queryProblems(page)).toContainText('“country:” is not a field; searched as text.');
+      await expect(page.getByTestId('query-reading')).toHaveText('Documents with “country:Indonesia”');
     });
 
     it('shows a dash for words that have to be near each other in the text', async ({ page }) => {

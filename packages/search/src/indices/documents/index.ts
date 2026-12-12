@@ -5,7 +5,6 @@ import { findTranslationField } from '../../fields/fieldRegistry';
 import { tabDefinitions } from '../../fields/tabs';
 import compileQuery from './compileQuery.server';
 import resolveQuery from '../resolveQuery.server';
-import whyNotSearched from '../whyNotSearched';
 import { shownSnippets, toSnippetHighlight } from './snippets';
 import { toDocumentResult } from './toResult';
 
@@ -16,10 +15,7 @@ const documents: SearchIndex<ElasticDocument, DocumentSearchResult> = {
   label,
   icon,
   esIndex: index,
-  // A query with a field that is about records alone (`country:`) is not searched in the documents
-  compile: async (query, { elastic, expansions }) => (whyNotSearched(query, 'documents')
-    ? null
-    : compileQuery(query, { resolved: await resolveQuery(elastic, query), expansions })),
+  compile: async (query, { elastic, expansions }) => compileQuery(query, { resolved: await resolveQuery(elastic, query), expansions }),
   facets: tabFacets.documents,
   source: [
     'identifier',

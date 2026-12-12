@@ -370,10 +370,7 @@ packages/searchfield/src/
   with more than one: a word that is derived from a place name is of persons and of places. A
   thing is named by its own field, the first of its second level (`fields`), which it writes.
   The registry also gives a field its ways of searching (`ways`: a known record, any of the
-  kind, a word in the mentions) and says whether its values are a hierarchy (`hasTree`). A
-  field that no text is tagged with and that the documents don't search (`country:`, `scheme:`,
-  `collection:`) is not in the menu (decision 418): it is typed, or written by the + of its
-  filter.
+  kind, a word in the mentions) and says whether its values are a hierarchy (`hasTree`).
 - **The explanations of the mentions are alike** (decision 418): what it is and where it is
   searched ("in the texts and in the reference data", or "in the texts only"), what a picked
   value finds, what a typed one finds. `menu.spec.ts` holds them to it: the words about the
@@ -648,12 +645,12 @@ packages/search/src/
   another index names by their id: the places of a polity, looked up in `resolveQuery`), `link` (the
   records that name a record of another index: the ships with a place, or with an owner),
   `concept` (the records with the concept or a narrower one), `conceptRecord` (the concepts
-  themselves), `years` and `value` (the value as a whole value of a field: the country of a
-  place; with `labelled`, the id of a scheme or a collection of the thesaurus, which a typed
-  value is looked up for by the words of its label). A `record` search with `within` is also
+  themselves) and `years`. A `record` search with `within` is also
   the records within the picked one: a place on the Places tab, as `place:` is on every other
-  tab. A field without a search for a tab can't be searched there; that can be the documents
-  (`country:`, `scheme:`, `collection:` are about records alone, task 19).
+  tab. A field without a search for a tab can't be searched there. The documents search every
+  field: `country:`, `scheme:` and `collection:`, which were about the records of one tab
+  alone (task 19), are gone since decision 424, with the + of their filters; a name that is no
+  field is searched as words, with a note.
 - **A concept or a place is found by the ways to it.** The ways of a record have every level
   above its own value. So a search for a concept finds the records with it or with a concept
   below it, and `place:` finds the records of a place and of the places within it, without a

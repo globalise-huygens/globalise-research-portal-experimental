@@ -7,8 +7,8 @@ type FacetBase = {
   label: string;
   // The field of the query language that "add to search" writes a value as: `status` for
   // `status:"…"`. Or `byRecordType`, for values that are records of more than one type. Without
-  // it, the values can't be added to the search: no field of the query language asks for them.
-  // Every facet has one since 8 December (Lodewijk: a + everywhere)
+  // it, the values can't be added to the search: no field of the query language asks for them
+  // (the voyage places of a ship, the country of a place, the collection of a concept)
   pill?: string;
   // The keys of facets that this one took the place of: a link with one of them selects this one
   formerKeys?: readonly string[];
@@ -71,11 +71,11 @@ export type RecordTreeFacet = FacetBase & {
   // levels above them only, and a level has no row for itself
   ofResults?: boolean;
   // What the tops of the tree are in, which is no record of the tree itself: the schemes of the
-  // thesaurus, each with its top concepts. `field` has the groups of a result, `pill` is the
-  // field that "add to search" writes a group as. A group is the first level of the tree: its
-  // value is its id, and the value of a level below it is its id before the way to that level
-  // (`group|a|b`). Only for a tree of the results themselves
-  groups?: { field: string; pill?: string };
+  // thesaurus, each with its top concepts. `field` has the groups of a result. A group is the
+  // first level of the tree: its value is its id, and the value of a level below it is its id
+  // before the way to that level (`group|a|b`). A group can't be added to the search: it is no
+  // concept, and the search bar has no field for it. Only for a tree of the results themselves
+  groups?: { field: string };
 };
 
 export type FacetDefinition = RangeFacet | HierarchyFacet | TermsFacet | RecordTreeFacet;
@@ -144,8 +144,10 @@ export const tabFacets: Record<Tab, readonly FacetDefinition[]> = {
     // in. A picked `place:` on this tab is the place with the places within it
     // (fields/fieldRegistry.ts), which is what a row of this filter is
     { type: 'recordTree', key: 'part_of', label: 'Region', field: 'place.tree', pill: 'place' },
-    // The name of the country of today that the place is in
-    { type: 'terms', key: 'country', label: 'Country', field: 'placeCountry', values: 'names', pill: 'country' },
+    // The name of the country of today that the place is in. Without a +: the search bar has no
+    // field for what one tab alone holds (`country:`, `scheme:` and `collection:` were such
+    // fields until 12 December; Lodewijk had them taken away)
+    { type: 'terms', key: 'country', label: 'Country', field: 'placeCountry', values: 'names' },
     // The place itself: a dot of the globe. `id` is the address of a record. Its chip reads as
     // that of the filter above: both say which places
     { type: 'terms', key: 'place', label: 'Place', field: 'id', values: 'records', hidden: true },
@@ -186,10 +188,10 @@ export const tabFacets: Record<Tab, readonly FacetDefinition[]> = {
     // "Concept scheme" (a list) and "Broader concept" (the tree), until 11 December 2026
     {
       type: 'recordTree', key: 'scheme', label: 'Concept scheme', field: 'conceptPath.tree', pill: 'concept', ofResults: true,
-      groups: { field: 'conceptScheme.tree', pill: 'scheme' }, formerKeys: ['broader'],
+      groups: { field: 'conceptScheme.tree' }, formerKeys: ['broader'],
     },
-    // A collection is no concept either
-    { type: 'terms', key: 'collection', label: 'Collection', field: 'conceptCollection', values: 'schemes', pill: 'collection' },
+    // A collection is no concept either. Without a +, as a scheme
+    { type: 'terms', key: 'collection', label: 'Collection', field: 'conceptCollection', values: 'schemes' },
   ],
   conversions: [
     recordDate,

@@ -83,12 +83,7 @@ export type RecordsSearch =
   // On the Concepts tab: the concept itself with its narrower concepts, by the ways to it in `path`
   | { by: 'conceptRecord'; path: string }
   // The records whose dates overlap the years
-  | { by: 'years'; start: string; end: string }
-  // The value as a whole value of a field of the records, whatever its capitals: the country of a
-  // place. With `labelled` the field holds the ids of records of the thesaurus that are no
-  // concepts (a scheme, a collection): a picked value is such an id, and a typed one is looked
-  // up in their labels
-  | { by: 'value'; field: string; labelled?: true };
+  | { by: 'years'; start: string; end: string };
 
 /**
  * Where the suggestions for the value of a field come from, while it is typed in the search bar.
@@ -128,8 +123,7 @@ export type FieldDefinition = QueryField & {
   shownAs?: EntityType;
   suggest?: FieldSuggestions;
   // How each tab searches the field. A tab that is not here can't search it: a query with the
-  // field has no results there, and the tab says so (indices/whyNotSearched.ts). That can be the
-  // documents too: the country of a place is in no text
+  // field has no results there, and the tab says so (indices/whyNotSearched.ts)
   search: { documents?: DocumentsSearch } & Partial<Record<RecordsTab, RecordsSearch>>;
 };
 
@@ -294,15 +288,6 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     suggest: { heading: 'Associated with a place', from: 'records', index: 'place-objects' },
   },
   {
-    // The index of the places has the name of the country of today that a place is in. No text
-    // is tagged with it. Not in the + menu (Lodewijk, 12 December): it is what the + of the
-    // filter "Country" writes, and it can be typed
-    name: 'country', label: 'Country', kind: 'metadata',
-    explanation: 'The country of today that a place is in, by its English name. Only the places are searched by it.',
-    example: 'country:Indonesia',
-    search: { places: { by: 'value', field: 'placeCountry' } },
-  },
-  {
     name: 'ship', label: 'Ship', kind: 'object', shownAs: 'ship', listedWith: ['ship'],
     explanation: 'A ship, in the texts and in the reference data. Picked: only that ship, where the texts are linked to it. Typed: every ship with these words in the name, linked or not.',
     example: 'ship:hollandia',
@@ -400,21 +385,6 @@ export const fieldRegistry: readonly FieldDefinition[] = [
       concepts: conceptItself,
     },
     suggest: { heading: 'Documents', from: 'concepts', roots: conceptRoots.documents },
-  },
-  // What a concept is in: a scheme or a collection of the thesaurus, which are no concepts
-  // themselves. The index of the thesaurus names them by their id. No text is tagged with them.
-  // Not in the + menu, as `country:`: what the + of their filters writes
-  {
-    name: 'scheme', label: 'Concept scheme', kind: 'metadata',
-    explanation: 'A scheme of the thesaurus, such as Occupations or Commodities: the concepts that are in it. Only the concepts are searched by it.',
-    example: 'scheme:occupations',
-    search: { concepts: { by: 'value', field: 'conceptScheme.tree', labelled: true } },
-  },
-  {
-    name: 'collection', label: 'Collection', kind: 'metadata',
-    explanation: 'A collection of the thesaurus, such as Commodities with ritual uses: the concepts that are in it. Only the concepts are searched by it.',
-    example: 'collection:ritual',
-    search: { concepts: { by: 'value', field: 'conceptCollection', labelled: true } },
   },
 
   // An event class or one of the event categories of the event ontology

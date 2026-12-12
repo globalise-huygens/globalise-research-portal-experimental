@@ -155,8 +155,8 @@ describe(describeValues.name, () => {
 
     const describe = await describeValues(elasticWith([]).elastic, facetOf('concepts', 'collection'), [], [asked, 'anything-94', 'https://example.org/x']);
 
-    // Its pill has its id as the index has it
-    expect(describe(asked)).toEqual({ label: 'Place types', pill: `@{collection|${encodeURIComponent(asked)}|Place%20types}` });
+    // No pill: the search bar has no field for a collection
+    expect(describe(asked)).toEqual({ label: 'Place types' });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 

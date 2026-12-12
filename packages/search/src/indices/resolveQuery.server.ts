@@ -1,10 +1,7 @@
 import type { TreeQuery } from '@knaw-huc/searchfield';
 import type { Client } from '@elastic/elasticsearch';
-import type {
-  AggregationsStringTermsAggregate, AggregationsStringTermsBucket, QueryDslQueryContainer, SearchHit,
+import type { QueryDslQueryContainer, SearchHit,
 } from '@elastic/elasticsearch/lib/api/types';
-import { findSchemeLabels } from '../elasticsearch/describeValues';
-import { hasText, isFilterText } from '../elasticsearch/facetItems';
 import { failIfNotWhole, toTooManyMessage } from '../elasticsearch/searchMessages';
 import { atOrBelowConcepts, findTaggedWithBelow, getThesaurus, thesaurusIndex } from '../elasticsearch/thesaurus.server';
 import { createTimedCache, oneHour } from '../elasticsearch/timedCache';
@@ -23,31 +20,28 @@ const maxNames = 200;
 // More pills than anyone writes; a request with more is not a search
 const maxLookups = 50;
 // The thesaurus has some twenty schemes and collections
-const maxLabelledValues = 100;
 
 const thesaurus = thesaurusIndex;
 
 /**
  * Looks up what the pills of a query refer to in the reference data, for the search of a tab: the
- * concepts with a label, the records with a name, the schemes with a label, and for the
- * documents the concepts below a concept. The indexes hold ids, not the labels that a user writes.
+ * concepts with a label, the records with a name, and for the documents the concepts below a
+ * concept. The indexes hold ids, not the labels that a user writes.
  * A picked record needs no lookup in the documents: the text is linked to it by its id.
  */
 export default async function resolveQuery(elastic: Client, query: TreeQuery, tab: Tab = defaultTab): Promise<ResolvedQuery> {
   const lookups = collectLookups(query, tab);
-  const count = lookups.concepts.length + lookups.names.length + lookups.records.length + lookups.values.length + lookups.named.length;
+  const count = lookups.concepts.length + lookups.names.length + lookups.records.length + lookups.named.length;
   if (count > maxLookups) {
     throw new Error(`A query can have at most ${maxLookups} pills that are looked up`);
   }
-  const [concepts, names, records, values, named] = await Promise.all([
+  const [concepts, names, records, named] = await Promise.all([
     Promise.all(lookups.concepts.map(async ({ key, narrower, roots, value }) =>
       [key, await cached(`concept|${tab}|${key}`, () => findConcepts(elastic, narrower, roots, key, value))] as const)),
     Promise.all(lookups.names.map(async ({ key, records, value }) =>
       [key, await cached(`names|${key}`, () => findNames(elastic, records, value))] as const)),
     Promise.all(lookups.records.map(async ({ key, records, value }) =>
       [key, await cached(`records|${records}|${key}`, () => findReferences(elastic, records, value))] as const)),
-    Promise.all(lookups.values.map(async ({ key, index, field, text }) =>
-      [key, await cached(`values|${index}|${key}`, () => findLabelledValues(elastic, index, field, text))] as const)),
     Promise.all(lookups.named.map(async ({ key, records, field, value }) =>
       [key, await cached(`named|${records}|${field}|${key}`, () => findNamed(elastic, records, field, value))] as const)),
   ]);
@@ -55,7 +49,7 @@ export default async function resolveQuery(elastic: Client, query: TreeQuery, ta
     concepts: Object.fromEntries(concepts),
     names: Object.fromEntries(names),
     records: Object.fromEntries(records),
-    values: Object.fromEntries([...values, ...named]),
+    values: Object.fromEntries(named),
   };
 }
 
@@ -66,8 +60,6 @@ type Lookups = {
   names: { key: string; records: RecordIndex; value: PillValue }[];
   // The records themselves, for the records that name them
   records: { key: string; records: RecordIndex; value: PillValue }[];
-  // The values of a field of the tab with the text in their label
-  values: { key: string; index: string; field: string; text: string }[];
   // The records that a record of another index names in a field
   named: { key: string; records: RecordIndex; field: string; value: PillValue }[];
 };
@@ -76,7 +68,6 @@ type Lookups = {
 type Lookup =
   | { narrower: boolean; roots?: readonly string[] }
   | { records: RecordIndex; as: 'names' | 'records' }
-  | { labelled: string; text: string }
   | { namedIn: string; records: RecordIndex }
   | undefined;
 
@@ -111,12 +102,6 @@ function toDocumentsLookup(search: DocumentsSearch | undefined, value: PillValue
 
 function toRecordsLookup(search: RecordsSearch | undefined, value: PillValue): Lookup {
   switch (search?.by) {
-    // A picked scheme is its id. A typed one is looked up by its label, without its wildcards:
-    // a label is searched for the words, as the filters are
-    case 'value':
-      return search.labelled && value.kind === 'text'
-        ? { labelled: search.field, text: value.text.replace(/[*?]/g, ' ') }
-        : undefined;
     // The ways of a record have every concept above its own: only the concepts themselves are looked up
     case 'concept':
     case 'conceptRecord':
@@ -137,7 +122,7 @@ function toRecordsLookup(search: RecordsSearch | undefined, value: PillValue): L
   }
 }
 
-function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concepts: [], names: [], records: [], values: [], named: [] }): Lookups {
+function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concepts: [], names: [], records: [], named: [] }): Lookups {
   const addPill = (field: string | undefined, value: PillValue | undefined) => {
     const lookup = field && value ? toLookup(field, value, tab) : undefined;
     if (!field || !value || !lookup) {
@@ -146,8 +131,6 @@ function collectLookups(query: TreeQuery, tab: Tab, lookups: Lookups = { concept
     const key = toLookupKey(field, value);
     if ('narrower' in lookup) {
       lookups.concepts.push({ key, narrower: lookup.narrower, roots: lookup.roots, value });
-    } else if ('labelled' in lookup) {
-      lookups.values.push({ key, index: tabDefinitions[tab].index, field: lookup.labelled, text: lookup.text });
     } else if ('namedIn' in lookup) {
       lookups.named.push({ key, records: lookup.records, field: lookup.namedIn, value });
     } else {
@@ -282,20 +265,6 @@ async function findReferences(elastic: Client, index: RecordIndex, value: PillVa
 async function findNamed(elastic: Client, index: RecordIndex, field: string, value: PillValue): Promise<string[]> {
   const hits = await findRecords<Record<string, string[] | undefined>>(elastic, index, [field], value);
   return [...new Set(hits.flatMap((hit) => hit._source?.[field] ?? []).map(toLastLevel))];
-}
-
-// The values of a field whose label has the text. The field holds the ids of records of the
-// thesaurus that are no concepts, a scheme or a collection: their labels are read from the thesaurus
-async function findLabelledValues(elastic: Client, index: string, field: string, text: string): Promise<string[]> {
-  // A text without a word (only wildcards) is no label to look for
-  if (!isFilterText(text)) {
-    return [];
-  }
-  const result = await elastic.search({ index, size: 0, aggs: { values: { terms: { field, size: maxLabelledValues } } } });
-  const buckets = (result.aggregations?.values as AggregationsStringTermsAggregate | undefined)?.buckets as AggregationsStringTermsBucket[] | undefined;
-  const values = (buckets ?? []).map((bucket) => bucket.key as string);
-  const labels = values.length > 0 ? await findSchemeLabels(values) : new Map<string, string>();
-  return values.filter((value) => hasText(labels.get(value) ?? '', text));
 }
 
 // The records or concepts of an index with the text in a name, or with a name that fits the
