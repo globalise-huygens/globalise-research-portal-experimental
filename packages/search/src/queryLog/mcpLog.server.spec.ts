@@ -135,6 +135,19 @@ describe('createMcpLogHandler', () => {
 });
 
 describe('openLog', () => {
+  it('leaves the time of the entries that the MCP log already has as it is', async () => {
+    const before = new DatabaseSync(path);
+    before.exec(`
+      create table mcp_tool_calls (id integer primary key, time text not null, tool text not null, arguments text not null,
+        results integer, error integer not null, ms integer not null, version text not null);
+      insert into mcp_tool_calls (time, tool, arguments, results, error, ms, version)
+        values ('2026-12-08T14:30', 'get_scan', '{}', null, 0, 40, '0.2.0');
+    `);
+    before.close();
+    await handlerFor()(post(batch));
+    expect((await rows()).map(({ time }) => time)).toEqual(['2026-12-08T14:30', '2026-12-08T14:00']);
+  });
+
   it('writes the entries of one add together, or not at all', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const log = openLog(path, mcpToolCalls, { now });

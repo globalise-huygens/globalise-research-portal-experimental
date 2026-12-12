@@ -9443,3 +9443,24 @@ Lodewijk, 12 December: "So it now behaves like the other filters, right? Let's k
 way then." Two places that are selected on the globe are the records with either of them, as
 two ticks of the place filter and of every other filter are. Nothing changes in the code. For
 the records with both places, `MANUAL.md` has the way: two `place:` terms in the search bar.
+
+### 434. The searches that were kept to the minute get their hour too (answers the question of decision 422)
+
+Lodewijk, 12 December: "let's round the logs that have already been made to the hour", for
+the logs of the portal, "Please do NOT delete any log entries", and "don't touch the MCP logs".
+
+- **When the query log is opened**, by the first search a process logs, one statement brings
+  every entry whose time has a minute to its hour: `2026-12-08T22:17` becomes
+  `2026-12-08T22:00`, as `toHour` writes the new entries. Only the column `time` changes: no
+  entry is deleted, and `id`, which keeps the order in which the searches were run, stays. Once
+  done, the statement finds nothing; the four replicas may each run it, which is harmless.
+- **Only the query log.** The writer is shared with the MCP log, so it is a setting of the
+  table, `hourOfOlderEntries` in `logWriter.server.ts`, on for `search_queries` alone. The MCP
+  log and its entries are not touched, nor the MCP server (globalise-mcp#5 stays a draft).
+- **On the server it happens by itself** after the merge: no command to run. Undone it can't be.
+  The deletion of entries older than twelve months (decision 330) is as it was.
+- **Upstream** (`globalise-huygens/globalise-research-portal`): no open pull request touches the
+  logs (they are of this fork only); #340 (a draft) touches `server.ts`, not the logs.
+- Tests: `queryLogStore.server.spec.ts` (old entries get their hour, all of them are kept; the
+  test fails without the setting) and `mcpLog.server.spec.ts` (an old entry of the MCP log
+  keeps its minute). In `ARCHITECTURE.md` decision 421 for the hour is corrected to 422.

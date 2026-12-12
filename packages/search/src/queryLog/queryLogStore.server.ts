@@ -23,11 +23,13 @@ export type QueryLog = {
 
 export const maxQueryLength = 500;
 
-// `filtered` is 1 or 0, and null in the entries from before it was kept
+// `filtered` is 1 or 0, and null in the entries from before it was kept. The entries of before 12
+// December 2026 were kept to the minute: they get their hour too (Lodewijk, 12 December 2026)
 const searchQueries: LogTable = {
   name: 'search_queries',
   columns: { query: 'text not null', tab: 'text not null', results: 'integer not null', filtered: 'integer' },
   title: 'query log',
+  hourOfOlderEntries: true,
 };
 
 /**
