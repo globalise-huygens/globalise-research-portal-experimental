@@ -9486,3 +9486,25 @@ built in search-vibe so that it will be shown on the website".
   `07881a8` (the Twente hero, `/search`, `/catalog`, `/thesaurus`). On the dev server, in
   WebKit, the five pages of the section load, their 9 images show and the 6 videos load their
   metadata and posters.
+
+### 436. The content at a755247: the MCP server 1.0.0 and what the numbers of the search count
+
+Lodewijk, 13 December: "pull in new commit of globalise-portal-content and make sure the new
+portal content is shown on the website".
+
+- The content moves from `48c3d7c` (decision 435) to the content repo's `main`, `a755247` (its
+  PRs #102 and #103). *AI assistant* and *Accessing the data* describe the Globalise MCP server
+  1.0.0, with setup steps for Claude, ChatGPT and Gemini; *Understanding results* says that a
+  result is a document, what the number on the Documents tab counts and that a mention on a
+  shared scan is found twice; *Bias & limitations* says that a document can be in the corpus
+  more than once (the copies for Amsterdam and Zeeland) and that the assistant can read the
+  viewer's translations; the release notes and the load limits in the technical documentation
+  are updated, and the four search help pages lose their "What you will learn". No pages were
+  added or removed.
+- As in decision 435, the image builds the content from the submodule, so the merge into
+  search-vibe puts the pages on the website.
+- Upstream: no open pull request moves the submodule; upstream `main` has the content at
+  `af8848e`.
+- Checks: `content:build --force` builds all 87 pages with the same four warnings as at
+  `48c3d7c`. On the dev server, in WebKit, the nine changed pages load with their new text, no
+  broken images and no "What you will learn".
