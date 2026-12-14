@@ -93,14 +93,29 @@
       color: var(--color-brand-vermilion);
     }
 
+    /* Only the heading is next to the icon: the text and its link line up with the icon */
+    > div {
+      display: contents;
+    }
+
+    > div > * {
+      grid-column: 1 / -1;
+    }
+
     h2 {
-      margin: 0 0 var(--s16);
+      grid-column: 2;
+      margin: 0;
       color: var(--color-brand-vermilion);
       font: 500 var(--warning-title-size) / 1.2 var(--font-serif);
     }
 
     p {
       margin: 0;
+    }
+
+    .more-link {
+      justify-self: start;
+      margin-top: var(--s8);
     }
   }
 
