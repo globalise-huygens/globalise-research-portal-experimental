@@ -9552,3 +9552,20 @@ footer".
   `space-between`, so the last group ends at the right edge like the row below; under 768 pixels
   the two-column and one-column layouts stay as they were.
 - Checked in WebKit at 1440, 800 and 390 pixels.
+
+### 439. The content at 359d51f: the introduction video on the home page
+
+Lodewijk, 14 December: "both merged, open the submodule bump PR" (PR #84 here and the content
+repo's PR #104).
+
+- The content moves from `a755247` (decision 436) to the content repo's `main`, `359d51f`: only
+  its PR #104, which puts the introduction video in `home.md` with the new poster (on the object
+  store) and the link "Read more about the VOC archives". Together with PR #84 (task 31,
+  decisions 437–438), already in search-vibe, the home page shows the video between the second
+  search bar and the content warning.
+- As in decision 435, the image builds the content from the submodule, so the merge into
+  search-vibe puts the video on the website.
+- Upstream: no open pull request moves the submodule.
+- Checks: `content:build --force` builds all 87 pages with the same four warnings as at
+  `a755247`. On the dev server, in WebKit, the home page shows the video, loads its metadata and
+  the poster from id.globalise.nl, and its link goes to `/content/voc-archives-guide`.
