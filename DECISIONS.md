@@ -9508,3 +9508,47 @@ portal content is shown on the website".
 - Checks: `content:build --force` builds all 87 pages with the same four warnings as at
   `48c3d7c`. On the dev server, in WebKit, the nine changed pages load with their new text, no
   broken images and no "What you will learn".
+
+## Task 31: the introduction video on the home page (14 December 2026)
+
+### 437. The video between the second search bar and the content warning, with a new poster
+
+Lodewijk, 14 December: the video of *Videos* ("Introduction to the VOC archives and the Globalise
+project") on the home page, "between the second search bar and the content warning", with a new
+poster and below it a link "Read more about the VOC archives →" to `/content/voc-archives-guide`.
+
+- `home.md` already lets through a `<video>`, but the home page shows everything above the
+  first `##` as one text block before the second search bar, and the home page had no style for a
+  video (it showed at its own size, 1920 pixels wide). `getHomeContent` now takes a paragraph that
+  is only a `<video>` out of the text block, with the paragraph right after it if that is only a
+  link; `Home.tsx` shows them after the second search bar, 42rem wide like the bar and the
+  warning, the link in the style of the warning's "more" link (now one `MoreLink` for both).
+  Markdown wraps a `<video>` on a line of its own in a paragraph: that is why the paragraph is
+  what is looked for.
+- The poster: every frame in which Manjusha speaks has a subtitle burned in, so the poster is the
+  top 1600 × 900 pixels of the frame at 4:01.5 (above the subtitle), scaled to 1920 × 1080, with
+  "Introduction to the VOC Archives and Globalise / in conversation with Dr. Manjusha Kuruppath"
+  in white Noto Serif on the left (Lodewijk chose the frame and the text). The text keeps clear
+  of the middle, where WebKit draws its play button. The poster and the text of `home.md` are in
+  the content repo; the poster waits there for `scripts/media_sync.py` like the other media.
+- Upstream: no open pull request touches the home page.
+- Checks: unit tests for the video and its link; on the dev server with the content branch, in
+  Chromium and WebKit at 1440 and 390 pixels, the video is 672 × 378 and 358 × 201 pixels, the
+  page does not scroll sideways, the poster loads and the link goes to
+  `/content/voc-archives-guide`.
+
+### 438. The text of the warning lines up with the video, and the footer's last group with the right edge
+
+Lodewijk, 14 December, on PR #84: the text under "Content warning" did not start at the x of the
+video and the [!], and there was "so much space to the right of Research responsibly in the big
+footer".
+
+- The warning was a grid of two columns, the icon and the rest, so its text started next to the
+  icon. Now only the heading is next to the icon (`display: contents` on the box of the text);
+  the text and its link span both columns, so they start at the left edge of the video.
+- The three groups of the big footer were equal thirds of the container: the third began at two
+  thirds and its links are short, so it ended far from the right edge, where the row below it
+  (`space-between`) ends. The groups are now as wide as their links, spread with
+  `space-between`, so the last group ends at the right edge like the row below; under 768 pixels
+  the two-column and one-column layouts stay as they were.
+- Checked in WebKit at 1440, 800 and 390 pixels.

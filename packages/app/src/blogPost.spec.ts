@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { ContentPage, PageMeta } from '@globalise/content';
+import type { ElementContent } from 'hast';
 import {
   getContentIndexServer,
   getContentPageServer,
@@ -56,6 +57,35 @@ describe(getHomeContent.name, () => {
       expect(content.body.children).toHaveLength(0);
     },
   );
+
+  const hero: ElementContent = { type: 'element', tagName: 'p', properties: {}, children: [{ type: 'text', value: 'Introduction' }] };
+  const video: ElementContent = { type: 'element', tagName: 'video', properties: { src: 'https://example.org/video.mp4' }, children: [] };
+  const videoParagraph: ElementContent = { type: 'element', tagName: 'p', properties: {}, children: [video] };
+  const newline: ElementContent = { type: 'text', value: '\n' };
+  const text = (value: string): ElementContent => ({ type: 'element', tagName: 'p', properties: {}, children: [{ type: 'text', value }] });
+  const homeWith = (...children: ElementContent[]): ContentPage => ({ meta: page, tree: { type: 'root', children: [hero, ...children] } });
+
+  it('takes the video and the link right after it out of the text', () => {
+    const link: ElementContent = { type: 'element', tagName: 'p', properties: {}, children: [
+      { type: 'element', tagName: 'a', properties: { href: '/content/voc-archives-guide' }, children: [{ type: 'text', value: 'Read more' }] },
+    ] };
+    const content = getHomeContent(homeWith(text('Before'), newline, videoParagraph, newline, link, newline, text('After')));
+
+    expect(content.video?.video.children).toEqual([video]);
+    expect(content.video?.more).toEqual({ title: 'Read more', href: '/content/voc-archives-guide' });
+    expect(content.body.children).toEqual([text('Before'), newline, newline, newline, text('After')]);
+  });
+
+  it('leaves a paragraph after the video that is more than a link in the text', () => {
+    const content = getHomeContent(homeWith(videoParagraph, newline, text('After')));
+
+    expect(content.video?.more).toBeUndefined();
+    expect(content.body.children).toEqual([newline, text('After')]);
+  });
+
+  it('has no video when the text has none', () => {
+    expect(getHomeContent(homeWith(text('After'))).video).toBeUndefined();
+  });
 });
 
 describe(isBlogPost.name, () => {

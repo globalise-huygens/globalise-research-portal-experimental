@@ -1401,6 +1401,23 @@ packages/search/src/openedResult/
   name that changes there has to change here, and `openedResult.e2e.ts` says so.
 - A browser that refuses the session storage remembers nothing, and the page opens at its top.
 
+## The home page
+
+The home page (`packages/app/src/Home.tsx`) is made from `pages/home.md` of the content repo.
+`getHomeContent` (`homeContent.ts`) cuts the HTML tree of that page into parts by their place and
+shape, not by markers: the `h1` is the title, the first paragraph the lead under it, everything up
+to the first `h2` the text block, and each paragraph after the `h2` that starts with a bold link a
+tile. Two paragraphs of the text block have a place of their own:
+
+- a paragraph that starts with **Content warning** goes into the warning box, with a link at its
+  end as its "more" link;
+- a paragraph that is only a `<video>` (markdown puts a `<video>` on a line of its own in a
+  paragraph) goes between the second search bar and the warning, as wide as both, with the
+  paragraph right after it as its "more" link if that is only a link (task 31).
+
+The content build lets `<video>` through with `controls`, `src`, `poster` and `preload` only
+(`packages/content/src/build/page/convertToHtml.ts`); an `<iframe>` (YouTube) is taken out.
+
 ## What is used from other packages
 
 | Package | What is used |
