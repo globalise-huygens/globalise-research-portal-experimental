@@ -64,18 +64,19 @@ export function Home() {
         <Container className="home-content">
           <div className="explanation">{renderHtmlTree(content.body)}</div>
           <ArchiveSearchLink />
+          {content.video && (
+            <div className="home-video">
+              {renderHtmlTree(content.video.video)}
+              {content.video.more && <MoreLink {...content.video.more} />}
+            </div>
+          )}
           {content.warning && (
             <aside className="warning" aria-labelledby="home-warning-title">
               <IconContentWarning aria-hidden="true" />
               <div>
                 <h2 id="home-warning-title">{content.warning.title}</h2>
                 {renderHtmlTree(content.warning.body)}
-                {content.warning.more && (
-                  <Link className="more-link" href={content.warning.more.href}>
-                    {content.warning.more.title}
-                    <IconArrowRight aria-hidden="true" />
-                  </Link>
-                )}
+                {content.warning.more && <MoreLink {...content.warning.more} />}
               </div>
             </aside>
           )}
@@ -107,6 +108,15 @@ export function Home() {
         </section>
       </main>
     </div>
+  );
+}
+
+function MoreLink({ title, href }: { title: string; href: string }) {
+  return (
+    <Link className="more-link" href={href}>
+      {title}
+      <IconArrowRight aria-hidden="true" />
+    </Link>
   );
 }
 

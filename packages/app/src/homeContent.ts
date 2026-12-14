@@ -1,10 +1,15 @@
 import type { ContentPage } from '@globalise/content';
-import type { Root, RootContent } from 'hast';
+import type { ElementContent, Root, RootContent } from 'hast';
 
 type HomeTile = {
   title: string;
   href: string;
   description: Root;
+};
+
+type MoreLink = {
+  title: string;
+  href: string;
 };
 
 export function getHomeContent(page: ContentPage) {
@@ -14,6 +19,7 @@ export function getHomeContent(page: ContentPage) {
   const sectionIndex = nodes.findIndex((node) => isElement(node, 'h2'));
   const introEnd = sectionIndex < 0 ? nodes.length : sectionIndex;
   const intro = nodes.slice(heroIndex + 1, introEnd);
+  const video = getHomeVideo(intro);
   const sectionNodes = nodes.slice(introEnd + 1);
   const tiles: HomeTile[] = [];
   const notes: RootContent[] = [];
@@ -28,7 +34,12 @@ export function getHomeContent(page: ContentPage) {
   return {
     title: title ? getText(title) : page.meta.title,
     hero: toTree(heroIndex < 0 ? [] : [nodes[heroIndex]]),
-    body: toTree(intro.filter((node) => !isContentWarning(node))),
+    body: toTree(
+      intro.filter(
+        (node) => !isContentWarning(node) && !video?.nodes.includes(node),
+      ),
+    ),
+    video: video && { video: toTree([video.video]), more: video.more },
     warning: getHomeWarning(intro.find(isContentWarning)),
     sectionsTitle: sectionIndex < 0 ? '' : getText(nodes[sectionIndex]),
     tiles,
@@ -41,13 +52,7 @@ function getHomeWarning(node?: RootContent) {
     return;
   }
   const [label, ...body] = node.children;
-  const last = body.at(-1);
-  const more =
-    last?.type === 'element' &&
-    last.tagName === 'a' &&
-    typeof last.properties.href === 'string'
-      ? { title: getText(last), href: last.properties.href }
-      : undefined;
+  const more = getMoreLink(body.at(-1));
   const paragraph = {
     ...node,
     children: more ? body.slice(0, -1) : body,
@@ -57,6 +62,46 @@ function getHomeWarning(node?: RootContent) {
     body: toTree([paragraph]),
     more,
   };
+}
+
+/**
+ * The video of the home page, with the paragraph right after it if that is only a link.
+ * Markdown puts a `<video>` on a line of its own in a paragraph.
+ */
+function getHomeVideo(intro: RootContent[]) {
+  const index = intro.findIndex((node) => isElement(getOnlyChild(node), 'video'));
+  const video = getOnlyChild(intro[index]);
+  if (!video) {
+    return;
+  }
+  const next = intro.slice(index + 1).find((node) => node.type === 'element');
+  const more = getMoreLink(getOnlyChild(next));
+  return {
+    video,
+    nodes: more && next ? [intro[index], next] : [intro[index]],
+    more,
+  };
+}
+
+function getOnlyChild(node?: RootContent): ElementContent | undefined {
+  if (node?.type !== 'element' || node.tagName !== 'p') {
+    return;
+  }
+  const children = node.children.filter(
+    (child) => child.type !== 'text' || child.value.trim(),
+  );
+  return children.length === 1 ? children[0] : undefined;
+}
+
+function getMoreLink(node?: RootContent): MoreLink | undefined {
+  if (
+    node?.type !== 'element' ||
+    node.tagName !== 'a' ||
+    typeof node.properties.href !== 'string'
+  ) {
+    return;
+  }
+  return { title: getText(node), href: node.properties.href };
 }
 
 function getHomeTile(node: RootContent): HomeTile | undefined {
@@ -82,8 +127,8 @@ function getHomeTile(node: RootContent): HomeTile | undefined {
   };
 }
 
-function isElement(node: RootContent, tagName: string): boolean {
-  return node.type === 'element' && node.tagName === tagName;
+function isElement(node: RootContent | undefined, tagName: string): boolean {
+  return node?.type === 'element' && node.tagName === tagName;
 }
 
 function isContentWarning(node: RootContent): boolean {
