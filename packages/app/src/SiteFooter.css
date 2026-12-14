@@ -31,9 +31,11 @@
   }
 }
 
+/* The groups as wide as their links, spread so that the last one ends at the right edge */
 .footer-groups {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
   gap: var(--s24);
 
   h2 {

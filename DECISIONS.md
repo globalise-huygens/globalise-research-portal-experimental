@@ -9536,3 +9536,19 @@ poster and below it a link "Read more about the VOC archives →" to `/content/v
   Chromium and WebKit at 1440 and 390 pixels, the video is 672 × 378 and 358 × 201 pixels, the
   page does not scroll sideways, the poster loads and the link goes to
   `/content/voc-archives-guide`.
+
+### 438. The text of the warning lines up with the video, and the footer's last group with the right edge
+
+Lodewijk, 14 December, on PR #84: the text under "Content warning" did not start at the x of the
+video and the [!], and there was "so much space to the right of Research responsibly in the big
+footer".
+
+- The warning was a grid of two columns, the icon and the rest, so its text started next to the
+  icon. Now only the heading is next to the icon (`display: contents` on the box of the text);
+  the text and its link span both columns, so they start at the left edge of the video.
+- The three groups of the big footer were equal thirds of the container: the third began at two
+  thirds and its links are short, so it ended far from the right edge, where the row below it
+  (`space-between`) ends. The groups are now as wide as their links, spread with
+  `space-between`, so the last group ends at the right edge like the row below; under 768 pixels
+  the two-column and one-column layouts stay as they were.
+- Checked in WebKit at 1440, 800 and 390 pixels.
