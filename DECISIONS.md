@@ -9610,3 +9610,16 @@ Lodewijk, 15 December: "I merged #119. Can you add that as an extra commit to #8
 - Checks: `content:build --force` builds all 90 pages with the three known warnings. On the dev
   server, in WebKit, the guide loads with its summary and hero image, and the guides overview
   shows 15 cards, this guide among them.
+
+### 442. The content at b335237: Fig. 1 in the guide on Sara Tielman
+
+Lodewijk, 15 December: "I updated the image. Can you pull in the commit from the content repo
+once again and add it to #86?"
+
+- Replaces the open point of decision 441. The content moves from `0a1c7c9` to `b335237`, the
+  merge of the content repo's PR #120 and nothing else: it adds Fig. 1 (NL-HaNA 1.04.02, inv.
+  8308, scan 240, with its image metadata) above the caption "Fig. 1. Summary of Sara
+  Tielman's request".
+- Checks: the image on `id.globalise.nl/…/static/media/` loads (JPEG); `content:build --force`
+  builds all 90 pages with the three known warnings. On the dev server, in WebKit, the guide
+  shows the hero and Fig. 1, both loaded.
