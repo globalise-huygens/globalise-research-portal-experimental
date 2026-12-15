@@ -9596,3 +9596,17 @@ Lodewijk, 15 December: "pull in updates from globalise-portal-content into this 
   is gone. On the dev server, in WebKit, the three new guides load with their images, the
   overview shows 14 guide cards whose 13 images all load, the changed pages load, and the
   menu no longer has *Research workflow*. Lint, tests, typecheck and build pass.
+
+### 441. The content at 0a1c7c9: the guide on Sara Tielman
+
+Lodewijk, 15 December: "I merged #119. Can you add that as an extra commit to #86?"
+
+- Replaces the problem of decision 440. Lodewijk asked for a draft summary for the guide
+  *Searching "Sara Tielman" in the VOC Archives*; it is in the content repo's PR #119, taken from
+  the guide's own text, for the author and editors to reword. The content moves from `12ebf14`
+  to `0a1c7c9`, the merge of #119 and nothing else.
+- Open: the guide has the caption "Fig. 1. Summary of Sara Tielman's request" but no image in
+  its source, so the page shows the caption without the figure. That is for the content repo.
+- Checks: `content:build --force` builds all 90 pages with the three known warnings. On the dev
+  server, in WebKit, the guide loads with its summary and hero image, and the guides overview
+  shows 15 cards, this guide among them.
