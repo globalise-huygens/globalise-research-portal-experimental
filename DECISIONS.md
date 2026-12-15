@@ -9569,3 +9569,30 @@ repo's PR #104).
 - Checks: `content:build --force` builds all 87 pages with the same four warnings as at
   `a755247`. On the dev server, in WebKit, the home page shows the video, loads its metadata and
   the poster from id.globalise.nl, and its link goes to `/content/voc-archives-guide`.
+
+### 440. The content at 12ebf14: three new research guides, without "Research workflow"
+
+Lodewijk, 15 December: "pull in updates from globalise-portal-content into this repo
+(search-vibe) through a PR and make sure the new content pages are shown on the website".
+
+- The content moves from `359d51f` (decision 439) to the content repo's `main`, `12ebf14` (its
+  PRs #105–#118). Four research guides are added: *Lives Claimed, Voices Unheard*, *Terubuk*
+  (Malay caviar), *Merchant, not broker* and *Searching "Sara Tielman" in the VOC Archives*
+  (petitions), all with status `draft`. The bibliography and related projects are extended,
+  the disclaimer gets author contributions and image rights, *AI assistant* adds Mistral Le
+  Chat, and *Research workflow* is removed.
+- The guides overview builds a card for every page in `research-guides/` that is not `planned`
+  (`isResearchGuide`), so the new guides need no change in the app. The site map is a snapshot
+  of the content's `SITEMAP.md`, so *Research workflow* is taken out of `siteMap.ts`, as the
+  content repo did.
+- Problem: *Searching "Sara Tielman"* has an empty `summary`, which the build requires, so the
+  build skips that page (it still exits 0, so the image builds). Its placeholder summary was
+  emptied on purpose in the content repo on 15 December, so writing one is left to the editors;
+  the page shows once a summary is in the content and the submodule is moved again.
+- Upstream: no open pull request moves the submodule past this; #432 moves it to `4c1fec5`, an
+  ancestor of `12ebf14`. None changes `siteMap.ts`.
+- Checks: `content:build --force` builds 89 of 90 pages with one error (the summary above) and
+  three warnings (`/search`, `/catalog`, `/thesaurus`); the Twente hero warning of decision 439
+  is gone. On the dev server, in WebKit, the three new guides load with their images, the
+  overview shows 14 guide cards whose 13 images all load, the changed pages load, and the
+  menu no longer has *Research workflow*. Lint, tests, typecheck and build pass.
