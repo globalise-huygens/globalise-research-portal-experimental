@@ -37,10 +37,6 @@ export const siteMap = {
           source: 'pages/learn-get-started/ai-assistant.md',
         },
         {
-          title: 'Research workflow',
-          source: 'pages/learn-get-started/research-workflow.md',
-        },
-        {
           title: 'Citation guide',
           source: 'pages/learn-get-started/citation.md',
         },

@@ -9569,3 +9569,57 @@ repo's PR #104).
 - Checks: `content:build --force` builds all 87 pages with the same four warnings as at
   `a755247`. On the dev server, in WebKit, the home page shows the video, loads its metadata and
   the poster from id.globalise.nl, and its link goes to `/content/voc-archives-guide`.
+
+### 440. The content at 12ebf14: three new research guides, without "Research workflow"
+
+Lodewijk, 15 December: "pull in updates from globalise-portal-content into this repo
+(search-vibe) through a PR and make sure the new content pages are shown on the website".
+
+- The content moves from `359d51f` (decision 439) to the content repo's `main`, `12ebf14` (its
+  PRs #105–#118). Four research guides are added: *Lives Claimed, Voices Unheard*, *Terubuk*
+  (Malay caviar), *Merchant, not broker* and *Searching "Sara Tielman" in the VOC Archives*
+  (petitions), all with status `draft`. The bibliography and related projects are extended,
+  the disclaimer gets author contributions and image rights, *AI assistant* adds Mistral Le
+  Chat, and *Research workflow* is removed.
+- The guides overview builds a card for every page in `research-guides/` that is not `planned`
+  (`isResearchGuide`), so the new guides need no change in the app. The site map is a snapshot
+  of the content's `SITEMAP.md`, so *Research workflow* is taken out of `siteMap.ts`, as the
+  content repo did.
+- Problem: *Searching "Sara Tielman"* has an empty `summary`, which the build requires, so the
+  build skips that page (it still exits 0, so the image builds). Its placeholder summary was
+  emptied on purpose in the content repo on 15 December, so writing one is left to the editors;
+  the page shows once a summary is in the content and the submodule is moved again.
+- Upstream: no open pull request moves the submodule past this; #432 moves it to `4c1fec5`, an
+  ancestor of `12ebf14`. None changes `siteMap.ts`.
+- Checks: `content:build --force` builds 89 of 90 pages with one error (the summary above) and
+  three warnings (`/search`, `/catalog`, `/thesaurus`); the Twente hero warning of decision 439
+  is gone. On the dev server, in WebKit, the three new guides load with their images, the
+  overview shows 14 guide cards whose 13 images all load, the changed pages load, and the
+  menu no longer has *Research workflow*. Lint, tests, typecheck and build pass.
+
+### 441. The content at 0a1c7c9: the guide on Sara Tielman
+
+Lodewijk, 15 December: "I merged #119. Can you add that as an extra commit to #86?"
+
+- Replaces the problem of decision 440. Lodewijk asked for a draft summary for the guide
+  *Searching "Sara Tielman" in the VOC Archives*; it is in the content repo's PR #119, taken from
+  the guide's own text, for the author and editors to reword. The content moves from `12ebf14`
+  to `0a1c7c9`, the merge of #119 and nothing else.
+- Open: the guide has the caption "Fig. 1. Summary of Sara Tielman's request" but no image in
+  its source, so the page shows the caption without the figure. That is for the content repo.
+- Checks: `content:build --force` builds all 90 pages with the three known warnings. On the dev
+  server, in WebKit, the guide loads with its summary and hero image, and the guides overview
+  shows 15 cards, this guide among them.
+
+### 442. The content at b335237: Fig. 1 in the guide on Sara Tielman
+
+Lodewijk, 15 December: "I updated the image. Can you pull in the commit from the content repo
+once again and add it to #86?"
+
+- Replaces the open point of decision 441. The content moves from `0a1c7c9` to `b335237`, the
+  merge of the content repo's PR #120 and nothing else: it adds Fig. 1 (NL-HaNA 1.04.02, inv.
+  8308, scan 240, with its image metadata) above the caption "Fig. 1. Summary of Sara
+  Tielman's request".
+- Checks: the image on `id.globalise.nl/…/static/media/` loads (JPEG); `content:build --force`
+  builds all 90 pages with the three known warnings. On the dev server, in WebKit, the guide
+  shows the hero and Fig. 1, both loaded.
