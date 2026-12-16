@@ -11,8 +11,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@tanstack/react-router": "^1.170.46",
-    "@tanstack/react-start": "^1.170.0",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
     "hast-util-to-text": "^4.0.5",
     "image-size": "^2.3.0",
     "minisearch": "^7.2.0",

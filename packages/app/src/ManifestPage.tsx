@@ -23,6 +23,7 @@ import {
   ManifestViewer,
   ManifestLoader,
   manifestQueryOptions,
+  ViewerPageTitle,
 } from '@globalise/manifest';
 import { ViewerProvider } from '@knaw-huc/osd-iiif-viewer';
 import {
@@ -201,6 +202,7 @@ export function ManifestPage() {
             bottomStart={backToSearchResults}
           />
           <ManifestClassifiedPreview/>
+          <ViewerPageTitle viewer={viewer}/>
         </ManifestLoader>
       )}
     </ViewerProvider>
