@@ -9717,3 +9717,14 @@ the last PR" (#433 and #437, decision 443).
   0 errors.
 - Open: canonical urls (`<link rel="canonical">`) are not set; a scan is also reachable with
   url parameters. Not part of this task.
+
+### 445. Every content page in the sitemap, drafts too
+
+Lodewijk, 16 December: "include all content pages (also what is technically 'draft' but already
+live on the site)". This replaces the choice of decision 444 to list only approved pages: every
+page of the content index is in the part `pages`, whatever its `status` (approved, draft,
+planned), as all are served; `content/home` stays out, as it is `/`. With the content at
+b335237: 48 → 96 urls (7 of the app, 89 content pages); all 96 answer 200 on globalise.nl.
+- The documents stay in the sitemap by their record page (decision 444); explained to Lodewijk
+  as: one address per document, the record card with the document's title, rather than the
+  viewer, whose page the server sends without the title of the document.

@@ -33,8 +33,6 @@ export type PartOptions = {
 const appPaths = ['/', '/search', '/catalog', '/thesaurus', '/map', '/content', '/content/blog'];
 // The content page that the home page of the portal shows, at `/`
 const homePage = 'pages/home.md';
-// Only approved content pages are in the sitemap: drafts are online, but not to be found by search engines yet
-const approved = 'approved';
 // As many manifests as are read at once
 const manifestsAtOnce = 8;
 
@@ -44,7 +42,8 @@ async function* listPages({ contentDir }: PartOptions): AsyncGenerator<SitemapUr
   }
   const index = JSON.parse(await readFile(join(contentDir, 'index.json'), 'utf8')) as ContentIndex;
   for (const page of index) {
-    if (page.status === approved && page.path !== homePage) {
+    // Every content page, whatever its status: drafts and planned pages are online too
+    if (page.path !== homePage) {
       yield { path: toContentHref(page.slug), lastmod: page.dateUpdated };
     }
   }
