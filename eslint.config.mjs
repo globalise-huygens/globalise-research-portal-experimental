@@ -122,7 +122,7 @@ export default tseslint.config(
   },
   {
     ...tseslint.configs.disableTypeChecked,
-    files: ['packages/e2e/scripts/*.mjs'],
+    files: ['packages/e2e/scripts/*.mjs', 'packages/app/scripts/*.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 );

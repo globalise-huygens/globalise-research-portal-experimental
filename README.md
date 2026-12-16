@@ -54,6 +54,7 @@ To use an installed Google Chrome instead, run `PLAYWRIGHT_CHANNEL=chrome pnpm s
 The generator uses the existing e2e Playwright dependency; it is not needed by
 the production app. Inspect the regenerated PNG before committing it.
 
-The repository currently disallows all crawling in `robots.txt`. Canonical URLs,
-a production XML sitemap, and production crawling rules still need an agreed
-public domain and indexing policy before launch.
+`robots.txt` allows all crawling and names the sitemap at
+`https://globalise.nl/sitemap.xml`. The sitemap is written by `pnpm sitemap:build`
+and served from the folder `SITEMAP_DIR`; see ARCHITECTURE.md, "The sitemap".
+Canonical URLs are not set yet.
