@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  createDocumentId,
   createManifestId,
   createObjectCardPath,
   createViewerPath,
@@ -62,14 +61,13 @@ async function* listInventoryPages(): AsyncGenerator<SitemapUrl> {
   }
 }
 
-// A document is in the sitemap by its record (`document:NL-HaNA_1.04.02_1053_0003-0067`): the
-// server renders that page with the title of the document. Its scans are in the part `scans`
+// A document is in the sitemap by its viewer (`inventory:1053/0003-0067`): where a user wants to
+// go, and where the search links a document to. Its scans are in the part `scans`
 async function* listDocuments(): AsyncGenerator<SitemapUrl> {
   for await (const name of listValues(documentsIndex, 'name')) {
     const range = parseDocumentName(name);
-    const path = range && createObjectCardPath(createDocumentId(range));
-    if (path) {
-      yield { path };
+    if (range) {
+      yield { path: createViewerPath(range) };
     }
   }
 }

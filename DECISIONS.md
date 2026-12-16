@@ -9744,3 +9744,13 @@ has in his browser. Checked on globalise.nl, `inventory:10390/0365-0366`:
   `scans` already.
 - So the documents stay in the sitemap by their record page (decision 444): its title is in the
   html from the server, and its address stays.
+
+### 447. The documents in the sitemap by their viewer
+
+Lodewijk, 16 December: "from the record you don't get to the viewer, which is where a user would
+want to go. So no, let's include the viewer links in the sitemap." This replaces the choice of
+decisions 444 and 446: the part `documents` lists the viewer of each document
+(`/hdl:20.500.14722/inventory:1053/0003-0067`, `createViewerPath`), as the search does
+(`toDocumentHref`). What decision 446 found still holds: the server sends the viewer with the
+general title, and the viewer replaces the document's address with that of its first scan once it
+has loaded.

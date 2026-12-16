@@ -1617,7 +1617,7 @@ packages/app/server.js             serves the folder SITEMAP_DIR, after the buil
   | --- | --- | --- |
   | `pages` | the home page, `/search`, `/catalog`, `/thesaurus`, `/map`, `/content`, `/content/blog`, and every content page, with `dateUpdated` as their last change | the built content (`GLOBALISE_CONTENT`) |
   | `inventories` | `/hdl:20.500.14722/inventory:1053` | the inventory numbers of the documents index |
-  | `documents` | the record of a document, `/hdl:20.500.14722/document:NL-HaNA_1.04.02_1053_0003-0067`, which the server renders with the document's title | the names in the documents index (`documentsIndex`) |
+  | `documents` | the viewer of a document, `/hdl:20.500.14722/inventory:1053/0003-0067`, where the search links a document to (decision 447) | the names in the documents index (`documentsIndex`) |
   | `scans` | `/hdl:20.500.14722/inventory:1053/0004` | the canvases of the manifest of each inventory |
   | `persons`, `places`, `ships`, `organisations`, `polities`, `conversions`, `thesaurus` | the record, `/hdl:20.500.14722/person:Person_1` | the `id` of each record in the index of its tab (`tabDefinitions`; `thesaurus` is the tab `concepts`) |
 
