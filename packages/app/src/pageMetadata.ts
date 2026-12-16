@@ -1,5 +1,10 @@
 import { handle } from '@globalise/common/uri';
-import type { PageMetadata, RouterSetup } from '@globalise/router';
+import { getRecordPageTitle } from '@globalise/object-card';
+import {
+  getViewerPageTitle,
+  type PageMetadata,
+  type RouterSetup,
+} from '@globalise/router';
 
 export const pageMetadata: RouterSetup['pageMetadata'] = {
   '/search': {
@@ -27,14 +32,14 @@ export const pageMetadata: RouterSetup['pageMetadata'] = {
     description: 'Read news, research stories and project updates from Globalise.',
   },
   '/content/$slug': contentPageMetadata,
-  [`/${handle}/inventory:{$}`]: {
-    title: 'Archive viewer · Globalise',
+  [`/${handle}/inventory:{$}`]: (_, { viewer }) => ({
+    title: getViewerPageTitle(viewer),
     description: 'Read digitised VOC archive scans and transcriptions with Globalise.',
-  },
-  [`/${handle}/$`]: {
-    title: 'Explore the archives · Globalise',
+  }),
+  [`/${handle}/$`]: (title, { uri }) => ({
+    title: typeof title === 'string' ? title : getRecordPageTitle(uri),
     description: 'Explore people, places and other entities connected to the VOC archives in Globalise.',
-  },
+  }),
 };
 
 export function contentPageMetadata(loaderData: unknown): PageMetadata {
