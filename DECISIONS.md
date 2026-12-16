@@ -9623,3 +9623,42 @@ once again and add it to #86?"
 - Checks: the image on `id.globalise.nl/…/static/media/` loads (JPEG); `content:build --force`
   builds all 90 pages with the three known warnings. On the dev server, in WebKit, the guide
   shows the hero and Fig. 1, both loaded.
+
+### 443. Upstream main up to 411c67f7
+
+- PR #87 brings upstream main into `main`: #416 (duplicate React keys), #414
+  (`toHierarchyFacetTree` in a file of its own), #426 (the documents index of 10 December), #427
+  (an entity is searched by its id), #429 (tapping a highlight on a phone), #430 (the e2e tests
+  of 'paard'), #431 (Dependabot updates), #394 (one menu for the annotation highlights in the
+  viewer), #434 (the close button of a badge), #433 and #437 (the content in the titles of
+  cards and of the viewer, `·` between the parts, "Scan" for page, "Thesaurus" for concept).
+  On `main` only `pnpm-lock.yaml` conflicted, with the fork's Dependabot bump (#45); taken
+  from upstream, whose #431 has the same updates.
+- Conflicts into search-vibe, and how they are solved:
+  - the `package.json` files: each line takes the higher version, which is upstream's except
+    `@stylistic/eslint-plugin`, which search-vibe already has at ^6; the lockfile is
+    search-vibe's, brought up to those versions by `pnpm install`.
+  - `parseQuery.server.ts` stays deleted: what #427 fixes there (an entity found by its id and
+    not by its label) is how search-vibe's `compileQuery` searches a pill (decision 3 onward).
+  - `documents/index.ts` stays search-vibe's: it names the index of 10 December itself.
+  - `toHierarchyFacetTree` moves out of `hierarchyFacetItems.server.ts` into
+    `toHierarchyFacetTree.ts`, as #414 does, but it is search-vibe's version (labels by path,
+    `FacetItem`) that moves.
+  - `IconEvents.tsx` stays deleted: search-vibe draws the icon from `iconEvents.svg`, which
+    now has #394's new drawing.
+  - `searchToViewer.e2e.ts` stays search-vibe's: #430 pins the first hit of 'paard' to
+    inventory 10962, scan 601, which is upstream's ranking; search-vibe's test reads the
+    document from the link of the snippet and allows the spelling variants.
+  - `SearchField.ts`: #434 and search-vibe both added `whiteSpace: 'nowrap'` to a pill; it is
+    there once.
+- The search's own labels do not change: #437's "Thesaurus" is for the titles of the pages
+  only; the "Concept" of the + menu is the search's word for a kind of thing.
+- Open upstream PRs that touch the same code: #436 (the histogram from Elasticsearch data,
+  fixed bins, filter on range) touches the date filter of the search; #432 documents the query
+  language. Nothing to build on in this merge; #436 is for the next merge or a task.
+- Checks: `pnpm build` (1,916 unit tests, type-check, lint with 0 errors and 15 warnings, the
+  app build). End-to-end, three workers at a load of 12–58: 550 of 553, two flaky that passed
+  on a retry (the known `snippets` "hit highlighted" tests, `"slaven Batavia"~5` and
+  `person:"Hendrick Swaardecroon"`) and one failed, `queryBuilderFinds` "with every way to
+  search a mention" (30 s timeout on `attribute:*…*`), which passed three of three by itself.
+  `pnpm audit --prod`: 5 findings, of which only `diff` 8.0.2 (low) comes with this merge.

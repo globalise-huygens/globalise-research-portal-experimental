@@ -47,3 +47,5 @@ export {
 } from '@tanstack/react-router';
 
 export type { PageMetadata } from './pageMetadata.ts';
+export { toPageTitle, usePageTitle } from './pageTitle.ts';
+export { getViewerPageTitle } from './viewerPageTitle.ts';
