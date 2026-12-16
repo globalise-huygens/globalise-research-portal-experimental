@@ -9728,3 +9728,19 @@ b335237: 48 → 96 urls (7 of the app, 89 content pages); all 96 answer 200 on g
 - The documents stay in the sitemap by their record page (decision 444); explained to Lodewijk
   as: one address per document, the record card with the document's title, rather than the
   viewer, whose page the server sends without the title of the document.
+
+### 446. What a search engine sees of the viewer of a document
+
+Lodewijk asked whether the viewer of a document has the meaningful title for Google too, as it
+has in his browser. Checked on globalise.nl, `inventory:10390/0365-0366`:
+- The html that the server sends (as Googlebot): the title "Scan 0365-0366 · Inventory 10390 ·
+  Globalise", the general description, and no text but the menu (`ssr: false`).
+- Rendered (headless Chromium with Googlebot's user agent): after about a second the title is
+  "[Letter, 21 June 1757] · Scan 0365 · Inventory 10390 · Globalise" and the transcription is on
+  the page. Google renders JavaScript, so it can see this; crawlers and link previews that don't
+  run JavaScript see the server's title only. The description stays the general one.
+- The viewer then replaces the address with that of the first scan
+  (`inventory:10390/0365`): the document's address becomes a scan's, which is in the part
+  `scans` already.
+- So the documents stay in the sitemap by their record page (decision 444): its title is in the
+  html from the server, and its address stays.
