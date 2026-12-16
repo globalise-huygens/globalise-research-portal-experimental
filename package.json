@@ -21,6 +21,7 @@
     "lint:fix": "eslint packages --fix --quiet",
     "test": "vitest run",
     "seo:image": "node packages/e2e/scripts/generateOgImage.mjs",
+    "sitemap:build": "GLOBALISE_CONTENT=${GLOBALISE_CONTENT:-$PWD/packages/app/dist/content} node packages/app/scripts/sitemap.mjs",
     "e2e": "E2E_URL=http:localhost:5173 pnpm --filter @globalise/e2e e2e"
   },
   "dependencies": {

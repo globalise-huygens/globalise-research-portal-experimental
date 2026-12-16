@@ -12,6 +12,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const host = process.env.HOST || '0.0.0.0';
 const maxLag = process.env.MAX_LAG ? parseInt(process.env.MAX_LAG, 10) : 70;
+// The folder with the sitemap that `pnpm sitemap:build` writes: `sitemap.xml` and `sitemaps/`
+const sitemapDir = process.env.SITEMAP_DIR;
 
 toobusy.maxLag(maxLag);
 
@@ -21,6 +23,7 @@ const server = serve({
   fetch: handler.fetch,
   middleware: [
     staticMiddleware({ dir: path.resolve(__dirname, './dist/client') }),
+    ...(sitemapDir ? [staticMiddleware({ dir: sitemapDir })] : []),
     rejectWhenTooBusy,
   ],
 });

@@ -8,10 +8,13 @@ services:
       SEARCH_LOG_DB: /logs/search-log.db
       # The tool calls of the MCP server (ARCHITECTURE.md, "The MCP log"); leave out to keep none
       MCP_LOG_DB: /logs/mcp-log.db
+      # The sitemap that `pnpm sitemap:build` writes (ARCHITECTURE.md, "The sitemap"); leave out to serve none
+      SITEMAP_DIR: /sitemap
     volumes:
       - ./data:/data:ro
       # Writable by the user of the app, uid 1001 in the container (ARCHITECTURE.md, "The query log")
       - ./logs:/logs
+      - ./sitemap:/sitemap:ro
 
   nginx:
     image: nginx:1.29-alpine

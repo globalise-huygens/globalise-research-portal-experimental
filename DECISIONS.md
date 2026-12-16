@@ -9662,3 +9662,58 @@ once again and add it to #86?"
   `person:"Hendrick Swaardecroon"`) and one failed, `queryBuilderFinds` "with every way to
   search a mention" (30 s timeout on `attribute:*…*`), which passed three of three by itself.
   `pnpm audit --prod`: 5 findings, of which only `diff` 8.0.2 (low) comes with this merge.
+
+## Task 32: a sitemap for search engines (16 December 2026)
+
+### 444. A sitemap index with gzipped parts, written by a script and served from a folder
+
+Lodewijk, 16 December: "a set of sitemap.xml files (think of a good structure; gzipped?) for the
+entire app, i.e. the content pages and the portal (documents with individual scans, reference data
+records, thesaurus records). Maybe a script that I can run from time to time to update (parts of)
+the sitemap? The sitemap is for SEO purposes." And: "Use the new page titles that came in through
+the last PR" (#433 and #437, decision 443).
+
+- **Upstream.** No merged or open PR on a sitemap. #249 added `robots.txt` (empty since "allow
+  indexing", decision 323). Open #432 rewrites the root README, whose paragraph on crawling this
+  task changes (it still said that all crawling is disallowed): for the next merge of main.
+- **What it holds** (ARCHITECTURE.md, "The sitemap"): the app's own pages and the approved
+  content pages; every inventory; every document; every scan; every record of the seven record
+  tabs. About 5.9 million urls, so it is a sitemap index (`/sitemap.xml`) with parts of at most
+  50,000 urls, each gzipped (`/sitemaps/scans-0001.xml.gz`).
+- **Names after the page titles.** A sitemap has no titles; the part names follow the words the
+  titles now use: `scans` (not pages), `inventories`, `documents`, and `thesaurus` (not
+  concepts) for the tab `concepts`, as `getRecordPageTitle` calls a concept.
+- **A document is in it by its record** (`/hdl:20.500.14722/document:…`), not by the viewer: the
+  server renders the record with the document's title ("[Letter, 21 June 1757] (Document) ·
+  Globalise"), while the viewer is rendered in the browser only (`ssr: false`) and its server
+  title is "Scan 0365-0366 · Inventory 10390". The scans are in it by the viewer: there is no
+  other page of a scan. A question for Lodewijk: whether search engines should get the viewer of
+  a document instead; it is one line in `sitemapParts.ts`.
+- **Scans from the manifests.** The page ranges of the documents name 4,489,318 scans, but a
+  sample of eight manifests has 2–31 per cent more (covers, blank scans): the manifests are what
+  the viewer shows. The 6,912 inventories are those of the documents index.
+- **Only approved content.** Drafts and planned pages are online, but a sitemap asks search
+  engines to index them; they are left out until approved. `content/home` is left out: it is the
+  home page at `/`.
+- **lastmod** only where it is true: `dateUpdated` of a content page, and in the index the day a
+  file was written. The records and documents have no date of change in the indexes.
+- **Not in the image.** The files are some tens of MB and change with the indexes, not with the
+  code, so `pnpm sitemap:build <folder> [part ...]` writes them, and the app serves the folder
+  `SITEMAP_DIR` (`server.js`, a second `staticMiddleware`); `docker-compose.yaml` mounts
+  `./sitemap`. Parts can be written again on their own: the index is written from the files in
+  the folder.
+- **`robots.txt`** names `https://globalise.nl/sitemap.xml`. Until the folder is on the server
+  that url is a 404, which search engines ignore.
+- **Module runner.** To use the app's url helpers and the search's tabs, the script runs under
+  Vite's `runnerImport` (`packages/app/scripts/sitemap.mjs`); `@globalise/search` exports
+  `./tabs` for it.
+- **Checked** on 16 December: a full run writes 5,915,361 urls in 126 files (17 MB) in 5.5
+  minutes: 48 pages, 6,912 inventories, 337,872 documents, 4,798,570 scans, 729,248 persons,
+  7,365 places, 23,395 ships, 270 organisations, 277 polities, 2,068 conversions and 9,336
+  thesaurus concepts; every manifest could be read. Every file is well-formed xml; two random
+  urls of each file, 26 in all, answer 200 on globalise.nl with the new titles, also for
+  inventories with a letter (1179B, 9015C). `server.js` with `SITEMAP_DIR` serves the index as
+  `application/xml` and the parts as `application/gzip`. `pnpm build`: 1,922 unit tests, lint
+  0 errors.
+- Open: canonical urls (`<link rel="canonical">`) are not set; a scan is also reachable with
+  url parameters. Not part of this task.
