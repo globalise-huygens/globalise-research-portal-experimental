@@ -9754,3 +9754,14 @@ decisions 444 and 446: the part `documents` lists the viewer of each document
 (`toDocumentHref`). What decision 446 found still holds: the server sends the viewer with the
 general title, and the viewer replaces the document's address with that of its first scan once it
 has loaded.
+
+### 448. The sitemap tries a manifest three times
+
+The first run of `pnpm sitemap:build` after PR #90 was merged lost about half of the scans
+(2,326,421 of 4,798,570, the run took 22 minutes instead of 4): many manifests answered with
+"fetch failed". A run of the part `scans` alone still lost 24, inventories 8919–8942, three
+batches of 8 at once; each of them reads without a problem on its own. So the network dropped
+requests for a moment, and one try per manifest is not enough.
+- A manifest that can't be read is now tried again after 5 and after 30 seconds
+  (`manifestRetryWaits` in `sitemapParts.ts`); one that still fails is reported, as before.
+- ARCHITECTURE.md, "The sitemap": check the output for "left out" before copying the folder.

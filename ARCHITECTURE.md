@@ -1636,8 +1636,9 @@ packages/app/server.js             serves the folder SITEMAP_DIR, after the buil
   <server>:<folder>/sitemap/`). Run `pages` after a new content version, `documents` and `scans`
   after a new documents index (`documentsIndex` in `fields/tabs.ts`), a records part after its
   index changes. All parts take about 6 minutes (16 December: 5,915,361 urls in 126 files, 17 MB),
-  most of it the 6,912 manifests (8 at a time) and the documents. A manifest that can't be read is reported and its scans are left out; the rest is
-  written.
+  most of it the 6,912 manifests (8 at a time) and the documents. A manifest that can't be read is tried again after 5 and after 30 seconds; one that
+  still fails is reported and its scans are left out, and the rest is written. Check the
+  output for "left out" before copying the folder to the server.
 - **Serving.** `SITEMAP_DIR` is the folder; without it nothing is served, as in development.
   `docker-compose.yaml` mounts `./sitemap` read-only at `/sitemap`. srvx serves `.xml` as
   `application/xml` and `.xml.gz` as `application/gzip`, which search engines read.
