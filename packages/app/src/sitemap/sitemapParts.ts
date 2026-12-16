@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import {
   createManifestId,
   createObjectCardPath,
@@ -34,6 +35,9 @@ const appPaths = ['/', '/search', '/catalog', '/thesaurus', '/map', '/content', 
 const homePage = 'pages/home.md';
 // As many manifests as are read at once
 const manifestsAtOnce = 8;
+// How long to wait before each new try of a manifest that could not be read: the network at
+// times drops several requests in a row (16 December 2026: 24 manifests in three batches)
+const manifestRetryWaits = [5_000, 30_000];
 
 async function* listPages({ contentDir }: PartOptions): AsyncGenerator<SitemapUrl> {
   for (const path of appPaths) {
@@ -93,18 +97,27 @@ async function listScansOfInventory(inventory: string): Promise<string[]> {
       return page ? [createViewerPath(page)] : [];
     });
   } catch (error) {
-    // One manifest that cannot be read does not stop the others
+    // One manifest that cannot be read, also after its tries, does not stop the others
     console.warn(`The scans of inventory ${inventory} are left out:`, error instanceof Error ? error.message : error);
     return [];
   }
 }
 
-async function readManifest(inventory: string): Promise<Manifest> {
-  const response = await fetch(createManifestId({ inventory }), { headers: { accept: 'application/json' } });
-  if (!response.ok) {
-    throw new Error(`its manifest could not be read: ${response.status}`);
+async function readManifest(inventory: string, retryWaits = manifestRetryWaits): Promise<Manifest> {
+  try {
+    const response = await fetch(createManifestId({ inventory }), { headers: { accept: 'application/json' } });
+    if (!response.ok) {
+      throw new Error(`its manifest could not be read: ${response.status}`);
+    }
+    return await response.json() as Manifest;
+  } catch (error) {
+    const [next, ...later] = retryWaits;
+    if (next === undefined) {
+      throw error;
+    }
+    await wait(next);
+    return readManifest(inventory, later);
   }
-  return await response.json() as Manifest;
 }
 
 function recordsPart(tab: RecordsTab): SitemapPart {
