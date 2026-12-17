@@ -9771,15 +9771,22 @@ requests for a moment, and one try per manifest is not enough.
 Lodewijk, 17 December: in Portainer the 4 replicas of the app used almost 8 GB, all the server
 has. Upstream PRs checked: none open touches `packages/router`, and no issue mentions it.
 - The cause: `getRouter` (`packages/router/src/router.ts`, from upstream commit 66d88b47 of 9
-  December) gave each route a head that wraps `route.options.head`. TanStack Start makes the route
-  tree once and shares it between the routers of all requests, so each request wrapped the head
-  of the request before it. Every router, with its query cache and loader data, stayed in memory.
+  December) gave each route a head that wraps `route.options.head`. The routes are made once, when
+  the module `routeTree.gen.ts` is loaded, and the routers of all requests share them, so each
+  request wrapped the head of the request before it. Every router, with its query cache and loader
+  data, stayed in memory.
 - Measured locally with the production build, a headless browser opening document and search
   pages, and heap snapshots: 610 pages left exactly 610 `Router`s and `QueryClient`s behind, and
   the heap still in use after a full collection grew from 64 to 180 MB (about 180 KB a page). With
   the fix the same 610 pages grow it from 38 to 39 MB.
 - The fix: each router wraps the head the route has of its own (`getOwnHead`), kept per route.
   `router.spec.ts` checks that a third request gets the same head as the first.
+- The shared heads had a second problem: they used the router of the latest request. A request that
+  came in while another page was loading gave that page its origin, so a page on one address could
+  get an `og:image` on another (since upstream commit 0be602e8 of 8 December). A head now takes the
+  origin from the context of its match (`getOrigin` in `RouterContext`), which is how TanStack
+  Router passes on what belongs to one router. `router.spec.ts` has a test with two requests at a
+  time.
 - Why it stopped near 8 GB: the containers have no memory limit, so Node gives each replica a
   heap of a quarter of the server's memory, about 2 GB each. A memory limit per replica would
   keep one replica from taking all of it; that is a setting of the server, not of this repo.
