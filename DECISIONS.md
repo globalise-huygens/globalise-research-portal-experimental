@@ -9791,3 +9791,18 @@ has. Upstream PRs checked: none open touches `packages/router`, and no issue men
   heap of a quarter of the server's memory, about 2 GB each. A memory limit per replica would
   keep one replica from taking all of it; that is a setting of the server, not of this repo.
 - An issue for the dev team in upstream is drafted, to be posted after Lodewijk has read it.
+
+### 450. A README of the app, a licence and a citation file
+
+Lodewijk, 17 December: the README describes the app, how it is built and how to run it; the code
+gets the licence of the Amsterdam Time Machine data index (EUPL v1.2) and a `CITATION.cff` like
+theirs, with the Globalise project as its only author (`https://id.globalise.nl/team`), no
+individual developers.
+- Upstream PRs checked: #432 (BasLee, "Document setup and query language, clean up root readme",
+  open) cleans up the same README. Its list of docs and its fixes are taken over here; its move of
+  "Social sharing images" to `packages/e2e/README.md` is not, because that file isn't in this
+  repository. None open adds a licence or a citation file; upstream has no licence.
+- `CITATION.cff` names the release `v1.0.1-e` of 12 December; it is valid by `cffconvert
+  --validate`. Update its `version` and `date-released` with each release.
+- The licence covers the code only: the README says that the data and the editorial pages have
+  their own licences.

@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+title: Globalise Research Portal
+message: "If you use this software, please cite it as below."
+type: software
+abstract: >-
+  The research portal of Globalise: a website to search and read the archives
+  of the Dutch East India Company (VOC), with machine transcriptions of about
+  4.8 million scanned pages, reconstructed documents, automatic annotations,
+  and reference data of persons, places, ships, organisations and concepts.
+url: "https://globalise.nl"
+repository-code: "https://github.com/globalise-huygens/globalise-research-portal-experimental"
+license: EUPL-1.2
+version: 1.0.1-e
+date-released: "2026-12-12"
+authors:
+  - name: Globalise project
+    website: "https://id.globalise.nl/team"
+keywords:
+  - digital humanities
+  - cultural heritage
+  - colonial history
+  - Dutch East India Company
+  - VOC
+  - archives
+  - handwritten text recognition
+  - full-text search
+  - linked open data
+  - IIIF
+  - globalise
