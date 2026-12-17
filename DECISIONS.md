@@ -9806,3 +9806,23 @@ individual developers.
   --validate`. Update its `version` and `date-released` with each release.
 - The licence covers the code only: the README says that the data and the editorial pages have
   their own licences.
+
+### 451. The content at 44b39b4: the guide on the Thai kingdom, all pages published
+
+Lodewijk, 17 December: "Pull in new content and make sure it will be pushed to the live website."
+
+- The content moves from `b335237` to the content repo's `main`, `44b39b4` (content PRs #69,
+  #121 and #122). The image builds the content from the submodule, so a merge into search-vibe
+  publishes it.
+- New: the research guide *Globalising a kingdom of "anti-globalism"?* (`theme-revisiting-thai-kingdom`,
+  Pichayapat Naisupap). The guides overview lists it without app changes.
+- Changed: every page is marked published with a publication date; the NER documentation from
+  Arnoult et al. 2025 in Technical documentation; Reference data aligned with the portal and the
+  search indexes; editorial changes to the ethics pages, Citation, Searching, Outputs and Team;
+  two archived blog images replaced whose rights could not be cleared. No page is removed or
+  renamed, so `siteMap.ts` stays as it is.
+- Checks: `content:build --force` builds all 91 pages with the three known warnings (`/search`,
+  `/catalog`, `/thesaurus`); the guide's hero and four figures load as JPEG from
+  `id.globalise.nl`; on the dev server `/content/theme-revisiting-thai-kingdom` renders and
+  `/content/research-guides` links to it. Lint, tests, typecheck and build pass.
+- Upstream: the only open PR that moves the submodule, #432, pins `4c1fec5`, an ancestor.
