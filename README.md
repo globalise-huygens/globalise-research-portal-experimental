@@ -6,16 +6,15 @@ million scanned pages with their machine transcriptions, the documents reconstru
 their automatic annotations, and the reference data of persons, places, ships, organisations and
 concepts.
 
-Live: https://globalise.nl/ (this repository, branch `search-vibe`). Demo of upstream `main`:
-https://dev.globalise.nl/
+Live: https://globalise.nl/ (this repository, branch `search-vibe`).
 
 What you can do with it:
 
 - **Search** the documents, persons, places, ships and more at `/search`, with a query language,
   suggestions, filters and spelling variants. See [MANUAL.md](MANUAL.md) for how to use it.
-- **Read** a document in the viewer: the scan next to its transcription, as diplomatic or plain
-  text, with its annotations, metadata and an English machine translation, and with the hits of a
-  search marked.
+- **Read** a document in the viewer: the scan next to its transcription, following the scan layout
+  or line by line, with its annotations, metadata and an English machine translation, and with
+  the hits of a search marked.
 - **Look up** a person, place, ship, organisation or concept on its object card.
 - **Learn** from the editorial pages: guides, background and blog posts, from the
   [content repository](https://github.com/globalise-huygens/globalise-portal-content).
@@ -27,7 +26,8 @@ Docs:
 - [Decisions](DECISIONS.md): what was decided and why, task by task ([TASKS.md](TASKS.md))
 - [Content](packages/content/README.md): (package) editorial pages
 - [Design](packages/design/README.md): (package) design system and naming
-- [Diplomatic](packages/diplomatic/README.md): (package) diplomatic view
+- [Diplomatic](packages/diplomatic/README.md): (package) diplomatic view, which shows the
+  transcription following the scan layout
 
 ## How it is built
 
@@ -53,7 +53,8 @@ monorepo: the app in `packages/app` puts together the packages next to it.
 The app reads its data from:
 
 - **Elasticsearch** at `https://search.globalise.nl`: the indexes of the documents and the
-  reference data. Spelling variants come from the query expansion service kweepeer.
+  reference data. Spelling variants come from the query expansion service kweepeer
+  (`https://kweepeer.globalise.nl/`).
 - **IIIF**: the manifests and images of the scans.
 - **An SQLite database** (`GLOBALISE_DB`): where each word of a transcription is on its scan,
   to mark the hits of a search in the viewer. It is not in this repository.
@@ -105,38 +106,15 @@ Start it with `docker compose up -d`, and open http://127.0.0.1:3000.
 - server functions return a 503 when the event loop lags more than `MAX_LAG` ms; default `70`
 - `nginx` is published on port 3000
 
-## Packages
+## Social sharing images and sitemap
 
-Adding a new package:
+Pages are shared with the image `packages/app/public/og/globalise.png` (1200 × 630), or with the
+`hero.src` of a content page. To change the image, edit `packages/app/seo/card.html` and run
+`pnpm seo:image` (after `pnpm --filter @globalise/e2e exec playwright install chromium`); check
+the PNG before committing it.
 
-- add path to root tsconfig.json
-- add dependency to consuming package.json
-- add path to consuming tsconfig.json
-
-## Social sharing images
-
-Pages use the 1200 × 630 PNG at `packages/app/public/og/globalise.png` by default.
-Content pages with an editorial `hero.src` use that image instead, together with
-`hero.alt` (or the page title when alt text is unavailable). Hero dimensions are
-not inferred from the default card. Image URLs are resolved against the serving
-origin during server rendering and client navigation.
-
-Edit `packages/app/seo/card.html` to change the default card. Its logo is a static
-export of the existing design-system `LogoLockup`; its manuscript image comes
-from the content repository's Gazetteer article (`Liesvelt.jpg`), credited there
-to Nationaal Archief under CC0. The source assets are kept alongside the template
-so regeneration does not depend on the content build or a network request.
-
-Regenerate the checked-in PNG using `pnpm seo:image` after installing the e2e
-Playwright browser (`pnpm --filter @globalise/e2e exec playwright install chromium`).
-To use an installed Google Chrome instead, run `PLAYWRIGHT_CHANNEL=chrome pnpm seo:image`.
-The generator uses the existing e2e Playwright dependency; it is not needed by
-the production app. Inspect the regenerated PNG before committing it.
-
-`robots.txt` allows all crawling and names the sitemap at
-`https://globalise.nl/sitemap.xml`. The sitemap is written by `pnpm sitemap:build`
-and served from the folder `SITEMAP_DIR`; see ARCHITECTURE.md, "The sitemap".
-Canonical URLs are not set yet.
+`robots.txt` allows all crawling and names the sitemap, which `pnpm sitemap:build` writes and the
+app serves from `SITEMAP_DIR` (ARCHITECTURE.md, "The sitemap").
 
 ## Cite and license
 
