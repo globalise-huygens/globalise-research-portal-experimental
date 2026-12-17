@@ -70,7 +70,7 @@ export function getRouter(): AppRouter {
     route.update({
       component: components[id],
       head: createRouteHead({
-        routeHead: route.options.head,
+        routeHead: getOwnHead(route),
         metadata: pageMetadata?.[id] ?? (id === '/' ? homeMetadata : undefined),
         stylesheets: stylesheets?.[id] ?? [],
         shareImage,
@@ -79,6 +79,18 @@ export function getRouter(): AppRouter {
     });
   }
   return router;
+}
+
+// The route tree is made once and shared by the routers of all requests. Each router wraps the
+// head a route has of its own, not the head an earlier router gave it: wrapping that would pile up
+// a head per request, and keep every earlier router (and its query cache) in memory
+const ownHeads = new WeakMap<AnyRoute, AnyRoute['options']['head']>();
+
+function getOwnHead(route: AnyRoute): AnyRoute['options']['head'] {
+  if (!ownHeads.has(route)) {
+    ownHeads.set(route, route.options.head);
+  }
+  return ownHeads.get(route);
 }
 
 function createRouteHead({ routeHead, metadata, stylesheets, shareImage, router }: {
