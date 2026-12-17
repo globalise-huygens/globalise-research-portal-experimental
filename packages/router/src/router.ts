@@ -15,6 +15,7 @@ import { routeTree } from './routeTree.gen.ts';
 
 export type RouterContext = {
   queryClient: QueryClient;
+  getOrigin: () => string;
 };
 
 export type AppRouter = ReturnType<typeof createAppRouter>;
@@ -70,36 +71,50 @@ export function getRouter(): AppRouter {
     route.update({
       component: components[id],
       head: createRouteHead({
-        routeHead: route.options.head,
+        routeHead: getOwnHead(route),
         metadata: pageMetadata?.[id] ?? (id === '/' ? homeMetadata : undefined),
         stylesheets: stylesheets?.[id] ?? [],
         shareImage,
-        router,
       }),
     });
   }
   return router;
 }
 
-function createRouteHead({ routeHead, metadata, stylesheets, shareImage, router }: {
+// The routes are made once, when routeTree.gen.ts is loaded, and shared by the routers of all
+// requests. So wrap the head a route has of its own, not the head an earlier router gave it: that
+// would pile up a head per request. For the same reason a head takes what belongs to one request
+// from the context of its match, never from a router
+const ownHeads = new WeakMap<AnyRoute, AnyRoute['options']['head']>();
+
+function getOwnHead(route: AnyRoute): AnyRoute['options']['head'] {
+  if (!ownHeads.has(route)) {
+    ownHeads.set(route, route.options.head);
+  }
+  return ownHeads.get(route);
+}
+
+function createRouteHead({ routeHead, metadata, stylesheets, shareImage }: {
   routeHead: AnyRoute['options']['head'];
   metadata: NonNullable<RouterSetup['pageMetadata']>[RouteId];
   stylesheets: string[];
   shareImage: RouterSetup['shareImage'];
-  router: AppRouter;
 }): AnyRoute['options']['head'] {
   if (!metadata && !stylesheets.length) {
     return routeHead;
   }
   return async (context) => {
     const existing = await routeHead?.(context);
-    const { loaderData, params } = context;
+    const { loaderData, params, match } = context;
     const page = typeof metadata === 'function'
       ? metadata(loaderData, params)
       : metadata;
     return {
       ...existing,
-      ...(page && pageMetadataHead({ ...page, image: page.image ?? shareImage }, router.origin)),
+      ...(page && pageMetadataHead(
+        { ...page, image: page.image ?? shareImage },
+        (match.context as RouterContext).getOrigin(),
+      )),
       links: [
         ...(existing?.links ?? []),
         ...stylesheets.map((href) => ({ rel: 'stylesheet', href })),
@@ -115,9 +130,13 @@ export function provideRouterSetup(setup: RouterSetup) {
 let routerSetup: RouterSetup | undefined;
 
 function createAppRouter(fallbacks: FallbackComponents) {
-  return createRouter({
+  const router = createRouter({
     routeTree,
-    context: { queryClient: new QueryClient() } satisfies RouterContext,
+    context: {
+      queryClient: new QueryClient(),
+      // TanStack Start sets the origin of the request after the router is created
+      getOrigin: (): string => router.origin,
+    } satisfies RouterContext,
     pathParamsAllowedCharacters: [':'],
     parseSearch: parseUrlParams,
     stringifySearch: stringifyUrlParams,
@@ -127,6 +146,7 @@ function createAppRouter(fallbacks: FallbackComponents) {
     defaultNotFoundComponent: fallbacks.notFound,
     defaultErrorComponent: fallbacks.error,
   });
+  return router;
 }
 
 declare module '@tanstack/react-router' {
