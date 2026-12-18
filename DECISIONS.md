@@ -9966,8 +9966,8 @@ card of a pill: about six in ten of the tagged words are linked to no organisati
 - The MCP server had the same words in nine places ("organisations and polities are hardly
   linked at all (search those by name)"). They follow the index in globalise-mcp #10, merged
   on 18 December; its choice between links and names (`match_records`) is the same for every
-  kind of record and did not change. On 18 December mcp.globalise.nl still ran version 1.0.0
-  with the earlier words: version 1.0.1 (globalise-mcp #11) has the new ones.
+  kind of record and did not change. Version 1.0.1 (globalise-mcp #11) has the new words;
+  mcp.globalise.nl runs it since the evening of 18 December.
 - An index that is written again under the same name is not seen by the search: nothing
   compares the page's words with the index. The numbers can be counted again with
   `LIVE_INDEX=true UPDATE_MANUAL=true pnpm exec vitest run packages/search/src/manual.live.spec.ts`.
