@@ -1766,7 +1766,7 @@ The documents index is the one of 10 December 2026 (`documentsIndex` in `fields/
 its makers call final: class tokens and links per word, the event ontology, translations,
 languages. It is complete since 12 December (337,872 documents), and every document was written
 again under the same name between 13 and 17 December, with the links to the organisations
-(DECISIONS.md, decision 454): the numbers of MANUAL.md are those of 18 December
+(DECISIONS.md, decision 455): the numbers of MANUAL.md are those of 18 December
 (`manual.live.spec.ts` counts them), `settlementPlaces.json` and the end-to-end tests those of
 the complete index (decision 416). An index can change without a new name, so what the page says
 about how much is linked is checked against it, not against its date. The alias `documents` is still on an earlier index: when it moves,

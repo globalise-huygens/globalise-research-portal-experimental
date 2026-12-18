@@ -9879,7 +9879,7 @@ Added to #95, which was still open.
 - Checks: `content:build --force` builds all 91 pages with the three known warnings, and the built
   pages carry the new text and link. Lint, tests, typecheck and build pass.
 
-### 454. The documents index was written again with the links to the organisations: the texts follow (overwrites decisions 412, 415 and 417 where they say that organisations are hardly linked)
+### 455. The documents index was written again with the links to the organisations: the texts follow (overwrites decisions 412, 415 and 417 where they say that organisations are hardly linked)
 
 Lodewijk asked on 18 December whether the documents index had been updated (links to
 organisations, no `gan:` annotations, no `data.globalise.huygens.knaw.nl`), then to bring the
@@ -9971,3 +9971,21 @@ card of a pill: about six in ten of the tagged words are linked to no organisati
 - An index that is written again under the same name is not seen by the search: nothing
   compares the page's words with the index. The numbers can be counted again with
   `LIVE_INDEX=true UPDATE_MANUAL=true pnpm exec vitest run packages/search/src/manual.live.spec.ts`.
+
+### 456. Version 1.0.2-e
+
+Lodewijk, 18 December: this pull request (#96) makes version 1.0.2-e of the portal; he merges
+it and then asks for the release. `package.json` and `CITATION.cff`: 1.0.1-e → 1.0.2-e, the
+citation file with 18 December 2026 as the date of the release (to change if the tag is made on
+another day). The footer of the site shows the version.
+
+Since `v1.0.1-e` (12 December, the merge of #78): the documents index written again with the
+organisations linked, and the texts that follow it (decision 455); the introduction video on the
+home page (437); upstream main up to 411c67f7, with the content in the titles of the cards and
+of the viewer (443); the sitemap (444–448); each request's router no longer kept in memory
+(449); the README, the licence and the citation file (450); the content up to f62064d. The
+release notes of the website are in globalise-portal-content #126, with those of version 1.0.1
+of the MCP server.
+
+The decision on the index, 455, is "decision 454" in the commit messages of this branch: the
+number was taken by the content of #95 before this branch was merged with search-vibe.
