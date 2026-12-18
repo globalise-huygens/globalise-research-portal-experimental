@@ -9911,8 +9911,11 @@ card of a pill: about six in ten of the tagged words are linked to no organisati
 - The pages of the website say that organisations are hardly linked (Searching, the release
   notes of 1.0.1-e, the AI assistant): changed in a pull request of globalise-portal-content,
   and here with the next move of the content.
-- The MCP server has its own texts and its own choice between links and names
-  (`match_records`): not looked at here.
+- The MCP server had the same words in nine places ("organisations and polities are hardly
+  linked at all (search those by name)"). They follow the index in globalise-mcp #10, merged
+  on 18 December; its choice between links and names (`match_records`) is the same for every
+  kind of record and did not change. On 18 December mcp.globalise.nl still ran version 1.0.0
+  with the earlier words: version 1.0.1 (globalise-mcp #11) has the new ones.
 - An index that is written again under the same name is not seen by the search: nothing
   compares the page's words with the index. The numbers can be counted again with
   `LIVE_INDEX=true UPDATE_MANUAL=true pnpm exec vitest run packages/search/src/manual.live.spec.ts`.
