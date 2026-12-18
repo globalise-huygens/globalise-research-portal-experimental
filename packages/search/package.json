@@ -13,7 +13,7 @@
     "settlements:build": "node src/places/build/settlements.ts"
   },
   "dependencies": {
-    "@elastic/elasticsearch": "^9.5.1",
+    "@elastic/elasticsearch": "^9.6.0",
     "@globalise/common": "workspace:*",
     "@globalise/design": "workspace:*",
     "@globalise/manifest": "workspace:*",
