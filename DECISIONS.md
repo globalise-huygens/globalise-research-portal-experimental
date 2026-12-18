@@ -9826,3 +9826,55 @@ Lodewijk, 17 December: "Pull in new content and make sure it will be pushed to t
   `id.globalise.nl`; on the dev server `/content/theme-revisiting-thai-kingdom` renders and
   `/content/research-guides` links to it. Lint, tests, typecheck and build pass.
 - Upstream: the only open PR that moves the submodule, #432, pins `4c1fec5`, an ancestor.
+
+### 452. The content at 629c82a: consistent titles of the collections
+
+Lodewijk, 18 December: "Pull in new content from globalise-portal-content into search-vibe."
+
+- The content moves from `44b39b4` to the content repo's `main`, `629c82a` (content PR #123,
+  "Update collection titles for consistency across research guides").
+- Changed: the three collections (New Netherland, religious practice, travel writing) have titles
+  that start with "Collection - "; the guide *The VOC archives as travel writing* loses its
+  subtitle, and its link to the travel-writing collection is now on the name of Keijser's account.
+  No page is added, removed or renamed, so `siteMap.ts` stays as it is. The app names none of
+  these titles itself; an empty `subtitle:` is left out of the page and no subtitle is shown.
+- Checks: `content:build --force` builds all 91 pages with the three known warnings; on the dev
+  server (with `GLOBALISE_CONTENT` set to the built content) the collections and
+  `/content/research-guides` show the new titles and the travel-writing guide shows no subtitle.
+  Lint, tests, typecheck and build pass.
+- Upstream: the only open PR that moves the submodule is still #432, pinning `4c1fec5`, an ancestor.
+
+### 453. The content at ac52b49: essays and collections link to each other
+
+Lodewijk, 18 December: "Please pull in newest commits from the portal-content repo and add them to
+the PR." Added to the PR of decision 452 (#95), which was still open.
+
+- The content moves on from `629c82a` to `ac52b49` (content PR #124, "Add related document
+  collections to research guides").
+- Changed: each of the three essays (New Netherland, religious practice in Cochin, travel writing)
+  now links to its collection near the top, and each collection links back to its essay; the
+  travel-writing guide's closing link to the collection is removed. The introduction of
+  `/content/research-guides` now explains the two kinds of guides: essays, and shorter collections
+  with "Collection" in the title. The religious-practice essay and collection name each other in
+  `related`. No page is added, removed or renamed.
+- The new links are written as paths to the markdown files; the build turns them into
+  `/content/<slug>` links, without new warnings.
+- `related` on a page is only used for related blog posts (`getRelatedBlogPosts` in
+  `routeLoaders.ts`), so the two new entries show nothing extra, as with the travel-writing guide
+  before. The links in the text already connect the pages; no app change.
+- Checks: `content:build --force` builds all 91 pages with the three known warnings; on the dev
+  server the new introduction and the links in both directions render. Lint, tests, typecheck and
+  build pass.
+
+### 454. The content at f62064d: editorial changes to Bias & limitations and Technical documentation
+
+Lodewijk, 18 December: "There's more commits in research-portal-content. Please add to the PR."
+Added to #95, which was still open.
+
+- The content moves on from `ac52b49` to `f62064d` (content PR #125, "Update bias-and-limitations.md
+  and other documentation", Stella Verkijk).
+- Changed: on *Bias & limitations* the section on events is reworded (no change in what it says);
+  on *Technical documentation* the GloBERTise paragraph gets spelling fixes and links to its code
+  repository on GitHub. No page is added, removed or renamed; no app change.
+- Checks: `content:build --force` builds all 91 pages with the three known warnings, and the built
+  pages carry the new text and link. Lint, tests, typecheck and build pass.
