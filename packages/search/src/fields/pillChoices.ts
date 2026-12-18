@@ -109,8 +109,8 @@ export function isValueOfField(before: string): boolean {
 }
 
 // What the pill itself finds: a search by identity, as the documents search it. For a person, a
-// place and a ship that is the mentions that their object card lists too. The text does not name
-// that card: too much of a term of the portal (Lodewijk, 12 December)
+// place, a ship and an organisation that is the mentions that their object card lists too. The
+// text does not name that card: too much of a term of the portal (Lodewijk, 12 December)
 function explainSpecific(field: FieldDefinition): string {
   const search = field.search.documents;
   const onOtherTabs = Object.values(field.search).some((other) => other.by === 'record' && 'within' in other && other.within)
@@ -121,10 +121,7 @@ function explainSpecific(field: FieldDefinition): string {
       if (search.linkedInClasses) {
         return 'Only this record. In the documents: the words derived from its name that are linked to it.';
       }
-      // The index links few mentions of an organisation: far fewer than its object card lists
-      return search.link === 'group'
-        ? 'Only this record. In the documents: the few mentions that are linked to it; most mentions of an organisation are not. For its name, use the other way.'
-        : `Only this record. In the documents: the mentions that are linked to it, in any spelling.${onOtherTabs}`;
+      return `Only this record. In the documents: the mentions that are linked to it, in any spelling.${onOtherTabs}`;
     case 'link':
       return 'Only this record. In the documents: the mentions that are linked to it.';
     case 'concept':

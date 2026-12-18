@@ -154,14 +154,14 @@ don't care about capitals. A value in brackets is each of its parts: `settlement
 | `place:batavia` | *batavia* tagged as the name of a place | 185,018 |
 | `person:"Hendrick Swaardecroon"` | this name tagged as the name of a person | 132 |
 | `ship:mijdrecht` | *mijdrecht* tagged as the name of a ship | 63 |
-| `profession:koopman` | the occupation *koopman* or a narrower one (*opperkoopman*, …), and the word *koopman* tagged as an occupation | 154,965 |
-| `profession:"Military occupations"` | any military occupation | 207,278 |
-| `status:slaaf` · `identity:moor` · `attribute:weduwe` | this status, this ethno-religious appellation, this other attribute of a person | 55,658 · 45,463 · 10,533 |
-| `commodity:nagelen` · `shiptype:jacht` · `document:instructie` | this commodity, this type of ship, a document of this kind that the text mentions, each with what is below it in the thesaurus | 29,660 · 47,213 · 21,755 |
-| `concept:koopman` | a word that is linked to a thesaurus concept with this label, or to a narrower one | 154,960 |
+| `profession:koopman` | the occupation *koopman* or a narrower one (*opperkoopman*, …), and the word *koopman* tagged as an occupation | 154,925 |
+| `profession:"Military occupations"` | any military occupation | 207,247 |
+| `status:slaaf` · `identity:moor` · `attribute:weduwe` | this status, this ethno-religious appellation, this other attribute of a person | 55,658 · 45,483 · 10,533 |
+| `commodity:nagelen` · `shiptype:jacht` · `document:instructie` | this commodity, this type of ship, a document of this kind that the text mentions, each with what is below it in the thesaurus | 29,696 · 47,330 · 21,755 |
+| `concept:koopman` | a word that is linked to a thesaurus concept with this label, or to a narrower one | 154,920 |
 | `event:Arriving` | an arrival. The event classes are listed below | 218,760 |
 | `event:"Possession, trade, finances"` | any event of this category | 301,106 |
-| `polity:Mataram` | a word that is linked to a polity with this name (see below) | 1,081 |
+| `polity:Mataram` | a word that is linked to a polity with this name (see below) | 1,168 |
 | `origin:javaan` · `origin:*chine*` · `origin:*` | a word that is derived from the name of a place: *Javaan*, *Chineesen*, *boeginees* (see below) | 5,667 · 50,553 · 264,389 |
 | `place:*` · `ship:*` · `event:*` | any tagged place name, ship name, event. Also `person:*`, `organisation:*`, `profession:*`, `commodity:*` and the other fields of what is tagged | 330,035 · 223,163 · 324,833 |
 | `(place:Batavia event:Arriving)~5 year:1680-1690` | Batavia as a place within 5 words of an arrival, in a document of those years | 2,978 |
@@ -232,9 +232,9 @@ How the fields are searched:
     this spelling only. The line reads "“swaardecroon” (as a person)".
   - **By identity**: a suggestion that you pick is the record. It finds the mentions that the
     data links to that record, in any spelling (*Zwaardecroon*, *Swaerdekroon*), and nothing
-    else: not the name where it is not linked. For a person, a place and a ship these are the
-    same mentions as the **References** on the object card of the record (an organisation is
-    another matter, below). The line reads "the person “Hendrick Swaardecroon” (linked
+    else: not the name where it is not linked. For a person, a place, a ship and an organisation
+    these are the same mentions as the **References** on the object card of the record. The
+    line reads "the person “Hendrick Swaardecroon” (linked
     mentions)". A picked **place** is every mention that is linked to it: its names, and the
     words that are derived from them (*Bataviase*).
   - **More words by name.** The words of a phrase follow each other and are each tagged:
@@ -245,12 +245,12 @@ How the fields are searched:
     next to each other. A value between the brackets is words: a field, a year or `NOT IN`
     there is a mistake, and the bar says so.
   How much is linked differs: nearly every document has a linked place, three in four a linked
-  person, one in four a linked ship. **Organisations are hardly linked**: only the
-  Company and the Heren XVII, and those in some 5,000 documents each, where the object card of
-  the Company lists 2.4 million mentions. The annotations of the scans have those mentions
-  without the id of the organisation, so the index has nothing to find them by. A picked
-  organisation finds the few that are linked, and its card says so; for an organisation, search
-  by name (`organisation:compagnie`).
+  person, three in four a linked organisation, one in four a linked ship. Of the 270
+  **organisations**, 75 are linked in a text: the Company in two of every three documents
+  (217,937), the Batavia High Council of Justice and the Heren XVII in some 42,000 each, and
+  28 of them in fewer than ten. Of the words that are tagged as an organisation, about four
+  in ten are linked to one; the others are linked to a type of organisation (a concept) or to
+  nothing, and are found by name (`organisation:compagnie`).
   A name that is not linked is found by name only. A place of
   GeoNames without a record in the gazetteer (from the Place filter of another tab) is linked
   to no text: the page says so, and offers its name as words.
@@ -278,8 +278,8 @@ How the fields are searched:
   concept with that label. `doctype:` is the type of the document as a whole, with the types
   below it; `concept:` does not find a document by its type. A value that the thesaurus doesn't
   have finds nothing.
-- **Polities.** The texts have no class for polities, and few words are linked to one (in some
-  1,700 documents). A polity that you pick is found where a word is linked to it.
+- **Polities.** The texts have no class for polities, and few words are linked to one (32 of the
+  277 polities, in some 2,300 documents). A polity that you pick is found where a word is linked to it.
   `polity:Mataram` is every polity with that name, or with a dynasty or a ruler of that name,
   each where a word is linked to it. It is not the name as words: for that, write
   `organisation:Mataram` or `place:Mataram`.
@@ -327,7 +327,7 @@ These still work, so old links keep working.
 | `containing(type:person, adriaan)` | *adriaan* inside anything that is tagged of a person: a name, an occupation, an attribute | 36,639 |
 | `notcontaining(type:place, batavia)` | *batavia* outside a place name and a word that is derived from one | 15,739 |
 | `type:place` | any word of a place: `place:*` and `origin:*` together. Also `type:person`, `type:arriving`, … | 331,880 |
-| `placeId:GLOB2_894` | The words that are linked to the place with this id: what a place that you pick from the suggestions finds | 199,762 |
+| `placeId:GLOB2_894` | The words that are linked to the place with this id: what a place that you pick from the suggestions finds | 200,251 |
 
 `personId:` is read in the same way, with the id of a person or of a concept: it finds the words
 that are linked to that person, or to that concept alone, without the concepts below it. The types of `type:` are the seven that the index gives to a thing (Person,
@@ -695,8 +695,8 @@ suggestion is the number of documents that the pill finds.
   Events, Document titles. A group without a match is not shown.
 - Each suggestion says how many documents a search for it finds. The ones found in the most
   documents come first, so *Hendrick Swaardecroon* is above namesakes with a few. For a person,
-  place or ship the number is that of the documents with a mention that is linked to the
-  record: what the pill finds.
+  place, ship or organisation the number is that of the documents with a mention that is linked
+  to the record: what the pill finds.
 - Under the persons, places and other names: "Any person whose name has a word starting with
   “swaard”", a search by name for every tagged name with such a word, as `person:swaard*`. It
   finds *Swaardecroon* in the spellings that start so, linked to a record or not. (`person:swaard`
@@ -864,23 +864,22 @@ everything that belongs to the open one: its filters and its results.
   two where the results have little room: on a phone, and on a small laptop screen next to the
   filters.
 
-Example queries (11 December 2026; the documents are those of the index as far as it was
-filled, 290,000 of 338,000):
+Example queries (18 December 2026):
 
 | Query | Documents | Other tabs |
 | --- | --- | --- |
-| `batavia` | 163,094 | Persons 300, Places 25, Ships 92, Organisations 17, Concepts 10 |
-| `person:"Hendrick Swaardecroon"` | 122 | Persons 1, Polities & rulers 1, Ships 0; the others a dash |
-| `place:Batavia` | 160,109 | Persons 359, Places 25, Ships 12,830, Organisations 22, Conversions 71; Concepts a dash |
+| `batavia` | 186,770 | Persons 300, Places 25, Ships 92, Organisations 17, Concepts 10 |
+| `person:"Hendrick Swaardecroon"` | 132 | Persons 1, Polities & rulers 1, Ships 0; the others a dash |
+| `place:Batavia` | 185,018 | Persons 359, Places 25, Ships 12,830, Organisations 22, Conversions 71; Concepts a dash |
 | `polity:Siam` | 6 | Persons 45, Places 2, Polities & rulers 2; the others a dash |
 | `organisation:"Dutch East India Company"` | 1 | Ships 198, Organisations 2; the others a dash |
-| `concept:fluyt` | 29,003 | Ships 368, Concepts 1 |
-| `concept:watercraft` | 220,724 | Ships 9,502 (every ship with a type), Concepts 143 |
-| `profession:"Military occupations"` | 183,136 | Persons 357,461, Concepts 308 |
+| `concept:fluyt` | 34,418 | Ships 368, Concepts 1 |
+| `concept:watercraft` | 249,588 | Ships 9,502 (every ship with a type), Concepts 143 |
+| `profession:"Military occupations"` | 207,247 | Persons 357,461, Concepts 308 |
 | `concept:binna` | 0 | Concepts 1 |
 | `polity:"Arung Palakka"` | 1 | Places 1, Polities & rulers 1 (Bone, by the name of a ruler) |
-| `doctype:letter` | 159,921 | Concepts 3 (*letter* and the two concepts below it); the others a dash |
-| `jan year:1700-1710` | 6,049 | Persons 13,532, Ships 3, Polities & rulers 1; Places and Concepts a dash |
+| `doctype:letter` | 181,574 | Concepts 3 (*letter* and the two concepts below it); the others a dash |
+| `jan year:1700-1710` | 7,882 | Persons 11,117, Ships 3, Polities & rulers 1; Places and Concepts a dash |
 
 ## The result list
 
@@ -1465,7 +1464,6 @@ Collected from the sections above, with what causes it.
 | Find a mention of a person, ship or organisation that the data has not linked to its record, by picking the record | A picked record is the mentions that are linked to it, as on its object card. The name where it is not linked is a search by name: `person:"…"`, which the card of the pill offers | Fields |
 | Find a polity by its name as words with `polity:` | The texts have no class for polities and few words are linked to one. `polity:` is the linked words; the name as words is `organisation:` or `place:` | Fields |
 | Search by a quantity or a date that is tagged in the text | The texts tag quantities of commodities and dates as classes of their own; the search has no field for them yet | Fields |
-| Find 481 of the ships of the Leenstra data by picking them (*Krab*, `leenstra_ship0989`) | Their records have a number of four digits (`0989`) and the texts are linked to the number without its zeros (`989`): the pill searches the id of the record, which no text has. Some 8,500 documents are linked so. `personId:leenstra_ship989` does not find them either; for the indexing | Fields |
 | Find a person that the text links to but that has no record (`GM_Femke_…`, `Madison_persons_…`) | The text is linked to ids that the index of the persons doesn't have | Fields |
 | Operators in small letters | `and`, `or` and `not` are words; the bar says so where one stands between two terms | The query language at a glance |
 | Suggest words of the text itself | The suggestions are the names of the reference data; `perzie` does not find *Perzië* | Suggestions |

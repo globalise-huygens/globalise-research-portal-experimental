@@ -325,7 +325,7 @@ export const fieldRegistry: readonly FieldDefinition[] = [
     // organisations and polities as one class
     name: 'organisation', aliases: ['organization', 'group'], label: 'Organisation', kind: 'object',
     shownAs: 'organisation', listedWith: ['place', 'organisation'],
-    explanation: 'An organisation, in the texts and in the reference data. Picked: only that organisation; few mentions in the texts are linked to one. Typed: every organisation with these words in the name, linked or not.',
+    explanation: 'An organisation, in the texts and in the reference data. Picked: only that organisation, where the texts are linked to it, in any spelling. Typed: every organisation with these words in the name, linked or not.',
     example: 'organisation:compagnie',
     search: {
       documents: { by: 'mention', classes: ['org'], link: 'group' },
