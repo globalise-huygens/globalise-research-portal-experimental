@@ -9865,3 +9865,16 @@ the PR." Added to the PR of decision 452 (#95), which was still open.
 - Checks: `content:build --force` builds all 91 pages with the three known warnings; on the dev
   server the new introduction and the links in both directions render. Lint, tests, typecheck and
   build pass.
+
+### 454. The content at f62064d: editorial changes to Bias & limitations and Technical documentation
+
+Lodewijk, 18 December: "There's more commits in research-portal-content. Please add to the PR."
+Added to #95, which was still open.
+
+- The content moves on from `ac52b49` to `f62064d` (content PR #125, "Update bias-and-limitations.md
+  and other documentation", Stella Verkijk).
+- Changed: on *Bias & limitations* the section on events is reworded (no change in what it says);
+  on *Technical documentation* the GloBERTise paragraph gets spelling fixes and links to its code
+  repository on GitHub. No page is added, removed or renamed; no app change.
+- Checks: `content:build --force` builds all 91 pages with the three known warnings, and the built
+  pages carry the new text and link. Lint, tests, typecheck and build pass.
