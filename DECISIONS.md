@@ -9826,3 +9826,88 @@ Lodewijk, 17 December: "Pull in new content and make sure it will be pushed to t
   `id.globalise.nl`; on the dev server `/content/theme-revisiting-thai-kingdom` renders and
   `/content/research-guides` links to it. Lint, tests, typecheck and build pass.
 - Upstream: the only open PR that moves the submodule, #432, pins `4c1fec5`, an ancestor.
+
+### 454. The documents index was written again with the links to the organisations: the texts follow (overwrites decisions 412, 415 and 417 where they say that organisations are hardly linked)
+
+Lodewijk asked on 18 December whether the documents index had been updated (links to
+organisations, no `gan:` annotations, no `data.globalise.huygens.knaw.nl`), then to bring the
+texts and the docs in line, and to check whether the way an organisation is found has to change:
+"Didn't we currently still search for (alternative) labels when an organisation pill was used?"
+
+**Upstream** (looked up on 18 December; main is at 411c67f7, which search-vibe has): #427
+(merged 14 December) searches a picked entity by its id, `term annotatedText: <kind>:<id>`,
+where it searched the label as words: the same search as decision 404 here, so both sides agree.
+#426 moved upstream to the index of 10 December. Open #436 (the histogram of the dates) and #432
+(a readme of the query language) touch `packages/search`, not the pills or their texts.
+
+**What was found on the live index** (`annotated-documents.2026.12.10`, 18 December):
+
+- **No new index, the same one written again.** Still 337,872 documents under the same name.
+  340,584 documents were written since the search server started on 13 December 05:40 UTC, the
+  last around 17 December 19:22 UTC. The object indexes: `ship-objects` is of 17 December, the
+  others of 6 and 7 December.
+- **Organisations are linked.** `group:<id>` is in 245,320 documents (73%); on 12 December two
+  organisations were, in some 8,900 (decision 412). 75 of the 270 organisations are linked: the
+  Company (`group:ORG_1`) in 217,937 documents (was 5,393), the Batavia High Council of Justice
+  in 42,189, the Heren XVII in 41,994, the Chambers in 39,973; 15 in 1,000 or more, 28 in fewer
+  than ten. In a random sample of 150 documents with an organisation, 40% of the 21,586 words
+  that are tagged as one are linked to an organisation, 24% to a concept alone (the type of
+  organisation), the rest to nothing. 59,973 documents have a tagged organisation and no link
+  to one.
+- **A picked organisation finds what its object card lists.** Of the scans that the cards of
+  the Company, the Heren XVII and the Batavia High Council of Justice list (15 pages of their
+  lists, spread from the first to the last: 9,558 scans, 13,596 mentions), 9,420 are in a
+  document, and every one of those is in a document that the pill finds; 138 are in no document
+  of the index. On 12 December that was 4 of 656 (decision 415).
+- **The ships of the Leenstra data are linked by the id of their record** (`ship:leenstra_ship0989`,
+  17 documents; `ship:leenstra_ship989`, none): 13,886 documents have such a link, and none of
+  them only to an id without a record. The gap of decision 412 is closed.
+- **`gan:` and the old host are in no document.** No token starts with `gan:` (the 38 documents
+  that a prefix finds have the word, *gan:s* for *gantangs*), nor with the `placeId:`,
+  `personId:`, `type:` or `event:` of the earlier indexes. Every `id` is on
+  `https://id.globalise.nl/`; decision 274 found them on the old host.
+- **As it was**: 32 of the 277 polities are linked (2,344 documents, were some 1,700), the
+  texts are linked to persons without a record (`person:GM_Femke_…` in 28,280 documents,
+  `person:Madison_persons_…` in 1,716), `settlementId` and `professionIdPaths` are empty. A
+  linked person is in 75% of the documents, a place in 97%, a ship in 25%.
+
+**The way an organisation is found does not change.** His question: no, not since 11 December.
+Decision 404 took the names out: a picked organisation is `group:<id>` alone
+(`recordInterval` in `compileQuery.server.ts`), with no label or other name next to it, and a
+typed `organisation:compagnie` is the words inside what is tagged as an organisation. Decision
+417 said that the pill would find the mentions "without a change here" once the annotations had
+the id, and so it is: the pill of the Company counts 217,937 documents, on the Organisations tab
+its own record, on the Ships tab the 198 ships it owned. The numbers of the suggestions are
+counted with the same query, so they follow too. The search by name stays the second way of the
+card of a pill: about six in ten of the tagged words are linked to no organisation.
+
+**What changed here**: only what the page says.
+
+- The card of the pill of an organisation said "the few mentions that are linked to it; most
+  mentions of an organisation are not. For its name, use the other way". It says what it says
+  for a person and a ship: "the mentions that are linked to it, in any spelling"
+  (`explainSpecific`, without the case for `group`).
+- The line of `organisation:` in the + menu: "Picked: only that organisation, where the texts
+  are linked to it, in any spelling" (was "few mentions in the texts are linked to one"). The
+  line of `polity:` keeps "few": still true.
+- MANUAL.md: the References of the object card are what a picked organisation finds too; how
+  much is linked, with the numbers above; the row of the Leenstra ships is out of "What the
+  search does not do yet"; the numbers of the example queries are those of 18 December
+  (`manual.live.spec.ts` for the tables with "Found": 7 of 50 differed, by less than 1%, and
+  `polity:Mataram` 1,081 → 1,168; the table of the tabs counted with `countTabs`, which was of
+  the index when it was nine tenths filled).
+- ARCHITECTURE.md: the index was written again under its name.
+
+**Known, and left**
+
+- `findLabels.spec.ts` keeps an id on the old host as its example of "a record under each of
+  its addresses": the lookup goes by the last part of an address, whatever the host, and old
+  links can still have one.
+- The pages of the website say that organisations are hardly linked (Searching, the release
+  notes of 1.0.1-e, the AI assistant): changed in a pull request of globalise-portal-content,
+  and here with the next move of the content.
+- The MCP server has its own texts and its own choice between links and names
+  (`match_records`): not looked at here.
+- An index that is written again under the same name is not seen by the search: nothing
+  compares the page's words with the index. The numbers can be counted again with
+  `LIVE_INDEX=true UPDATE_MANUAL=true pnpm exec vitest run packages/search/src/manual.live.spec.ts`.

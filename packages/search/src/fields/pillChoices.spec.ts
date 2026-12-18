@@ -90,9 +90,9 @@ describe(toPillChoices.name, () => {
     expect(toNameSearch(person, "d'almeida")).toBeUndefined();
   });
 
-  it('says of an organisation that few of its mentions are linked', () => {
+  it('says of an organisation what it says of a person or a ship: its linked mentions', () => {
     expect(toPillChoices({ type: 'organisation', id: 'organization:ORG_1', label: 'VOC' }).specific.explanation)
-      .toBe('Only this record. In the documents: the few mentions that are linked to it; most mentions of an organisation are not. For its name, use the other way.');
+      .toBe('Only this record. In the documents: the mentions that are linked to it, in any spelling.');
   });
 
   it('writes a label of one word without quotes', () => {
