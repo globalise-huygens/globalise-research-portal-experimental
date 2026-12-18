@@ -9897,6 +9897,11 @@ card of a pill: about six in ten of the tagged words are linked to no organisati
   `polity:Mataram` 1,081 → 1,168; the table of the tabs counted with `countTabs`, which was of
   the index when it was nine tenths filled).
 - ARCHITECTURE.md: the index was written again under its name.
+- One end-to-end test held an assumption about the index (`searchLogic`, "a polity"): that
+  `place:Mataram` finds more documents than the picked polity. The polity is now linked in
+  1,168 documents and its name is tagged as a place in 1,152. The test now asks what it meant:
+  the pill finds documents that the name as words does not (`… NOT place:Mataram`, 958). The
+  other 552 tests of the complete run pass on the index as it is.
 
 **Known, and left**
 

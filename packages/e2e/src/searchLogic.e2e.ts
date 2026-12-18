@@ -205,7 +205,8 @@ describe('what is offered is what is searched', () => {
 
   describe('a polity', () => {
     it('is found where a word is linked to it, picked or by its name, and not by its name as words', async ({ page }) => {
-      await open(page, toPill('polity', 'polity:Polity_6', 'Mataram'));
+      const pill = toPill('polity', 'polity:Polity_6', 'Mataram');
+      await open(page, pill);
       const picked = await documents(page);
       await expect(queryReading(page)).toHaveText('Documents with the polity “Mataram” (linked mentions)');
       await expect(notices(page)).toHaveCount(0);
@@ -216,9 +217,10 @@ describe('what is offered is what is searched', () => {
       expect(await documents(page)).toBeGreaterThanOrEqual(picked);
       expect(picked).toBeGreaterThan(0);
 
-      // Far fewer than the name as words in a place: those are another search
-      await open(page, 'place:Mataram');
-      expect(await documents(page)).toBeGreaterThan(picked);
+      // The name as words in a place is another search: the links are also on other words, in
+      // documents that do not have the name
+      await open(page, `${pill} NOT place:Mataram`);
+      expect(await documents(page)).toBeGreaterThan(0);
     });
   });
 
