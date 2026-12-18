@@ -9826,3 +9826,20 @@ Lodewijk, 17 December: "Pull in new content and make sure it will be pushed to t
   `id.globalise.nl`; on the dev server `/content/theme-revisiting-thai-kingdom` renders and
   `/content/research-guides` links to it. Lint, tests, typecheck and build pass.
 - Upstream: the only open PR that moves the submodule, #432, pins `4c1fec5`, an ancestor.
+
+### 452. The content at 629c82a: consistent titles of the collections
+
+Lodewijk, 18 December: "Pull in new content from globalise-portal-content into search-vibe."
+
+- The content moves from `44b39b4` to the content repo's `main`, `629c82a` (content PR #123,
+  "Update collection titles for consistency across research guides").
+- Changed: the three collections (New Netherland, religious practice, travel writing) have titles
+  that start with "Collection - "; the guide *The VOC archives as travel writing* loses its
+  subtitle, and its link to the travel-writing collection is now on the name of Keijser's account.
+  No page is added, removed or renamed, so `siteMap.ts` stays as it is. The app names none of
+  these titles itself; an empty `subtitle:` is left out of the page and no subtitle is shown.
+- Checks: `content:build --force` builds all 91 pages with the three known warnings; on the dev
+  server (with `GLOBALISE_CONTENT` set to the built content) the collections and
+  `/content/research-guides` show the new titles and the travel-writing guide shows no subtitle.
+  Lint, tests, typecheck and build pass.
+- Upstream: the only open PR that moves the submodule is still #432, pinning `4c1fec5`, an ancestor.
