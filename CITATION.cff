@@ -10,8 +10,8 @@ abstract: >-
 url: "https://globalise.nl"
 repository-code: "https://github.com/globalise-huygens/globalise-research-portal-experimental"
 license: EUPL-1.2
-version: 1.0.1-e
-date-released: "2026-12-12"
+version: 1.0.2-e
+date-released: "2026-12-18"
 authors:
   - name: Globalise project
     website: "https://id.globalise.nl/team"
