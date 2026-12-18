@@ -9878,3 +9878,18 @@ Added to #95, which was still open.
   repository on GitHub. No page is added, removed or renamed; no app change.
 - Checks: `content:build --force` builds all 91 pages with the three known warnings, and the built
   pages carry the new text and link. Lint, tests, typecheck and build pass.
+
+### 457. The content at 50852fd: organisations linked, release notes of portal 1.0.2-e and MCP server 1.0.1
+
+Lodewijk, 18 December: "Pull in new commits of portal-content into search-vibe and open a PR".
+Numbered 457 because #96 (still open) holds decisions 455 and 456.
+
+- The content moves on from `f62064d` to `50852fd` (content PR #126, "Organisations are linked in
+  the search index now; release notes of portal 1.0.2-e and MCP server 1.0.1").
+- Changed: *Searching* and *AI assistant* no longer say that organisations are hardly linked (they
+  follow decision 455); the release notes get a section on portal 1.0.2-e and MCP server 1.0.1, and
+  the known limitations of 1.0.1-e point to it. No page is added, removed or renamed; no app change.
+- The release notes name 1.0.2-e, which #96 brings: merge this PR together with or after #96, so
+  the site does not announce a version it does not run yet.
+- Checks: `content:build --force` builds all 91 pages with the three known warnings, and the built
+  release notes carry 1.0.2-e. Lint (no errors), tests, typecheck and build pass.
