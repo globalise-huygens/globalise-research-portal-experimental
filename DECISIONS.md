@@ -9843,3 +9843,25 @@ Lodewijk, 18 December: "Pull in new content from globalise-portal-content into s
   `/content/research-guides` show the new titles and the travel-writing guide shows no subtitle.
   Lint, tests, typecheck and build pass.
 - Upstream: the only open PR that moves the submodule is still #432, pinning `4c1fec5`, an ancestor.
+
+### 453. The content at ac52b49: essays and collections link to each other
+
+Lodewijk, 18 December: "Please pull in newest commits from the portal-content repo and add them to
+the PR." Added to the PR of decision 452 (#95), which was still open.
+
+- The content moves on from `629c82a` to `ac52b49` (content PR #124, "Add related document
+  collections to research guides").
+- Changed: each of the three essays (New Netherland, religious practice in Cochin, travel writing)
+  now links to its collection near the top, and each collection links back to its essay; the
+  travel-writing guide's closing link to the collection is removed. The introduction of
+  `/content/research-guides` now explains the two kinds of guides: essays, and shorter collections
+  with "Collection" in the title. The religious-practice essay and collection name each other in
+  `related`. No page is added, removed or renamed.
+- The new links are written as paths to the markdown files; the build turns them into
+  `/content/<slug>` links, without new warnings.
+- `related` on a page is only used for related blog posts (`getRelatedBlogPosts` in
+  `routeLoaders.ts`), so the two new entries show nothing extra, as with the travel-writing guide
+  before. The links in the text already connect the pages; no app change.
+- Checks: `content:build --force` builds all 91 pages with the three known warnings; on the dev
+  server the new introduction and the links in both directions render. Lint, tests, typecheck and
+  build pass.
