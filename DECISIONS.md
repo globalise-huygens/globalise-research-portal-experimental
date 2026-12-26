@@ -10003,3 +10003,28 @@ of the MCP server.
 
 The decision on the index, 455, is "decision 454" in the commit messages of this branch: the
 number was taken by the content of #95 before this branch was merged with search-vibe.
+
+### 458. A banner with the hours over the holidays
+
+Lodewijk, 26 December: a banner tells visitors that the website is fully functional (all times
+CET) on 24 December until 20:00, from 28 to 31 December from 08:00 to 20:00, and from 4 January;
+outside these hours searching and browsing are not possible, and the MCP server is not available
+either.
+
+The banner sits under the menu bar of every page (`HolidayHoursBanner` in `packages/app`), in the
+parchment of the portal on the black of the bar, one line on a wide screen. Its text is made from
+the periods that are not over yet (`holidayHours.ts`, with a unit test for each change of text),
+so it needs no new deploy: 24 December had passed when it was built, so it shows only 28–31
+December; after 31 December, 20:00 it says that everything is available again from 4 January;
+from 4 January, 00:00 CET, it is gone. The time is read on each render, on the server and in the
+browser; at the moment a period ends the two can differ, which is why the text has
+`suppressHydrationWarning`. Remove the component after the holidays.
+
+Wording: "**Limited availability over the holidays.** Search, browsing and the MCP server are
+available only from 28 to 31 December, daily 08:00–20:00 CET. From 4 January everything works as
+usual." "Only" says that they are offline at other times without a second sentence; "daily" says
+that 28–31 December is not one period from 08:00 on the 28th to 20:00 on the 31st.
+
+No open upstream PR touches the navigation bar or has a banner. The end-to-end tests were not run:
+the search server took no connections on 26 December in the morning (the holiday hours), so every
+search test would fail for that reason alone. Screenshots in `docs/screenshots/holiday-hours/`.

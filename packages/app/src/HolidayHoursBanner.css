@@ -1,0 +1,11 @@
+.holiday-hours-banner {
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--s8) var(--shell-margin);
+    background: var(--parchment-100);
+    color: var(--text-on-light);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.4;
+    text-align: center;
+}
