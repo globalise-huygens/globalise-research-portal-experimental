@@ -1409,6 +1409,11 @@ inside a part the arrow keys move.
 The page always says what happened, and the rest of the page stays usable. No request takes
 longer than ten seconds without a message.
 
+Over the holidays of 2026 a banner under the menu bar gives the hours in which search, browsing
+and the MCP server are available: on 24 December until 20:00, and from 28 to 31 December daily
+08:00–20:00 (CET). Outside these hours the search can't run. A period leaves the banner once it
+is over, and the banner goes on 4 January, when everything works as usual again.
+
 | What you see | What it means | What to do |
 | --- | --- | --- |
 | "No documents found." (or persons, ships, …) | The search ran and found nothing | Use fewer words, a wildcard, or look at the counts of the other tabs |

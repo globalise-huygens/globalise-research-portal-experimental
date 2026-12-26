@@ -1,4 +1,5 @@
 import { ContentSearchIcon } from './ContentSearchIcon.tsx';
+import { HolidayHoursBanner } from './HolidayHoursBanner.tsx';
 import {
   LogoNavbar,
   Navbar,
@@ -57,6 +58,7 @@ export function SiteNavbar() {
           </Tooltip>
         </NavLinks>
       </Navbar>
+      <HolidayHoursBanner/>
     </header>
   );
 }
